@@ -66,6 +66,7 @@ The frontend branches on `error.code`, never on parsing `message` text (ARCHITEC
 | `ACTIVITY_NOT_ASSIGNED` | 404 | Authorized work relationship exists, but the activity does not target this student for an upload or new comment |
 | `SUBMISSIONS_CLOSED` | 409 | Assigned parent take-home upload after a closed due date |
 | `INVALID_ASSIGNMENT_TARGET` | 422 | Empty assignment replacement or section/student outside the teacher's ownership |
+| `INVALID_AVATAR` | 400 | Avatar selection is neither `auto` nor a slug from the avatar catalog |
 | `ACTIVITY_HAS_SUBMISSIONS` | 400 | `DELETE /api/activities/{id}` — refused because student submissions already exist |
 | `UNAUTHORIZED` | 401 | Missing, invalid, or expired JWT |
 | `FORBIDDEN` | 403 | Authenticated, but wrong role for this route |
@@ -130,21 +131,23 @@ Request:
   "full_name": "Juan Dela Cruz",
   "section": "Sampaguita",
   "section_id": "55555555-5555-5555-5555-555555555555",
-  "parent_email": "parent@example.com"
+  "parent_email": "parent@example.com",
+  "avatar_id": "pencil-pal"
 }
 ```
-`parent_email` and `section_id` are optional.
+`parent_email`, `section_id`, and `avatar_id` are optional. An omitted `avatar_id` defaults to `auto`.
 
-Response (`201 Created`):
+Response (`200 OK`):
 ```json
 {
   "id": "22222222-2222-2222-2222-222222222222",
   "full_name": "Juan Dela Cruz",
   "section": "Sampaguita",
-  "section_id": "55555555-5555-5555-5555-555555555555",
   "parent_email": "parent@example.com",
+  "parent_status": "active",
   "parent_invited": true,
   "parent_invite_error": null,
+  "avatar_id": "pencil-pal",
   "created_at": "2026-08-08T09:00:00Z"
 }
 ```
@@ -157,7 +160,7 @@ If `parent_email` was supplied, it is saved directly to the `student` record. If
 
 **Caller:** Teacher only, and only for a student on their own roster (§2.2 ownership check → `404` otherwise).
 
-Partial update. Accepts `full_name`, `section`, `section_id`, and `parent_email`. When updating sections, passing `section_id` synchronizes `student.section` from `public.section.name`, and passing `section` links/creates the teacher's section (ADR 0004). Also supports adding/updating/clearing a parent email on an already-created student, saving to `student.parent_email` and triggering the invite mechanism.
+Partial update. Accepts `full_name`, `section`, `section_id`, `parent_email`, and `avatar_id`. When updating sections, passing `section_id` synchronizes `student.section` from `public.section.name`, and passing `section` links or creates the teacher's section (ADR 0004). Updating the parent email can trigger an invitation. An avatar-only request can set a catalog slug or reset the selection to `auto`. The API validates the avatar before it changes the roster, section, or parent link.
 
 Request (all fields optional):
 ```json
@@ -170,6 +173,14 @@ Request (all fields optional):
 ```
 
 Response (`200 OK`): same shape as `POST /students`'s response, reflecting the updated record.
+
+#### `GET /api/avatars`
+
+Any authenticated user can read the ordered catalog. The response is a JSON array of entries such as `{"slug":"pencil-pal","label":"Pencil Pal","path":"/avatars/pencil-pal.svg"}`. Clients use the fixed order to resolve `auto` from the saved student UUID.
+
+#### `PATCH /api/students/{student_id}/avatar`
+
+A parent can change the avatar for a currently linked child. The request body contains only `{"avatar_id":"pencil-pal"}`, and the response contains `id` and the saved `avatar_id`. Send `auto` to restore automatic selection. An absent link returns `404 NOT_FOUND`, and extra fields return `422 VALIDATION_ERROR`.
 
 #### `POST /api/students/{id}/resend-invite`
 

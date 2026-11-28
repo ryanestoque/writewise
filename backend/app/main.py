@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.activities import router as activities_router
+from app.api.avatars import router as avatars_router
 from app.api.comments import router as comments_router
 from app.api.gradebook import router as gradebook_router
 from app.api.internal_emails import router as internal_emails_router
@@ -129,6 +130,7 @@ def health_check():
 
 
 app.include_router(students_router, prefix="/api/students", tags=["students"])
+app.include_router(avatars_router, prefix="/api/avatars", tags=["avatars"])
 app.include_router(gradebook_router, prefix="/api", tags=["gradebook"])
 app.include_router(comments_router, prefix="/api", tags=["comments"])
 app.include_router(internal_emails_router, prefix="/api/internal", tags=["internal-email"])

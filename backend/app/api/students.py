@@ -1,9 +1,11 @@
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from app.api.deps import get_current_teacher
+from app.api.avatars import validate_avatar_id
+from app.api.deps import get_current_parent, get_current_teacher
 from app.core.config import settings
 from app.core.supabase import supabase_client
 
@@ -15,6 +17,7 @@ class StudentCreate(BaseModel):
     section: Optional[str] = None
     section_id: Optional[str] = None
     parent_email: Optional[str] = None
+    avatar_id: str = "auto"
 
 
 class StudentUpdate(BaseModel):
@@ -22,8 +25,30 @@ class StudentUpdate(BaseModel):
     section: Optional[str] = None
     section_id: Optional[str] = None
     parent_email: Optional[str] = None
+    avatar_id: Optional[str] = None
 
     model_config = ConfigDict(extra="ignore")
+
+
+class StudentAvatarResponse(BaseModel):
+    id: UUID
+    avatar_id: str
+
+
+class StudentWriteResponse(StudentAvatarResponse):
+    full_name: str
+    section: str
+    parent_email: str | None
+    parent_status: str | None
+    parent_invited: bool
+    parent_invite_error: str | None
+    created_at: str
+
+
+class StudentAvatarUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    avatar_id: str
 
 
 def _invite_parent(email: str, student_id: str, student_name: str):
@@ -122,8 +147,9 @@ def _invite_parent(email: str, student_id: str, student_name: str):
         return False, error_msg
 
 
-@router.post("")
+@router.post("", response_model=StudentWriteResponse)
 def create_student(student_in: StudentCreate, teacher: dict = Depends(get_current_teacher)):
+    validate_avatar_id(student_in.avatar_id)
     teacher_id = teacher.get("sub")
 
     section_name = (student_in.section or "").strip()
@@ -168,6 +194,7 @@ def create_student(student_in: StudentCreate, teacher: dict = Depends(get_curren
         "full_name": student_in.full_name,
         "section": section_name,
         "section_id": section_id,
+        "avatar_id": student_in.avatar_id,
     }
     if student_in.parent_email and student_in.parent_email.strip():
         insert_data["parent_email"] = student_in.parent_email.strip()
@@ -206,6 +233,7 @@ def create_student(student_in: StudentCreate, teacher: dict = Depends(get_curren
 
     return {
         "id": student_id,
+        "avatar_id": student["avatar_id"],
         "full_name": student["full_name"],
         "section": student["section"],
         "parent_email": student.get("parent_email"),
@@ -216,7 +244,7 @@ def create_student(student_in: StudentCreate, teacher: dict = Depends(get_curren
     }
 
 
-@router.patch("/{student_id}")
+@router.patch("/{student_id}", response_model=StudentWriteResponse)
 def update_student(
     student_id: str, student_in: StudentUpdate, teacher: dict = Depends(get_current_teacher)
 ):
@@ -240,6 +268,9 @@ def update_student(
             },
         )
 
+    if student_in.avatar_id is not None:
+        validate_avatar_id(student_in.avatar_id)
+
     # 2. Fetch current student to detect email changes
     curr_res = (
         supabase_client.table("student").select("parent_email").eq("id", student_id).execute()
@@ -254,6 +285,8 @@ def update_student(
     update_data = {}
     if student_in.full_name is not None:
         update_data["full_name"] = student_in.full_name
+    if student_in.avatar_id is not None:
+        update_data["avatar_id"] = student_in.avatar_id
 
     if student_in.section_id is not None or student_in.section is not None:
         section_name = (student_in.section or "").strip()
@@ -339,6 +372,7 @@ def update_student(
 
     return {
         "id": student_id,
+        "avatar_id": student["avatar_id"],
         "full_name": student["full_name"],
         "section": student["section"],
         "parent_email": student.get("parent_email"),
@@ -347,6 +381,43 @@ def update_student(
         "parent_invite_error": parent_invite_error,
         "created_at": student["created_at"],
     }
+
+
+@router.patch("/{student_id}/avatar", response_model=StudentAvatarResponse)
+def update_student_avatar(
+    student_id: UUID,
+    student_in: StudentAvatarUpdate,
+    parent: dict = Depends(get_current_parent),
+):
+    child_id = str(student_id)
+    actor_id = str(parent["sub"])
+    not_found = HTTPException(
+        status_code=404,
+        detail={"code": "NOT_FOUND", "message": "Linked child not found.", "details": {}},
+    )
+    link = (
+        supabase_client.table("student_parent")
+        .select("student_id")
+        .eq("student_id", child_id)
+        .eq("parent_id", actor_id)
+        .limit(1)
+        .execute()
+    )
+    if not link.data:
+        raise not_found
+
+    validate_avatar_id(student_in.avatar_id)
+    updated = supabase_client.rpc(
+        "update_linked_student_avatar",
+        {
+            "target_student_id": child_id,
+            "actor_id": actor_id,
+            "selected_avatar": student_in.avatar_id,
+        },
+    ).execute()
+    if not updated.data:
+        raise not_found
+    return updated.data[0]
 
 
 @router.post("/{student_id}/resend-invite")

@@ -169,6 +169,7 @@ create table public.student (
   section text not null, -- denormalized string kept in sync with section.name (ADR 0004)
   section_id uuid references public.section(id) on delete restrict, -- relational FK
   parent_email text, -- optional parent contact/invite email
+  avatar_id text not null default 'auto',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -207,6 +208,12 @@ create table public.student_parent (
 ```
 
 Plain many-to-many join tables, no `active`/`removed_at` soft-delete columns. A mid-year roster change (ARCHITECTURE §6's "supports co-taught sections, mid-year class changes") is just a row delete + insert — this is a single 9-week pilot, not a system that needs "who taught whom, when" history, and `submission` rows keep their own `student_id` independently of current roster state either way, so Phase 1 data integrity was never at risk from keeping this simple.
+
+### Student avatars
+
+Existing students and new students without an explicit choice use `auto`. The frontend resolves it against the fixed launch catalog. Teachers and parents read `student.avatar_id` under the existing roster and linked-child SELECT policies. FastAPI validates the catalog selection before writing it.
+
+For parent changes, FastAPI checks `student_parent` using the verified caller ID, then calls `public.update_linked_student_avatar`. The security-invoker function grants execution to `service_role` only. It locks the student first and takes a key-share lock on the current parent link before updating `avatar_id`. If the link disappeared before that check, the function returns no row.
 
 ---
 

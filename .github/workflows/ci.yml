@@ -79,6 +79,9 @@ jobs:
         echo "SCORING_ENGINE=manual" >> $GITHUB_ENV
         echo "CORS_ALLOWED_ORIGINS=http://localhost:3000" >> $GITHUB_ENV
       
+    - name: Stage avatar migration for contract generation
+      run: cp .github/phase4-student-avatars.sql supabase/migrations/20261128164739_phase4_student_avatars.sql
+
     - name: Apply Migrations
       run: supabase db reset --local
 
