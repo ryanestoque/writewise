@@ -128,8 +128,12 @@ def test_update_student_avatar_only(client, cleanup_students, confirmed_parent):
         assert after[field] == before[field]
 
 
+@pytest.mark.parametrize(
+    ("avatar_id", "status", "code"),
+    [("unknown", 400, "INVALID_AVATAR"), (None, 422, "VALIDATION_ERROR")],
+)
 def test_invalid_avatar_preserves_student_section_and_parent_link(
-    client, cleanup_students, cleanup_sections, confirmed_parent
+    client, cleanup_students, cleanup_sections, confirmed_parent, avatar_id, status, code
 ):
     response = client.post(
         "/api/students",
@@ -149,7 +153,7 @@ def test_invalid_avatar_preserves_student_section_and_parent_link(
     unused_section = f"Unused Section {uuid.uuid4().hex[:8]}"
     response = client.patch(
         f"/api/students/{student_id}",
-        json={"avatar_id": "unknown", "section": unused_section, "parent_email": None},
+        json={"avatar_id": avatar_id, "section": unused_section, "parent_email": None},
     )
     new_section = (
         supabase_client.table("section")
@@ -160,8 +164,8 @@ def test_invalid_avatar_preserves_student_section_and_parent_link(
     ).data
     cleanup_sections.extend(section["id"] for section in new_section)
 
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "INVALID_AVATAR"
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
     assert students.select(fields).eq("id", student_id).single().execute().data == before
     assert not new_section
     parents = (

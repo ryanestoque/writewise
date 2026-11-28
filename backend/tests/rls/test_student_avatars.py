@@ -1,8 +1,12 @@
+import asyncio
+import os
+
+import asyncpg
 import pytest
 from postgrest.exceptions import APIError
 
 from app.core.supabase import supabase_client as admin
-from tests.rls.notification_support import db_value
+from tests.rls.notification_support import db_value, wait_for_database_lock
 
 
 @pytest.mark.parametrize(
@@ -71,3 +75,42 @@ def test_service_role_rpc_requires_current_parent_link(family, second_parent):
         )
     finally:
         admin.table("student").update({"avatar_id": "auto"}).eq("id", student_id).execute()
+
+
+def test_avatar_update_waits_for_parent_link_revocation(family, second_parent):
+    student_id = family["students"][0]
+    parent_id = second_parent["id"]
+
+    async def exercise():
+        async with asyncpg.create_pool(
+            os.environ["SUPABASE_DB_URL"], min_size=2, max_size=2
+        ) as pool:
+            async with pool.acquire() as owner, pool.acquire() as writer:
+                async with writer.transaction():
+                    await writer.execute("set local role service_role")
+                    write = None
+                    try:
+                        async with owner.transaction():
+                            await owner.execute(
+                                "delete from public.student_parent "
+                                "where student_id=$1 and parent_id=$2",
+                                student_id,
+                                parent_id,
+                            )
+                            write = asyncio.create_task(
+                                writer.fetch(
+                                    "select * from public.update_linked_student_avatar($1,$2,$3)",
+                                    student_id,
+                                    parent_id,
+                                    "pencil-pal",
+                                )
+                            )
+                            await wait_for_database_lock(owner, writer.get_server_pid())
+                        assert await asyncio.wait_for(write, timeout=10) == []
+                    finally:
+                        if write is not None and not write.done():
+                            write.cancel()
+                            await asyncio.gather(write, return_exceptions=True)
+
+    asyncio.run(exercise())
+    assert db_value("select avatar_id from public.student where id=$1", student_id) == "auto"

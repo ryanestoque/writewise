@@ -2,9 +2,9 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.avatars import validate_avatar_id
+from app.api.avatars import AvatarErrorResponse, validate_avatar_id
 from app.api.deps import get_current_parent, get_current_teacher
 from app.core.config import settings
 from app.core.supabase import supabase_client
@@ -17,7 +17,7 @@ class StudentCreate(BaseModel):
     section: Optional[str] = None
     section_id: Optional[str] = None
     parent_email: Optional[str] = None
-    avatar_id: str = "auto"
+    avatar_id: str = Field(default_factory=lambda: "auto")
 
 
 class StudentUpdate(BaseModel):
@@ -25,7 +25,7 @@ class StudentUpdate(BaseModel):
     section: Optional[str] = None
     section_id: Optional[str] = None
     parent_email: Optional[str] = None
-    avatar_id: Optional[str] = None
+    avatar_id: str = Field(default_factory=lambda: "auto")
 
     model_config = ConfigDict(extra="ignore")
 
@@ -147,7 +147,11 @@ def _invite_parent(email: str, student_id: str, student_name: str):
         return False, error_msg
 
 
-@router.post("", response_model=StudentWriteResponse)
+@router.post(
+    "",
+    response_model=StudentWriteResponse,
+    responses={400: {"model": AvatarErrorResponse}},
+)
 def create_student(student_in: StudentCreate, teacher: dict = Depends(get_current_teacher)):
     validate_avatar_id(student_in.avatar_id)
     teacher_id = teacher.get("sub")
@@ -244,7 +248,11 @@ def create_student(student_in: StudentCreate, teacher: dict = Depends(get_curren
     }
 
 
-@router.patch("/{student_id}", response_model=StudentWriteResponse)
+@router.patch(
+    "/{student_id}",
+    response_model=StudentWriteResponse,
+    responses={400: {"model": AvatarErrorResponse}},
+)
 def update_student(
     student_id: str, student_in: StudentUpdate, teacher: dict = Depends(get_current_teacher)
 ):
@@ -268,8 +276,10 @@ def update_student(
             },
         )
 
-    if student_in.avatar_id is not None:
+    update_data = {}
+    if "avatar_id" in student_in.model_fields_set:
         validate_avatar_id(student_in.avatar_id)
+        update_data["avatar_id"] = student_in.avatar_id
 
     # 2. Fetch current student to detect email changes
     curr_res = (
@@ -282,11 +292,8 @@ def update_student(
     )
 
     # 3. Update student fields if provided
-    update_data = {}
     if student_in.full_name is not None:
         update_data["full_name"] = student_in.full_name
-    if student_in.avatar_id is not None:
-        update_data["avatar_id"] = student_in.avatar_id
 
     if student_in.section_id is not None or student_in.section is not None:
         section_name = (student_in.section or "").strip()
@@ -383,7 +390,11 @@ def update_student(
     }
 
 
-@router.patch("/{student_id}/avatar", response_model=StudentAvatarResponse)
+@router.patch(
+    "/{student_id}/avatar",
+    response_model=StudentAvatarResponse,
+    responses={status: {"model": AvatarErrorResponse} for status in (400, 401, 403, 404, 422)},
+)
 def update_student_avatar(
     student_id: UUID,
     student_in: StudentAvatarUpdate,

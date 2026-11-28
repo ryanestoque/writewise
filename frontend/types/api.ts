@@ -683,6 +683,21 @@ export interface components {
             /** Student Id */
             student_id?: string | null;
         };
+        /** AvatarErrorDetail */
+        AvatarErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /** AvatarErrorResponse */
+        AvatarErrorResponse: {
+            error: components["schemas"]["AvatarErrorDetail"];
+        };
         /** AvatarOption */
         AvatarOption: {
             /** Slug */
@@ -1131,11 +1146,8 @@ export interface components {
             section_id?: string | null;
             /** Parent Email */
             parent_email?: string | null;
-            /**
-             * Avatar Id
-             * @default auto
-             */
-            avatar_id: string;
+            /** Avatar Id */
+            avatar_id?: string;
         };
         /** StudentUpdate */
         StudentUpdate: {
@@ -1148,7 +1160,7 @@ export interface components {
             /** Parent Email */
             parent_email?: string | null;
             /** Avatar Id */
-            avatar_id?: string | null;
+            avatar_id?: string;
         };
         /** StudentWorkResponse */
         StudentWorkResponse: {
@@ -1326,6 +1338,15 @@ export interface operations {
                     "application/json": components["schemas"]["StudentWriteResponse"];
                 };
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -1359,6 +1380,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StudentWriteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1396,13 +1426,49 @@ export interface operations {
                     "application/json": components["schemas"]["StudentAvatarResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
         };
@@ -1485,6 +1551,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvatarOption"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
         };

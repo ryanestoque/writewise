@@ -570,6 +570,7 @@ export type Database = {
       }
       student: {
         Row: {
+          avatar_id: string
           created_at: string
           full_name: string
           id: string
@@ -580,6 +581,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          avatar_id?: string
           created_at?: string
           full_name: string
           id?: string
@@ -590,6 +592,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avatar_id?: string
           created_at?: string
           full_name?: string
           id?: string
@@ -1240,6 +1243,17 @@ export type Database = {
       update_assigned_activity: {
         Args: { actor_id: string; payload: Json; target_activity_id: string }
         Returns: Json
+      }
+      update_linked_student_avatar: {
+        Args: {
+          actor_id: string
+          selected_avatar: string
+          target_student_id: string
+        }
+        Returns: {
+          avatar_id: string
+          id: string
+        }[]
       }
     }
     Enums: {

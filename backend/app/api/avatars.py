@@ -12,6 +12,16 @@ class AvatarOption(BaseModel):
     path: str
 
 
+class AvatarErrorDetail(BaseModel):
+    code: str
+    message: str
+    details: dict[str, object]
+
+
+class AvatarErrorResponse(BaseModel):
+    error: AvatarErrorDetail
+
+
 # Preserve this order for students whose avatar is selected automatically.
 AVATAR_CATALOG = tuple(
     AvatarOption(slug=slug, label=label, path=f"/avatars/{slug}.svg")
@@ -49,6 +59,10 @@ def validate_avatar_id(avatar_id: str) -> None:
         )
 
 
-@router.get("", dependencies=[Depends(get_current_user)])
+@router.get(
+    "",
+    dependencies=[Depends(get_current_user)],
+    responses={401: {"model": AvatarErrorResponse}},
+)
 def list_avatars() -> tuple[AvatarOption, ...]:
     return AVATAR_CATALOG
