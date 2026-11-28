@@ -18,7 +18,7 @@ export function WorksheetPrompt({
       className="from-primary/5 via-card to-primary/5 border-border/80 shadow-warm-sm relative overflow-hidden rounded-xl border bg-linear-to-b"
     >
       <div className="p-3.5 pb-5 sm:p-4 sm:pb-6">
-        <div className={cn("relative", preview && "max-h-[148px] overflow-hidden sm:max-h-[156px]")}>
+        <div className={cn("relative isolate", preview && "max-h-[148px] overflow-hidden sm:max-h-[156px]")}>
           <div
             className="cursive-guidelines pointer-events-none absolute inset-0 z-0 overflow-hidden print:opacity-60"
             aria-hidden="true"

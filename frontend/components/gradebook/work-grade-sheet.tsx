@@ -51,7 +51,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SubmissionCommentPicker } from "@/components/comments/submission-comment-picker";
 import { BandBadge } from "@/components/shared/band-badge";
 import { getBandFromScore, PARENT_BAND_EXPLANATIONS } from "@/lib/utils/scoring";
-import { CRITERIA_DEFINITIONS } from "./gradebook-cell";
 
 export function WorkGradeSheet({
   userId,
@@ -145,7 +144,7 @@ export function WorkGradeSheet({
     compositeBand !== null
       ? PARENT_BAND_EXPLANATIONS[compositeBand]
       : cell.coursework_status === "Missing"
-        ? "Awaiting worksheet upload and scan."
+        ? null
         : "No assessment recorded for this attempt.";
 
   const savedOverrideStr =
@@ -258,11 +257,15 @@ export function WorkGradeSheet({
               </div>
             )}
           </div>
-          <SheetDescription className="text-xs text-muted-foreground leading-relaxed pt-1">
-            {cell.points_possible !== null
-              ? "Saved point overrides stay in draft until released to parents. Handwriting assessment is managed separately."
-              : "Evaluates cursive penmanship quality across 5 developmental criteria. Diagnostic feedback is shared with parents."}
-          </SheetDescription>
+          {cell.points_possible !== null ? (
+            <SheetDescription className="text-xs text-muted-foreground leading-relaxed pt-1">
+              Saved point overrides stay in draft until released to parents. Handwriting assessment is managed separately.
+            </SheetDescription>
+          ) : (
+            <SheetDescription className="sr-only">
+              Handwriting assessment details for {studentName ?? "student"}.
+            </SheetDescription>
+          )}
         </SheetHeader>
         <Separator className="bg-border/40" />
 
@@ -352,24 +355,11 @@ export function WorkGradeSheet({
                     )}
                   </div>
 
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    {developmentalNote}
-                  </p>
-
-                  <Separator className="bg-border/40" />
-
-                  {/* 5-Criteria Authentic Breakdown Note */}
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">5 Diagnostic Criteria:</span>
-                      <span className="text-xs">
-                        {CRITERIA_DEFINITIONS.map((c) => c.name.split(" ")[0]).join(" · ")}
-                      </span>
-                    </div>
+                  {developmentalNote && (
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Per-criterion stroke measurements, baseline drift, and visual overlays are calibrated and inspected in the worksheet viewer.
+                      {developmentalNote}
                     </p>
-                  </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -387,7 +377,7 @@ export function WorkGradeSheet({
                       ) : cell.coursework_status === "Missing" ? (
                         <>
                           <span className="size-2 rounded-full bg-muted-foreground/50 shrink-0" aria-hidden="true" />
-                          <span className="text-muted-foreground font-normal">Awaiting scan</span>
+                          <span className="text-muted-foreground font-normal">Awaiting worksheet upload and scan</span>
                         </>
                       ) : (
                         <>

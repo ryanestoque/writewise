@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useMemo, useCallback, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   parseParentNotificationTarget,
@@ -232,6 +233,31 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 pt-14 print:pt-0 outline-none">
           {pageChildren}
         </main>
+        <footer className="w-full border-t border-border/60 px-4 sm:px-6 py-4 text-xs text-muted-foreground print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <span>&copy; {new Date().getFullYear()} WriteWise</span>
+            <nav aria-label="Legal and support" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link
+                href="/privacy"
+                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+              >
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms"
+                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+              >
+                Terms of Service
+              </Link>
+              <a
+                href="mailto:info@writewise.tech"
+                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+              >
+                Support
+              </a>
+            </nav>
+          </div>
+        </footer>
       </div>
 
       {/* Global Parent Modals: Upload, Cursive Guide, & How Scores Work (lazy-mounted on demand) */}

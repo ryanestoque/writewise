@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { HandwritingGuidelineBackground } from "@/components/auth/handwriting-guideline-background";
 import { AuthBackNav } from "@/components/auth/auth-back-nav";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,25 @@ export function AuthShell({
           {children}
         </div>
       </main>
+
+      {/* Quiet Baseline Footer */}
+      <footer className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pb-5 pt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        <span>&copy; {new Date().getFullYear()} WriteWise</span>
+        <nav aria-label="Legal" className="flex items-center gap-4">
+          <Link
+            href="/privacy"
+            className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+          >
+            Privacy Policy
+          </Link>
+          <Link
+            href="/terms"
+            className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+          >
+            Terms of Service
+          </Link>
+        </nav>
+      </footer>
     </div>
   );
 }

@@ -476,6 +476,31 @@ export function TeacherSidebar({ user, pendingSubmissionsCount }: TeacherSidebar
                     <span>Sign out</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <div className="flex items-center justify-between px-2 py-1.5 text-[11px] text-muted-foreground">
+                  <nav aria-label="Legal" className="flex items-center gap-3">
+                    <Link
+                      href="/privacy"
+                      onClick={handleNavClick}
+                      className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                    >
+                      Privacy
+                    </Link>
+                    <Link
+                      href="/terms"
+                      onClick={handleNavClick}
+                      className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                    >
+                      Terms
+                    </Link>
+                  </nav>
+                  <a
+                    href="mailto:info@writewise.tech"
+                    className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                  >
+                    Support
+                  </a>
+                </div>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

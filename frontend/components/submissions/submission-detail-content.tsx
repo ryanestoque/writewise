@@ -1038,11 +1038,11 @@ export function SubmissionDetailContent({
 
       {/* Header */}
       {variant === "modal" ? (
-        <ResponsiveRichOverlayHeader className="pb-2.5 sm:pb-3 shrink-0 text-left">
+        <ResponsiveRichOverlayHeader className="pb-2 sm:pb-3 shrink-0 text-left">
           {headerContent}
         </ResponsiveRichOverlayHeader>
       ) : (
-        <header className="pb-2.5 sm:pb-3">
+        <header className="pb-2 sm:pb-3">
           {headerContent}
         </header>
       )}
@@ -1053,10 +1053,10 @@ export function SubmissionDetailContent({
         ref={variant === "modal" ? scrollContainerRef : undefined}
         onScroll={variant === "modal" ? handleScroll : undefined}
         className={cn(
-          "flex flex-col gap-3 sm:gap-3.5",
+          "flex flex-col gap-2 sm:gap-3",
           variant === "modal"
-            ? "flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain py-2.5 sm:py-3"
-            : "py-2.5 sm:py-3.5"
+            ? "flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain py-2 sm:py-3"
+            : "py-2 sm:py-3"
         )}
       >
         {/* Returned Worksheet Alert Banner (only visible when attempt is returned) */}
@@ -1764,7 +1764,7 @@ export function SubmissionDetailContent({
       {variant === "modal" ? (
         <>
           <Separator />
-          <ResponsiveRichOverlayFooter className="pt-3 sm:pt-3.5 shrink-0 flex flex-row items-center justify-between gap-2 flex-wrap">
+          <ResponsiveRichOverlayFooter className="pt-2 sm:pt-3 shrink-0 flex flex-row items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <SubmissionLifecycleControls submission={submission} showRelease={false} variant="actions" />
             </div>

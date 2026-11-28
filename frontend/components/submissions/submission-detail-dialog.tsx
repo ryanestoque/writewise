@@ -43,8 +43,8 @@ export function SubmissionDetailDialog({
     <ResponsiveRichOverlay open={open} onOpenChange={onOpenChange}>
       <ResponsiveRichOverlayContent
         showCloseButton={false}
-        className="w-[calc(100%-1.5rem)] sm:w-[95vw] sm:max-w-5xl lg:max-w-6xl xl:max-w-7xl max-h-[min(94dvh,calc(100dvh-2rem))] flex flex-col p-4 sm:p-6 rounded-2xl sm:rounded-3xl gap-0 overflow-hidden shadow-warm border border-border/80 bg-surface"
-        sheetClassName="bg-surface p-4"
+        className="w-[calc(100%-1.5rem)] sm:w-[95vw] sm:max-w-5xl lg:max-w-6xl xl:max-w-7xl max-h-[min(94dvh,calc(100dvh-2rem))] flex flex-col p-3 sm:p-5 rounded-2xl sm:rounded-3xl gap-0 overflow-hidden shadow-warm border border-border/80 bg-surface"
+        sheetClassName="bg-surface p-2 sm:p-4"
       >
         <SubmissionDetailContent
           key={submission.id}
