@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function QueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -17,12 +17,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
       })
   );
 
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryProvider>
       <TooltipProvider delay={200} closeDelay={150}>
         {children}
         <Toaster />
       </TooltipProvider>
-    </QueryClientProvider>
+    </QueryProvider>
   );
 }

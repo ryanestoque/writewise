@@ -45,7 +45,9 @@
 - [x] Add the DB default and restrict the parent mutation to a service-role-only, security-invoker RPC. Lock the student row before taking a key-share lock on the matching parent link, then update only `avatar_id`. Recheck the relationship in the RPC so a revoked link cannot authorize a later write. Revoke execution from `public`, `anon`, and `authenticated`. Add RLS tests for membership and direct write denial in `backend/tests/rls/test_student_avatars.py`.
 - [x] Register the avatar router with the existing authenticated-user dependency. Define the ordered launch catalog with 15–20 fixed, distinct slugs and labels. Commit an SVG file at each listed path. Check that every path exists, slug and label values are unique, and the files are served by the frontend. Early preview artwork can use simple SVGs. Keep the ordered automatic set fixed when replacing those files with final artwork.
 - [x] Add a shared slug validator for `auto` and catalog entries. Call it before section creation, invite work, or any roster mutation. Return `400 INVALID_AVATAR` for unknown slugs. Preserve the teacher-only roster handlers and their existing response fields. In the narrow parent handler, use the verified parent identity and an explicit Python relationship check before calling the guarded RPC. Use `404 NOT_FOUND` for an absent link.
-- [ ] Reset the local DB, rerun the avatar API and RLS tests, and regenerate both contracts in the same change. Document the avatar request and response fields, `INVALID_AVATAR`, and the parent write boundary in `docs/API_SPEC.md` and `docs/DATABASE.md`.
+- [x] Reset the local DB, rerun the avatar API and RLS tests, and regenerate both contracts in the same change. Document the avatar request and response fields, `INVALID_AVATAR`, and the parent write boundary in `docs/API_SPEC.md` and `docs/DATABASE.md`.
+
+The disposable GitHub CI stack verified the migration, both generated contracts, and all 1,076 backend tests. [Task 1 verification](https://github.com/ryanestoque/writewise/actions/runs/46168688667)
 
 ### Task 2 — Render and edit avatars in both portals
 
@@ -53,12 +55,14 @@
 
 **Interfaces:** `resolveAvatarSlug(avatarId, studentId, orderedLaunchSlugs)` resolves `auto` to a stable slug. `StudentAvatar` takes the selected slug or `auto` and an optional border tier. `AvatarPickerPopover` accepts a trigger and a selection callback that resolves after applying or saving the selection.
 
-- [ ] Implement the catalog hook with the same-origin `/api/avatars` rewrite and `getAuthToken(createClient())`. Use the catalog path for rendering. Compute the automatic index with an unsigned deterministic hash of the persisted UUID and a modulo of the fixed ordered set. While loading, use the installed Avatar fallback.
-- [ ] Build the shared picker with Base UI `PopoverTrigger render={...}`, Button and Avatar primitives, a labeled Automatic option, and arrow-key navigation. Return focus to the trigger on close. Keep the parent picker open with a retryable error if saving fails.
-- [ ] Include `avatar_id` in the roster, dashboard, submission, and linked-child selects and mappings. Keep a single student identity shape per existing hook. Pass the saved value through desktop and mobile variants, submission cards, drill-down, and parent header.
-- [ ] Add `avatar_id` to the teacher form's validation, defaults, reset, and dirty-state handling. Send the field on create and on an avatar-only edit. Preserve duplicate-add confirmation and Add Another behavior. Send only changed roster fields on edit so an avatar-only change cannot trigger unrelated section or invite writes.
-- [ ] Connect the parent picker to the narrow PATCH and refresh the linked-child data after success. Refresh the affected roster, dashboard, and submission reads after teacher saves. Provide a labeled parent header action at this checkpoint and move it into badge details in Task 5.
+- [x] Implement the catalog hook with the same-origin `/api/avatars` rewrite and `getAuthToken(createClient())`. Use the catalog path for rendering. Compute the automatic index with an unsigned deterministic hash of the persisted UUID and a modulo of the fixed ordered set. While loading, use the installed Avatar fallback.
+- [x] Build the shared picker with Base UI `PopoverTrigger render={...}`, Button and Avatar primitives, a labeled Automatic option, and arrow-key navigation. Return focus to the trigger on close. Keep the parent picker open with a retryable error if saving fails.
+- [x] Include `avatar_id` in the roster, dashboard, submission, and linked-child selects and mappings. Keep a single student identity shape per existing hook. Pass the saved value through desktop and mobile variants, submission cards, drill-down, and parent header.
+- [x] Add `avatar_id` to the teacher form's validation, defaults, reset, and dirty-state handling. Send the field on create and on an avatar-only edit. Preserve duplicate-add confirmation and Add Another behavior. Send only changed roster fields on edit so an avatar-only change cannot trigger unrelated section or invite writes.
+- [x] Connect the parent picker to the narrow PATCH and refresh the linked-child data after success. Refresh the affected roster, dashboard, and submission reads after teacher saves. Provide a labeled parent header action at this checkpoint and move it into badge details in Task 5.
 - [ ] Run frontend lint and type checks. Manually verify teacher create, edit, Automatic and Add Another, parent save and error states, reload persistence on both portals, and loading, mobile, and keyboard flows. Stop the checkpoint if a saved avatar differs across surfaces.
+
+Checkpoint A browser checks covered arrow-key selection, retry after a simulated save failure, focus return, touch selection, Automatic reset, and reduced motion at 360 px. The signed-in portal walkthrough remains open because this workspace has no local Supabase container runtime.
 
 ## Checkpoint B — First Steps from release to parent progress
 

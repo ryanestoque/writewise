@@ -4,6 +4,8 @@ import { useState, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useParentPortal } from "@/components/parent-portal-provider";
+import { AvatarPickerPopover } from "@/components/avatar-picker-popover";
+import { StudentAvatar } from "@/components/student-avatar";
 import { LatestSubmissionCard } from "@/components/parent/latest-submission-card";
 import { TakeHomeActivities } from "@/components/parent/take-home-activities";
 import { QueryRecovery } from "@/components/shared/query-recovery";
@@ -43,6 +45,7 @@ import {
   useChildScoreHistory,
   useTakeHomeActivities,
   useChildLatestScores,
+  useUpdateChildAvatar,
   type TakeHomeActivity,
 } from "@/lib/hooks/use-parent-data";
 import { useChildGradebook } from "@/lib/hooks/use-gradebook";
@@ -292,6 +295,7 @@ export function ProgressPageContent() {
     notificationTarget,
     dismissNotificationTarget,
   } = useParentPortal();
+  const { saveChildAvatar, isSavingAvatar } = useUpdateChildAvatar(userId);
 
   const handleNavigateToWrite = useCallback(() => {
     setSelectedTab("to-write");
@@ -563,16 +567,42 @@ export function ProgressPageContent() {
         <div className="w-full px-4 sm:px-6 py-6 flex flex-col gap-6 pb-16">
           {/* Page Header Bar (Matches Teacher Portal Dashboard Header) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-foreground tracking-tight">
-                {firstName}&apos;s handwriting
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                Section {selectedChild.section}
-              </p>
+            <div className="flex items-center gap-3 min-w-0">
+              <StudentAvatar
+                size="lg"
+                studentId={selectedChild.id}
+                studentName={selectedChild.fullName}
+                avatarId={selectedChild.avatarId}
+              />
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-foreground tracking-tight wrap-anywhere">
+                  {firstName}&apos;s handwriting
+                </h1>
+                <p className="text-xs sm:text-sm text-muted-foreground">
+                  Section {selectedChild.section}
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <AvatarPickerPopover
+                key={selectedChild.id}
+                value={selectedChild.avatarId}
+                onSelect={async (avatarId) => {
+                  await saveChildAvatar({ childId: selectedChild.id, avatarId });
+                }}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 sm:h-9"
+                    disabled={isSavingAvatar}
+                    focusableWhenDisabled
+                  >
+                    Change avatar
+                  </Button>
+                }
+              />
               <ParentHeaderUploadAction
                 takeHomeActivities={takeHomeActivities}
                 onUploadActivity={handleUploadActivity}
@@ -644,6 +674,7 @@ export function ProgressPageContent() {
                 userId={userId}
                 childId={selectedChildId}
                 childName={selectedChild.fullName}
+                childAvatarId={selectedChild.avatarId}
                 history={history}
                 onOpenRubric={openRubric}
                 onOpenCursiveGuide={openCursiveGuide}

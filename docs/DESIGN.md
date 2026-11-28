@@ -18,6 +18,8 @@ Opening a cell shows its reviewed revision, override/clear/Assign 0, excuse/unex
 
 Parent Progress includes Grades, grouped by teacher with released-only totals. Pending point grades say “Not yet released” and retain their public maximum; no hidden value, synthetic zero or Draft badge appears. Bands-only work keeps its released handwriting assessment. Excused work is labelled and excluded. No-upload/points-only result notices open Grades; an unavailable target offers a return to Grades. Clearing a notification destination preserves the selected sibling. Inactive accounts suppress rendered grades/dialogs as well as clearing caches. Existing Latest Feedback, Practice, progress trends and upload permissions are retained.
 
+The student avatar appears beside the name in the roster, dashboard, worksheet review, and parent progress header. The roster form offers an optional avatar field. **Change avatar** in the parent header saves the selection for the linked child. The shared picker puts **Automatic** first, supports arrow keys and touch, and restores focus to its trigger when it closes. A failed save leaves the picker open with a retry message. Automatic uses the student ID and the fixed first 16 catalog options. **Add Another** resets the avatar to Automatic and keeps the selected section.
+
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 
 - **Document type:** Internal design guide (companion to PRD.md, ARCHITECTURE.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)

@@ -1,4 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { components } from "@/types/api";
 import { createClient } from "../supabase/client";
 import { getAuthToken } from "../supabase/auth-helper";
 import { handleApiResponse } from "../utils/api-error";
@@ -8,6 +9,7 @@ export interface Student {
   id: string;
   full_name: string;
   section: string;
+  avatar_id: string;
   section_id?: string | null;
   created_at: string;
   parent_email?: string | null;
@@ -29,6 +31,7 @@ export function useStudents() {
           id,
           full_name,
           section,
+          avatar_id,
           section_id,
           parent_email,
           parent_status,
@@ -47,12 +50,22 @@ export function useStudents() {
 }
 
 // Write mutations (FastAPI)
+type StudentCreate = components["schemas"]["StudentCreate"];
+type StudentUpdate = components["schemas"]["StudentUpdate"];
+type StudentWriteResponse = components["schemas"]["StudentWriteResponse"];
+
+function refreshStudentViews(client: QueryClient) {
+  for (const key of ["students", "sections", "dashboard-scores", "submissions"]) {
+    void client.invalidateQueries({ queryKey: [key] });
+  }
+}
+
 export function useCreateStudent() {
   const supabase = createClient();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (studentData: { full_name: string; section?: string; section_id?: string; parent_email?: string }) => {
+    mutationFn: async (studentData: StudentCreate) => {
       const token = await getAuthToken(supabase);
 
       const response = await fetch("/api/students", {
@@ -64,11 +77,10 @@ export function useCreateStudent() {
         body: JSON.stringify(studentData),
       });
 
-      return handleApiResponse(response);
+      return handleApiResponse<StudentWriteResponse>(response);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["students"] });
-      queryClient.invalidateQueries({ queryKey: ["sections"] });
+      refreshStudentViews(queryClient);
     },
   });
 }
@@ -78,7 +90,7 @@ export function useUpdateStudent() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, data: updateData }: { id: string; data: { full_name?: string; section?: string; section_id?: string; parent_email?: string | null } }) => {
+    mutationFn: async ({ id, data: updateData }: { id: string; data: StudentUpdate }) => {
       const token = await getAuthToken(supabase);
 
       const response = await fetch(`/api/students/${id}`, {
@@ -90,11 +102,10 @@ export function useUpdateStudent() {
         body: JSON.stringify(updateData),
       });
 
-      return handleApiResponse(response);
+      return handleApiResponse<StudentWriteResponse>(response);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["students"] });
-      queryClient.invalidateQueries({ queryKey: ["sections"] });
+      refreshStudentViews(queryClient);
     },
   });
 }

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ParentPortalProvider } from "@/components/parent-portal-provider";
+import { QueryProvider } from "@/components/providers";
 import { ParentPortalPageSkeleton } from "@/components/parent/parent-portal-skeletons";
 import { Suspense } from "react";
 
@@ -35,9 +36,11 @@ export default async function ParentLayout({
 
   return (
     <Suspense fallback={<ParentPortalPageSkeleton includeTopNavPlaceholder />}>
-      <ParentPortalProvider user={{ id: user.id, fullName, email }}>
-        {children}
-      </ParentPortalProvider>
+      <QueryProvider key={user.id}>
+        <ParentPortalProvider user={{ id: user.id, fullName, email }}>
+          {children}
+        </ParentPortalProvider>
+      </QueryProvider>
     </Suspense>
   );
 }

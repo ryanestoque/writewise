@@ -1,5 +1,5 @@
 import type { WorkAttempt } from "@/lib/utils/activity-work";
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "../supabase/client";
 import { getBandFromScore, computeCompositeFromCriteria, type ScoreBand } from "../utils/scoring";
 import { extractGuideLines, type GuideLines } from "@/components/shared/guide-line-overlay";
@@ -12,14 +12,23 @@ import type { ActivityWorkState } from "./use-activity-work";
 import type { ParentNotificationTarget } from "@/lib/notifications/data";
 import { notificationKeys } from "@/lib/notifications/query-keys";
 import type { Database } from "@/types/database";
+import type { components } from "@/types/api";
+import { accountRequestSignal, withAccountScope } from "@/lib/supabase/account-scope";
+import { handleApiResponse } from "@/lib/utils/api-error";
 
 // --- Types ---
 
 export interface LinkedChild {
   id: string;
   fullName: string;
+  avatarId: string;
   section: string;
 }
+
+type LinkedChildRow = Pick<
+  Database["public"]["Tables"]["student"]["Row"],
+  "id" | "full_name" | "section" | "avatar_id"
+>;
 
 export interface ChildLatestScores {
   submissionId: string;
@@ -84,24 +93,59 @@ export function useLinkedChildren(userId?: string) {
       // student RLS: parent can view own child
       const { data, error } = await supabase
         .from("student_parent")
-        .select("student:student_id(id, full_name, section)")
+        .select("student:student_id(id, full_name, section, avatar_id)")
         .order("created_at");
 
       if (error) throw new Error(error.message);
 
       return (data || [])
         .map((row: Record<string, unknown>) => {
-          const student = Array.isArray(row.student) ? row.student[0] : row.student;
+          const student = (Array.isArray(row.student) ? row.student[0] : row.student) as LinkedChildRow | null;
           if (!student) return null;
           return {
-            id: (student as { id: string }).id,
-            fullName: (student as { full_name: string }).full_name,
-            section: (student as { section: string }).section,
+            id: student.id,
+            fullName: student.full_name,
+            section: student.section,
+            avatarId: student.avatar_id,
           };
         })
         .filter((child): child is LinkedChild => child !== null);
     },
   });
+}
+
+export function useUpdateChildAvatar(userId: string) {
+  const client = useQueryClient();
+  const queryKey = ["parent-linked-children", userId];
+  const mutationKey = ["student-avatar", userId];
+  const isSavingAvatar = useIsMutating({ mutationKey }) > 0;
+
+  const { mutateAsync: saveChildAvatar } = useMutation({
+    mutationKey,
+    mutationFn: ({ childId, avatarId }: { childId: string; avatarId: string }) => {
+      const signal = accountRequestSignal(userId);
+      return withAccountScope(userId, signal, async (_caller, token) => {
+        const response = await fetch(`/api/students/${childId}/avatar`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ avatar_id: avatarId }),
+          signal,
+        });
+        return handleApiResponse<components["schemas"]["StudentAvatarResponse"]>(response);
+      });
+    },
+    onSuccess: ({ id, avatar_id }) => {
+      client.setQueryData<LinkedChild[]>(queryKey, (children) =>
+        children?.map((child) => child.id === id ? { ...child, avatarId: avatar_id } : child),
+      );
+      void client.invalidateQueries({ queryKey });
+    },
+  });
+
+  return { saveChildAvatar, isSavingAvatar };
 }
 
 export function useChildLatestScores(

@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { StudentAvatar } from "@/components/student-avatar";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
@@ -487,6 +488,7 @@ export function ClassTable({
                     />
                   }
                 >
+                  <StudentAvatar studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
                   <ItemContent className="min-w-0">
                     <ItemTitle className="w-full">
                       <span className="text-sm font-semibold text-foreground truncate">
@@ -630,7 +632,8 @@ export function ClassTable({
                       >
                         {/* Student Name — semantic Button keeps <tr> as a native table row for screen readers */}
                         <TableCell className="py-3 px-4 font-medium">
-                          <div className="min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <StudentAvatar studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
                             <Button
                               type="button"
                               variant="link"
