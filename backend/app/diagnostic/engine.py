@@ -83,7 +83,11 @@ def generate_diagnostic_overlay(raw_output: dict[str, Any]) -> dict[str, Any]:
 
                 # 1. Baseline
                 drift = word.get("baseline_deviation_ratio", 0.0)
-                b_sev, b_note = evaluate_baseline_drift(drift)
+                measured_y = word.get("measured_baseline_y")
+                vertical_offset = None
+                if measured_y is not None and 0 <= line_idx < len(guide_lines.baseline_y):
+                    vertical_offset = measured_y - guide_lines.baseline_y[line_idx]
+                b_sev, b_note = evaluate_baseline_drift(drift, vertical_offset=vertical_offset)
                 if b_sev == "needs_attention":
                     attention_counts["baseline_alignment"] += 1
                 baseline_annotations.append(
@@ -94,7 +98,7 @@ def generate_diagnostic_overlay(raw_output: dict[str, Any]) -> dict[str, Any]:
                         deviation_ratio=round(drift, 3),
                         severity=b_sev,
                         note=b_note,
-                        measured_y=word.get("measured_baseline_y"),
+                        measured_y=measured_y,
                     )
                 )
 
