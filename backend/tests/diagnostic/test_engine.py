@@ -1,3 +1,5 @@
+import pytest
+
 from app.diagnostic.engine import generate_diagnostic_overlay
 
 
@@ -84,6 +86,25 @@ def test_generate_diagnostic_overlay_resilient_on_empty_input():
     assert overlay["summary"]["attention_item_count"] == 0
     assert overlay["summary"]["weakest_criterion"] == "none"
     assert len(overlay["baseline"]["annotations"]) == 0
+
+
+@pytest.mark.parametrize(
+    ("measured_y", "direction"),
+    [(410, "above"), (430, "below"), (None, None)],
+)
+def test_baseline_diagnostic_uses_the_measured_direction(measured_y, direction):
+    raw_output = make_sample_raw_output()
+    word = raw_output["lines"][0]["words"][1]
+    word["measured_baseline_y"] = measured_y
+
+    annotation = generate_diagnostic_overlay(raw_output)["baseline"]["annotations"][1]
+
+    assert annotation["severity"] == "needs_attention"
+    assert annotation["deviation_ratio"] == 0.16
+    if direction is None:
+        assert "above" not in annotation["note"] and "below" not in annotation["note"]
+    else:
+        assert f"{direction} the baseline" in annotation["note"]
 
 
 def test_diagnostic_engine_passes_saliency_polygons_to_formation_annotation():

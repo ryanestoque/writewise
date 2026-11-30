@@ -1,6 +1,11 @@
+import cv2
 import numpy as np
+import pytest
 
-from app.cv.features.baseline import compute_baseline_deviation
+from app.cv.features import extract_features
+from app.cv.features.baseline import compute_baseline_deviation, measure_word_baseline
+from app.cv.guide_lines import DeskewResult
+from app.cv.segmentation import segment_lines_and_words
 
 
 def test_baseline_deviation_perfect_alignment():
@@ -107,3 +112,62 @@ def test_baseline_deviation_ignores_adjacent_lower_guideline():
     # Should NOT lock onto lower guideline at y=560 (measured_y should be ~500, deviation <= 0.05).
     assert deviation <= 0.05
     assert abs(measured_y - 500) <= 2
+
+
+@pytest.mark.parametrize(
+    ("ink_bottom", "printed_rule", "descender"),
+    [
+        pytest.param(156, False, False, id="touching-a-faint-rule"),
+        pytest.param(156, True, False, id="touching-a-visible-rule"),
+        pytest.param(150, True, False, id="floating-above-a-visible-rule"),
+        pytest.param(156, True, True, id="touching-with-a-descender"),
+        pytest.param(165, True, False, id="resting-below-a-visible-rule"),
+    ],
+)
+def test_baseline_measurement_survives_segmentation(ink_bottom, printed_rule, descender):
+    baseline_y = 156
+    binary = np.zeros((240, 360), dtype=np.uint8)
+    for x in (90, 110, 130, 150):
+        cv2.ellipse(binary, (x, ink_bottom - 16), (11, 15), 0, 0, 360, 255, 2)
+    if descender:
+        cv2.line(binary, (150, 144), (150, 184), 255, 2)
+    if printed_rule:
+        cv2.line(binary, (15, baseline_y), (345, baseline_y), 255, 3)
+
+    gray = 255 - binary
+    deskew = DeskewResult(gray, gray, binary, [baseline_y], [120], [84])
+    segmentation = segment_lines_and_words(deskew, validate_script=False)
+
+    assert segmentation.total_word_count == 1
+    word = extract_features(segmentation, deskew).lines[0].words[0]
+    assert abs(word.measured_baseline_y - ink_bottom) <= 2
+    if ink_bottom == baseline_y:
+        assert word.baseline_deviation_ratio <= 0.06
+    else:
+        assert word.baseline_deviation_ratio > 0.10
+
+
+@pytest.mark.parametrize("unit_height", [35, 36])
+def test_baseline_retains_long_horizontal_ink_inside_word(unit_height):
+    binary = np.zeros((240, 360), dtype=np.uint8)
+    binary[125:144, 80:160] = 255
+    binary[143:152, 91] = 255
+    binary[151, 89:160] = 255
+
+    deviation, measured_y = measure_word_baseline(binary, (80, 125, 80, 27), 156, unit_height)
+
+    assert measured_y == 151
+    assert deviation == 0.14
+
+
+def test_baseline_ignores_broken_rule_under_floating_ink():
+    binary = np.zeros((240, 360), dtype=np.uint8)
+    binary[125:150, 80:160] = 255
+    binary[156, 15:80] = binary[156, 160:345] = 255
+    for x in range(82, 160, 10):
+        binary[156, x : x + 8] = 255
+
+    deviation, measured_y = measure_word_baseline(binary, (80, 125, 80, 25), 156, 36)
+
+    assert measured_y == 149
+    assert deviation == 0.19

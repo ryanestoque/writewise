@@ -10,12 +10,67 @@ import numpy as np
 
 from app.cv.features.utils import get_ink_mask
 
+_BODY_SEARCH_BELOW_RATIO = 0.35
+
+
+def measure_word_baseline(
+    binary_image: np.ndarray,
+    word_bbox: tuple[int, int, int, int],
+    baseline_y: int,
+    unit_height: float,
+) -> tuple[float, int]:
+    """Measure bottom ink using pixels that the segmentation mask can trim from a word."""
+    x, y, width, height = word_bbox
+    search_bottom = baseline_y + int(_BODY_SEARCH_BELOW_RATIO * unit_height) + 1
+    bottom = min(binary_image.shape[0], max(y + height, search_bottom))
+    crop = binary_image[y:bottom, x : x + width].copy()
+
+    # Look outside the word to distinguish long printed rules from handwriting.
+    rule_span = max(20, round(1.25 * unit_height))
+    # An even OpenCV kernel shifts the opened pixels at the word boundary.
+    if rule_span % 2 == 0:
+        rule_span += 1
+    rule_top = max(y, baseline_y - max(4, round(0.20 * unit_height)))
+    rule_bottom = min(bottom, search_bottom)
+    if rule_top < rule_bottom:
+        context_left = max(0, x - rule_span)
+        context = binary_image[rule_top:rule_bottom, context_left : x + width + rule_span]
+        horizontal = cv2.morphologyEx(
+            context,
+            cv2.MORPH_OPEN,
+            cv2.getStructuringElement(cv2.MORPH_RECT, (rule_span, 1)),
+        )
+        _, labels = cv2.connectedComponents(horizontal)
+        word_left = x - context_left
+        word_right = word_left + width
+        left = labels[:, :word_left]
+        right = labels[:, word_right:]
+        outside_labels = np.union1d(left, right)
+        rule = np.isin(labels[:, word_left:word_right], outside_labels[outside_labels > 0])
+        # A rule visible on both sides can break into short fragments inside the word.
+        rule |= (np.any(left > 0, axis=1) & np.any(right > 0, axis=1))[:, None]
+
+        band_start = rule_top - y
+        band = crop[band_start : rule_bottom - y]
+        ink_above = crop[band_start - 1] > 0 if band_start else np.zeros(width, dtype=bool)
+        for row_y, (ink_row, rule_row) in enumerate(zip(band, rule), start=rule_top):
+            # Preserve contiguous stroke contact down to the printed baseline.
+            if row_y <= baseline_y:
+                ink_row[rule_row & ~ink_above] = 0
+            else:
+                ink_row[rule_row] = 0
+            ink_above = ink_row > 0
+
+    return compute_baseline_deviation(word_bbox, baseline_y, unit_height, crop, ink_is_light=True)
+
 
 def compute_baseline_deviation(
     word_bbox: Tuple[int, int, int, int],
     baseline_y: int,
     unit_height: float,
     binary_crop: Optional[np.ndarray] = None,
+    *,
+    ink_is_light: bool | None = None,
 ) -> Tuple[float, int]:
     """Compute normalized baseline deviation ratio and resting baseline y.
 
@@ -28,7 +83,9 @@ def compute_baseline_deviation(
     unit_height : float
         Baseline-to-midline pixel height for normalization.
     binary_crop : Optional[np.ndarray]
-        Binarized word crop for precise pixel-level lower boundary detection.
+        Binarized word crop, which may extend below the segmentation box.
+    ink_is_light : bool | None
+        Known foreground polarity, or None to infer it from the crop border.
 
     Returns
     -------
@@ -40,7 +97,10 @@ def compute_baseline_deviation(
     norm_unit = max(1.0, float(unit_height))
 
     if binary_crop is not None and binary_crop.size > 0:
-        ink_mask = get_ink_mask(binary_crop)
+        if ink_is_light is None:
+            ink_mask = get_ink_mask(binary_crop)
+        else:
+            ink_mask = binary_crop > 128 if ink_is_light else binary_crop < 128
 
         # Suppress horizontal printed guidelines in the lower crop area (below baseline)
         # to prevent printed notebook lines from corrupting baseline measurement
@@ -65,7 +125,7 @@ def compute_baseline_deviation(
         # A word's resting letter body baseline is near baseline_y.
         # Ink below baseline_y + 0.35 * unit_height belongs to descender loops (q, f, g, y, p)
         # or adjacent lower ruling lines.
-        max_search_y = rel_base_y + int(0.35 * norm_unit)
+        max_search_y = rel_base_y + int(_BODY_SEARCH_BELOW_RATIO * norm_unit)
 
         ink_ys, ink_xs = np.where(ink_mask)
 

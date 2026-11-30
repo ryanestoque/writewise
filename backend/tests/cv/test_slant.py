@@ -52,6 +52,63 @@ def test_slant_fallback_on_blank_or_horizontal_strokes():
     assert compute_word_slant(horizontal) is None
 
 
+def test_slant_counts_both_edges_of_a_stem_once():
+    crop = _make_stroke_crop(15)
+
+    result = analyze_word_slant(crop)
+
+    assert result.segment_count == 1
+    assert abs(result.angle_deg - 15) <= 3
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_slant_rejoins_a_split_stem_only_when_ink_connects_it(connected):
+    crop = np.zeros((170, 180), dtype=np.uint8)
+    if connected:
+        cv2.line(crop, (80, 15), (80, 155), 255, 5)
+        cv2.line(crop, (35, 85), (125, 85), 255, 5)
+    else:
+        cv2.line(crop, (80, 15), (80, 79), 255, 5)
+        cv2.line(crop, (80, 91), (80, 155), 255, 5)
+
+    result = analyze_word_slant(crop, unit_height=95, ink_is_light=True)
+
+    assert result.segment_count == (1 if connected else 2)
+    assert abs(result.angle_deg) <= 2
+
+
+def test_unpaired_edge_is_insufficient_for_a_word_slant():
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    cv2.fillConvexPoly(crop, np.array([(25, 15), (25, 115), (130, 65)]), 255)
+
+    result = analyze_word_slant(crop, unit_height=90, ink_is_light=True)
+
+    assert result.angle_deg is None
+    assert result.segment_count == 0
+
+
+@pytest.mark.parametrize(("angle_deg", "height"), [(29, 62), (39, 70)])
+def test_short_diagonal_connector_does_not_establish_word_slant(angle_deg, height):
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    dx = round(height * np.tan(np.radians(angle_deg)))
+    cv2.line(crop, (35, 104), (35 + dx, 104 - height), 255, 5)
+
+    result = analyze_word_slant(crop, unit_height=100, ink_is_light=True)
+
+    assert result.angle_deg is None
+    assert result.segment_count == 0
+
+
+def test_sustained_steep_stem_is_measured():
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    cv2.line(crop, (40, 112), (121, 12), 255, 5)
+
+    result = analyze_word_slant(crop, unit_height=100, ink_is_light=True)
+
+    assert result.segment_count == 1
+    assert abs(result.angle_deg - 39) <= 2
+
+
 def test_slant_with_pipeline_inverted_crop():
     """Pipeline binary crops use THRESH_BINARY_INV (paper=0, ink=255)."""
     # Create inverted binary crop with 15 deg lean

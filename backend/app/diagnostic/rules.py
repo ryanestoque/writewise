@@ -19,11 +19,15 @@ SLANT_OUTLIER_TOLERANCE_DEG = 6.0
 FORMATION_SCORE_THRESHOLD = 62.5
 
 
-def evaluate_baseline_drift(deviation_ratio: float) -> tuple[Severity, str]:
+def evaluate_baseline_drift(
+    deviation_ratio: float, *, vertical_offset: int | None = None
+) -> tuple[Severity, str]:
     abs_dev = abs(deviation_ratio)
     pct = round(abs_dev * 100)
     if abs_dev > BASELINE_DRIFT_THRESHOLD:
-        direction = "below" if deviation_ratio > 0 else "above"
+        if not vertical_offset:
+            return "needs_attention", f"Word drifts {pct}% from the baseline"
+        direction = "below" if vertical_offset > 0 else "above"
         return "needs_attention", f"Word drifts {pct}% {direction} the baseline"
     return "normal", f"Word baseline alignment is consistent ({pct}% deviation)"
 

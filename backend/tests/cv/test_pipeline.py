@@ -13,8 +13,8 @@ from tests.synthetic import (
 
 
 def test_run_cv_pipeline_success():
-    # Generate segmented worksheet with 2 lines, 3 words each = 6 words total
-    img_bytes = make_segmented_worksheet(num_lines=2, words_per_line=3)
+    # Use stems narrow enough to qualify as slant evidence as well as segmenting into six words.
+    img_bytes = make_segmented_worksheet(num_lines=2, words_per_line=3, letter_width=17)
     result = run_cv_pipeline(img_bytes, expected_word_count=6)
 
     assert isinstance(result, CVPipelineResult)
