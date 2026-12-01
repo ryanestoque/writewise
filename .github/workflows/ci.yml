@@ -82,6 +82,12 @@ jobs:
     - name: Apply Migrations
       run: supabase db reset --local
 
+    - name: Check First Steps release contract
+      working-directory: ./backend
+      env:
+        ENVIRONMENT: test
+      run: uv run pytest tests/rls/test_growth_badge_release.py -q
+
     - name: Verify legacy assignment upgrade
       env:
         ENVIRONMENT: test

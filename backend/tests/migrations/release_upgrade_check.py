@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("mode", choices=["prepare", "verify"])
     parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--expect-first-publication", action="store_true")
     args = parser.parse_args()
     admin = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_ROLE_KEY"])
 
@@ -151,6 +152,24 @@ def main():
             .data[0]
         )
         assert old["released_at"] is not None
+        if args.expect_first_publication:
+            marker = (
+                parent.table("submission")
+                .select("first_rubric_released_at")
+                .eq("id", manifest["submission"])
+                .single()
+                .execute()
+                .data
+            )
+            assert marker["first_rubric_released_at"] == old["released_at"]
+            assert (
+                parent.table("student_badge")
+                .select("id")
+                .eq("student_id", manifest["student"])
+                .execute()
+                .data
+                == []
+            )
         new_id = str(uuid4())
         admin.rpc(
             "record_student_submission",
