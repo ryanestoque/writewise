@@ -392,6 +392,7 @@ export type Database = {
       notification: {
         Row: {
           activity_id: string
+          badge_type: Database["public"]["Enums"]["badge_type"] | null
           comment_version: number | null
           created_at: string
           dedupe_key: string
@@ -404,6 +405,7 @@ export type Database = {
         }
         Insert: {
           activity_id: string
+          badge_type?: Database["public"]["Enums"]["badge_type"] | null
           comment_version?: number | null
           created_at?: string
           dedupe_key: string
@@ -416,6 +418,7 @@ export type Database = {
         }
         Update: {
           activity_id?: string
+          badge_type?: Database["public"]["Enums"]["badge_type"] | null
           comment_version?: number | null
           created_at?: string
           dedupe_key?: string
@@ -608,6 +611,66 @@ export type Database = {
             columns: ["section_id"]
             isOneToOne: false
             referencedRelation: "section"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_badge: {
+        Row: {
+          badge_type: Database["public"]["Enums"]["badge_type"]
+          earned_at: string
+          id: string
+          student_id: string
+          triggered_by_submission_id: string | null
+        }
+        Insert: {
+          badge_type: Database["public"]["Enums"]["badge_type"]
+          earned_at?: string
+          id?: string
+          student_id: string
+          triggered_by_submission_id?: string | null
+        }
+        Update: {
+          badge_type?: Database["public"]["Enums"]["badge_type"]
+          earned_at?: string
+          id?: string
+          student_id?: string
+          triggered_by_submission_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_badge_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "student"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_badge_triggered_by_submission_id_fkey"
+            columns: ["triggered_by_submission_id"]
+            isOneToOne: false
+            referencedRelation: "active_submission"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_badge_triggered_by_submission_id_fkey"
+            columns: ["triggered_by_submission_id"]
+            isOneToOne: false
+            referencedRelation: "activity_work_state"
+            referencedColumns: ["active_submission_id"]
+          },
+          {
+            foreignKeyName: "student_badge_triggered_by_submission_id_fkey"
+            columns: ["triggered_by_submission_id"]
+            isOneToOne: false
+            referencedRelation: "activity_work_state"
+            referencedColumns: ["latest_submission_id"]
+          },
+          {
+            foreignKeyName: "student_badge_triggered_by_submission_id_fkey"
+            columns: ["triggered_by_submission_id"]
+            isOneToOne: false
+            referencedRelation: "submission"
             referencedColumns: ["id"]
           },
         ]
@@ -1257,6 +1320,17 @@ export type Database = {
       }
     }
     Enums: {
+      badge_type:
+        | "first_steps"
+        | "first_improvement"
+        | "on_a_roll"
+        | "well_rounded"
+        | "clean_sweep"
+        | "reached_developing"
+        | "reached_satisfactory"
+        | "reached_excellent"
+        | "steady_hand"
+        | "master_penman"
       notification_type:
         | "activity_assigned"
         | "due_soon"
@@ -1266,6 +1340,7 @@ export type Database = {
         | "activity_missing"
         | "resubmitted_after_return"
         | "comment_posted"
+        | "badge_earned"
       return_reason:
         | "wrong_worksheet"
         | "blurry_or_cropped"
@@ -1409,6 +1484,18 @@ export const Constants = {
   },
   public: {
     Enums: {
+      badge_type: [
+        "first_steps",
+        "first_improvement",
+        "on_a_roll",
+        "well_rounded",
+        "clean_sweep",
+        "reached_developing",
+        "reached_satisfactory",
+        "reached_excellent",
+        "steady_hand",
+        "master_penman",
+      ],
       notification_type: [
         "activity_assigned",
         "due_soon",
@@ -1418,6 +1505,7 @@ export const Constants = {
         "activity_missing",
         "resubmitted_after_return",
         "comment_posted",
+        "badge_earned",
       ],
       return_reason: [
         "wrong_worksheet",

@@ -163,3 +163,19 @@ def test_badge_notification_helper_dedupes_and_keeps_delivery_in_app(family, ass
         db_value("select count(*) from public.email_outbox where notification_id=$1", notice_id)
         == 0
     )
+
+
+@pytest.mark.parametrize(
+    "signature",
+    [
+        "uuid,public.notification_type,uuid,uuid,uuid,text",
+        "uuid,public.notification_type,uuid,uuid,uuid,text,public.badge_type",
+    ],
+)
+def test_notification_helper_signatures_remain_service_role_only(signature):
+    helper = f"writewise_internal.put_notification({signature})"
+    for role in ("anon", "authenticated", "service_role"):
+        has_execute = db_value(
+            "select has_function_privilege($1::name, $2::text, 'EXECUTE')", role, helper
+        )
+        assert has_execute is (role == "service_role")

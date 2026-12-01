@@ -10,6 +10,7 @@ const COPY: Record<NotificationRow["type"], string> = {
   activity_missing: "Pending worksheet: Ready for submission",
   resubmitted_after_return: "New cursive worksheet submitted",
   comment_posted: "New note on worksheet",
+  badge_earned: "New handwriting badge earned",
 };
 
 export function notificationCopy(type: NotificationRow["type"]): string {

@@ -4,6 +4,7 @@ import { memo, useMemo } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import {
+  Award,
   BarChart3,
   Check,
   Clock,
@@ -56,6 +57,12 @@ function getNotificationVisual(type: NotificationRow["type"]) {
       return {
         icon: BarChart3,
         badgeStyle: "bg-primary/10 text-primary",
+        dotStyle: "bg-primary",
+      };
+    case "badge_earned":
+      return {
+        icon: Award,
+        badgeStyle: "bg-secondary text-secondary-foreground",
         dotStyle: "bg-primary",
       };
     case "activity_assigned":
