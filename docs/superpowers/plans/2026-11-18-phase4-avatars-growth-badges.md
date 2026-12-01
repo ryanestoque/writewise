@@ -60,9 +60,9 @@ The disposable GitHub CI stack verified the migration, both generated contracts,
 - [x] Include `avatar_id` in the roster, dashboard, submission, and linked-child selects and mappings. Keep a single student identity shape per existing hook. Pass the saved value through desktop and mobile variants, submission cards, drill-down, and parent header.
 - [x] Add `avatar_id` to the teacher form's validation, defaults, reset, and dirty-state handling. Send the field on create and on an avatar-only edit. Preserve duplicate-add confirmation and Add Another behavior. Send only changed roster fields on edit so an avatar-only change cannot trigger unrelated section or invite writes.
 - [x] Connect the parent picker to the narrow PATCH and refresh the linked-child data after success. Refresh the affected roster, dashboard, and submission reads after teacher saves. Provide a labeled parent header action at this checkpoint and move it into badge details in Task 5.
-- [ ] Run frontend lint and type checks. Manually verify teacher create, edit, Automatic and Add Another, parent save and error states, reload persistence on both portals, and loading, mobile, and keyboard flows. Stop the checkpoint if a saved avatar differs across surfaces.
+- [x] Run frontend lint and type checks. Manually verify teacher create, edit, Automatic and Add Another, parent save and error states, reload persistence on both portals, and loading, mobile, and keyboard flows. Stop the checkpoint if a saved avatar differs across surfaces.
 
-Checkpoint A browser checks covered arrow-key selection, retry after a simulated save failure, focus return, touch selection, Automatic reset, and reduced motion at 360 px. The signed-in portal walkthrough remains open because this workspace has no local Supabase container runtime.
+Checkpoint A browser checks covered arrow-key selection, retry after a simulated save failure, focus return, touch selection, Automatic reset, and reduced motion at 360 px. The user signed off on Checkpoint A on 2026-12-01. [Checkpoint A CI](https://github.com/ryanestoque/writewise/actions/runs/46170102383)
 
 ## Checkpoint B — First Steps from release to parent progress
 
