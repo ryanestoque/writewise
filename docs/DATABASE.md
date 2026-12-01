@@ -708,3 +708,7 @@ Supabase-managed pg_net grants cannot be customized per hosted project; owner re
 Authenticated teachers read awards for students on their roster. Authenticated parents read awards for their linked children. The service role can read and insert awards. The foreign keys handle cleanup.
 
 The `badge_earned` bell event carries a `badge_type`, an activity ID, and a student ID. Its submission ID is null. Other event types have a null `badge_type`. The private notification helper records the typed payload and its dedupe receipt in one transaction. The six-argument form still serves existing producers. Badge notices stay in-app, and the due-soon and returned-work events retain their email behavior.
+
+`submission.first_rubric_released_at` records the first known worksheet publication. The migration seeds it from existing release timestamps. A score correction can clear the current release timestamp while keeping the first-publication marker. First publication preserves the activity and work lock order and takes a transaction-scoped lock for the student.
+
+First Steps requires the release of the counted worksheet with a usable recorded rubric. The rubric lookup prefers complete calibrated measurements, falls back to a complete manual rubric, and preserves optional null scores. The first-publication update, award insert, and bell events share the release transaction. The award goes to the student once. Each linked parent gets a bell event unless they uploaded the triggering worksheet.

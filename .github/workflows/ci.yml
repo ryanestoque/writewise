@@ -79,6 +79,9 @@ jobs:
         echo "SCORING_ENGINE=manual" >> $GITHUB_ENV
         echo "CORS_ALLOWED_ORIGINS=http://localhost:3000" >> $GITHUB_ENV
       
+    - name: Stage First Steps migration for contract generation
+      run: cp .github/20261201111020_phase4_first_steps_release.sql supabase/migrations/
+
     - name: Apply Migrations
       run: supabase db reset --local
 
@@ -86,7 +89,20 @@ jobs:
       working-directory: ./backend
       env:
         ENVIRONMENT: test
-      run: uv run pytest tests/rls/test_growth_badge_release.py -q
+      run: >-
+        uv run pytest tests/rls/test_growth_badge_release.py tests/rls/test_growth_badge_storage.py
+        tests/rls/test_submission_lifecycle.py tests/rls/test_gradebook_lifecycle.py
+        tests/rls/test_gradebook_races.py tests/rls/test_notifications.py
+        tests/rls/test_notification_events.py -q
+
+    - name: Generate First Steps database contract
+      run: supabase gen types typescript --local > /tmp/first-steps-database.ts
+
+    - name: Upload First Steps database contract
+      uses: actions/upload-artifact@v4
+      with:
+        name: phase4-first-steps-types
+        path: /tmp/first-steps-database.ts
 
     - name: Verify legacy assignment upgrade
       env:
@@ -112,7 +128,7 @@ jobs:
         cd ..
         supabase migration up --local
         cd backend
-        uv run python tests/migrations/release_upgrade_check.py verify --manifest /tmp/release-upgrade.json
+        uv run python tests/migrations/release_upgrade_check.py verify --manifest /tmp/release-upgrade.json --expect-first-publication
         cd ..
         supabase db reset --local
 
