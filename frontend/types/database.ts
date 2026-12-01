@@ -854,6 +854,7 @@ export type Database = {
         Row: {
           activity_id: string
           created_at: string
+          first_rubric_released_at: string | null
           id: string
           image_path: string
           rejection_code: string | null
@@ -872,6 +873,7 @@ export type Database = {
         Insert: {
           activity_id: string
           created_at?: string
+          first_rubric_released_at?: string | null
           id?: string
           image_path: string
           rejection_code?: string | null
@@ -890,6 +892,7 @@ export type Database = {
         Update: {
           activity_id?: string
           created_at?: string
+          first_rubric_released_at?: string | null
           id?: string
           image_path?: string
           rejection_code?: string | null
