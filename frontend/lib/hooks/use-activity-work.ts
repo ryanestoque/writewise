@@ -37,6 +37,11 @@ export function invalidateWorkQueries(client: QueryClient) {
     void client.invalidateQueries({ queryKey: [key] });
 }
 
+function invalidateReleaseQueries(client: QueryClient) {
+  invalidateWorkQueries(client);
+  void client.invalidateQueries({ queryKey: ["student-badges"] });
+}
+
 export function useActivityWork(activityId: string) {
   const supabase = createClient();
   return useQuery({
@@ -94,7 +99,7 @@ export function useReleaseSubmission() {
         `/api/submissions/${submissionId}/release`,
         "POST"
       ),
-    onSuccess: () => invalidateWorkQueries(client),
+    onSuccess: () => invalidateReleaseQueries(client),
   });
 }
 
@@ -112,7 +117,7 @@ export function useBatchReleaseSubmissions() {
       );
       return results;
     },
-    onSettled: () => invalidateWorkQueries(client),
+    onSettled: () => invalidateReleaseQueries(client),
   });
 }
 
@@ -124,7 +129,7 @@ export function useReleaseActivity() {
         `/api/activities/${activityId}/release`,
         "POST"
       ),
-    onSuccess: () => invalidateWorkQueries(client),
+    onSuccess: () => invalidateReleaseQueries(client),
   });
 }
 

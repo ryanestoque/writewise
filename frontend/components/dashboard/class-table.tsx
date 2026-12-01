@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { StudentAvatar } from "@/components/student-avatar";
+import { BadgePopover } from "@/components/badge-popover";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
@@ -479,16 +479,15 @@ export function ClassTable({
                   key={student.studentId}
                   variant="outline"
                   size="sm"
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => onSelectStudent(student)}
-                      className="h-auto min-h-11 w-full justify-between bg-card text-left font-normal hover:bg-muted/50 cursor-pointer"
-                    />
-                  }
+                  className="flex-nowrap gap-2 bg-card"
                 >
-                  <StudentAvatar studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
+                  <BadgePopover studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => onSelectStudent(student)}
+                    className="h-auto min-h-11 min-w-0 flex-1 justify-between px-1 text-left font-normal"
+                  >
                   <ItemContent className="min-w-0">
                     <ItemTitle className="w-full">
                       <span className="text-sm font-semibold text-foreground truncate">
@@ -522,6 +521,7 @@ export function ClassTable({
                     )}
                     <ChevronRight className="size-4 text-muted-foreground/60 shrink-0" aria-hidden="true" />
                   </ItemActions>
+                  </Button>
                 </Item>
               );
             })}
@@ -633,7 +633,7 @@ export function ClassTable({
                         {/* Student Name — semantic Button keeps <tr> as a native table row for screen readers */}
                         <TableCell className="py-3 px-4 font-medium">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <StudentAvatar studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
+                            <BadgePopover studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
                             <Button
                               type="button"
                               variant="link"

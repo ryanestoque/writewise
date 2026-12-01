@@ -84,32 +84,37 @@ export interface TakeHomeActivity {
 
 // --- Hooks ---
 
-export function useLinkedChildren(userId?: string) {
+export function useLinkedChildren(userId: string, badgeTargetChildId?: string) {
   return useQuery({
-    queryKey: ["parent-linked-children", userId],
-    queryFn: async (): Promise<LinkedChild[]> => {
-      const supabase = createClient();
-      // student_parent RLS: parent can view own links
-      // student RLS: parent can view own child
-      const { data, error } = await supabase
-        .from("student_parent")
-        .select("student:student_id(id, full_name, section, avatar_id)")
-        .order("created_at");
+    queryKey: badgeTargetChildId
+      ? ["parent-linked-children", userId, badgeTargetChildId]
+      : ["parent-linked-children", userId],
+    ...(badgeTargetChildId && { staleTime: 0, refetchOnMount: "always" as const }),
+    queryFn: ({ signal }): Promise<LinkedChild[]> => {
+      const request = accountRequestSignal(userId, signal);
+      return withAccountScope(userId, request, async (caller) => {
+        const { data, error } = await caller
+          .from("student_parent")
+          .select("student:student_id(id, full_name, section, avatar_id)")
+          .order("created_at")
+          .abortSignal(request);
 
-      if (error) throw new Error(error.message);
+        if (error) throw new Error(error.message);
 
-      return (data || [])
-        .map((row: Record<string, unknown>) => {
-          const student = (Array.isArray(row.student) ? row.student[0] : row.student) as LinkedChildRow | null;
-          if (!student) return null;
-          return {
-            id: student.id,
-            fullName: student.full_name,
-            section: student.section,
-            avatarId: student.avatar_id,
-          };
-        })
-        .filter((child): child is LinkedChild => child !== null);
+        return (data ?? [])
+          .map((row) => {
+            const nested = Array.isArray(row.student) ? row.student[0] : row.student;
+            const student = nested as LinkedChildRow | null;
+            if (!student) return null;
+            return {
+              id: student.id,
+              fullName: student.full_name,
+              section: student.section,
+              avatarId: student.avatar_id,
+            };
+          })
+          .filter((child): child is LinkedChild => child !== null);
+      });
     },
   });
 }
@@ -138,7 +143,7 @@ export function useUpdateChildAvatar(userId: string) {
       });
     },
     onSuccess: ({ id, avatar_id }) => {
-      client.setQueryData<LinkedChild[]>(queryKey, (children) =>
+      client.setQueriesData<LinkedChild[]>({ queryKey }, (children) =>
         children?.map((child) => child.id === id ? { ...child, avatarId: avatar_id } : child),
       );
       void client.invalidateQueries({ queryKey });

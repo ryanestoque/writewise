@@ -58,7 +58,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StudentAvatar } from "@/components/student-avatar";
+import { BadgePopover } from "@/components/badge-popover";
 
 export interface LatestSubmissionCardProps {
   userId: string;
@@ -286,7 +286,9 @@ export function LatestSubmissionCard({
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex items-start gap-2.5">
-                <StudentAvatar studentId={childId ?? undefined} studentName={childName} avatarId={childAvatarId} />
+                {childId && (
+                  <BadgePopover studentId={childId} studentName={childName} avatarId={childAvatarId} />
+                )}
                 <div className="min-w-0 flex flex-col gap-1">
                   <h2
                     id="latest-worksheet-heading"

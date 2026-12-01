@@ -22,7 +22,10 @@ export type ParentNotificationTarget = {
   view?: "grades" | "comments";
 };
 export type ParsedNotificationTarget =
-  { kind: "none" } | { kind: "invalid" } | { kind: "valid"; target: ParentNotificationTarget };
+  | { kind: "none" }
+  | { kind: "invalid" }
+  | { kind: "growth_badges"; childId: string | null }
+  | { kind: "valid"; target: ParentNotificationTarget };
 
 export function parseParentNotificationTarget(
   params: Pick<URLSearchParams, "getAll">
@@ -34,6 +37,12 @@ export function parseParentNotificationTarget(
     view = params.getAll("view");
   if (!child.length && !activity.length && !submission.length && !view.length)
     return { kind: "none" };
+  if (child.length && !activity.length && !submission.length && !view.length && !tab.length) {
+    return {
+      kind: "growth_badges",
+      childId: child.length === 1 && isNotificationUuid(child[0]) ? child[0].toLowerCase() : null,
+    };
+  }
   if (
     child.length !== 1 ||
     activity.length !== 1 ||

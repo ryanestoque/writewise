@@ -50,7 +50,7 @@ export default async function TeacherLayout({
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <QueryProvider key={user.id}>
+    <QueryProvider key={user.id} accountId={user.id}>
       <TeacherModalsProvider>
         <SidebarProvider defaultOpen={defaultOpen}>
           <TeacherSidebar

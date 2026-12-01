@@ -36,7 +36,7 @@ export default async function ParentLayout({
 
   return (
     <Suspense fallback={<ParentPortalPageSkeleton includeTopNavPlaceholder />}>
-      <QueryProvider key={user.id}>
+      <QueryProvider key={user.id} accountId={user.id}>
         <ParentPortalProvider user={{ id: user.id, fullName, email }}>
           {children}
         </ParentPortalProvider>

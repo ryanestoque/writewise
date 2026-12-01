@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useParentPortal } from "@/components/parent-portal-provider";
 import { AvatarPickerPopover } from "@/components/avatar-picker-popover";
-import { StudentAvatar } from "@/components/student-avatar";
+import { BadgePopover } from "@/components/badge-popover";
+import { BadgeSection } from "@/components/badge-section";
 import { LatestSubmissionCard } from "@/components/parent/latest-submission-card";
 import { TakeHomeActivities } from "@/components/parent/take-home-activities";
 import { QueryRecovery } from "@/components/shared/query-recovery";
@@ -293,13 +294,21 @@ export function ProgressPageContent() {
     openRubric,
     userId,
     notificationTarget,
+    badgeTargetStatus,
     dismissNotificationTarget,
   } = useParentPortal();
   const { saveChildAvatar, isSavingAvatar } = useUpdateChildAvatar(userId);
+  const badgeDestination = badgeTargetStatus === "available" &&
+    notificationTarget.kind === "growth_badges" && notificationTarget.childId === selectedChildId;
+
+  useEffect(() => {
+    if (badgeDestination) document.getElementById("growth-badges")?.scrollIntoView({ block: "start" });
+  }, [badgeDestination, selectedChildId]);
 
   const handleNavigateToWrite = useCallback(() => {
+    if (badgeTargetStatus) dismissNotificationTarget(null);
     setSelectedTab("to-write");
-  }, []);
+  }, [badgeTargetStatus, dismissNotificationTarget]);
 
   const handleUploadActivity = useCallback(
     (activityId: string) => {
@@ -422,7 +431,7 @@ export function ProgressPageContent() {
         if (!open) dismissNotificationTarget();
       }}
     />
-  ) : notificationTarget.kind !== "none" && !gradeDestination ? (
+  ) : notificationTarget.kind !== "none" && notificationTarget.kind !== "growth_badges" && !gradeDestination ? (
     <NotificationWorkDestination
       key={`${notificationTargetData?.childId}:${notificationTargetData?.activityId}:${notificationTargetData?.submissionId}`}
       userId={userId}
@@ -476,22 +485,21 @@ export function ProgressPageContent() {
   const showExampleFeedback = latestFeedbackLoaded && latestScores === null;
   const requestedGrades = searchParams.getAll("tab").length === 1 && searchParams.get("tab") === "grades";
   const isResolvingInitialTab =
-    selectedTab === null && !gradeDestination && !requestedGrades && historyLoading;
+    selectedTab === null && !badgeDestination && !gradeDestination && !requestedGrades && historyLoading;
   const defaultTab: ParentProgressTab =
     requestedGrades
       ? "grades"
       : !historyLoading && scoredCount === 0 && takeHomeActivities.length > 0
         ? "to-write"
         : "overview";
-  const activeTab: ParentProgressTab = gradeDestination
-    ? "grades"
-    : selectedTab ?? defaultTab;
+  const activeTab: ParentProgressTab = badgeDestination ? "progress"
+    : gradeDestination ? "grades" : selectedTab ?? defaultTab;
 
   return (
     <div className="w-full min-w-0 flex flex-col">
       {/* Notification Deep-Link Modal */}
       {notificationDestination}
-      {!notificationDestination && inspectedGradeWork && selectedChildId && (
+      {!badgeTargetStatus && !notificationDestination && inspectedGradeWork && selectedChildId && (
         <NotificationWorkDestination
           key={`grade-inspect:${selectedChildId}:${inspectedGradeWork.activityId}:${inspectedGradeWork.submissionId}`}
           userId={userId}
@@ -510,7 +518,7 @@ export function ProgressPageContent() {
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
-          if (gradeDestination || requestedGrades) {
+          if (badgeTargetStatus || gradeDestination || requestedGrades) {
             dismissNotificationTarget(null);
           }
           setSelectedTab(val as ParentProgressTab);
@@ -568,11 +576,31 @@ export function ProgressPageContent() {
           {/* Page Header Bar (Matches Teacher Portal Dashboard Header) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <StudentAvatar
+              <BadgePopover
+                key={selectedChild.id}
                 size="lg"
                 studentId={selectedChild.id}
                 studentName={selectedChild.fullName}
                 avatarId={selectedChild.avatarId}
+                actions={
+                  <AvatarPickerPopover
+                    value={selectedChild.avatarId}
+                    onSelect={async (avatarId) => {
+                      await saveChildAvatar({ childId: selectedChild.id, avatarId });
+                    }}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 w-fit sm:h-9"
+                        disabled={isSavingAvatar}
+                        focusableWhenDisabled
+                      >
+                        Change avatar
+                      </Button>
+                    }
+                  />
+                }
               />
               <div className="flex flex-col gap-0.5 min-w-0">
                 <h1 className="text-2xl sm:text-3xl font-heading font-semibold text-foreground tracking-tight wrap-anywhere">
@@ -585,24 +613,6 @@ export function ProgressPageContent() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <AvatarPickerPopover
-                key={selectedChild.id}
-                value={selectedChild.avatarId}
-                onSelect={async (avatarId) => {
-                  await saveChildAvatar({ childId: selectedChild.id, avatarId });
-                }}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11 sm:h-9"
-                    disabled={isSavingAvatar}
-                    focusableWhenDisabled
-                  >
-                    Change avatar
-                  </Button>
-                }
-              />
               <ParentHeaderUploadAction
                 takeHomeActivities={takeHomeActivities}
                 onUploadActivity={handleUploadActivity}
@@ -610,6 +620,18 @@ export function ProgressPageContent() {
               />
             </div>
           </div>
+
+          {badgeTargetStatus === "unavailable" && (
+            <Alert>
+              <AlertTitle>Growth badges are unavailable for that child</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <p>Choose a linked child to view their growth badges.</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => dismissNotificationTarget()}>
+                  Dismiss
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
 
           {childrenError && (
             <QueryRecovery
@@ -734,6 +756,7 @@ export function ProgressPageContent() {
 
         {/* Tab 3: Progress (Trend Chart & Past Worksheets Archive) */}
         <TabsContent value="progress" className="flex flex-col gap-6">
+          <BadgeSection studentId={selectedChild.id} />
           <section
             id="progress-trends-section"
             aria-labelledby="progress-trends-heading"

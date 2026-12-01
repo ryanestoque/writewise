@@ -16,6 +16,7 @@ import {
   type BandFilter,
 } from "@/components/dashboard/class-table";
 import { StudentDrillDownDrawer } from "@/components/dashboard/student-drill-down";
+import { StudentBadgeScope } from "@/components/badge-section";
 import { useTeacherModals } from "@/components/teacher-modals-provider";
 
 const SubmissionDetailDialog = dynamic(
@@ -318,6 +319,10 @@ export default function DashboardPage() {
       </section>
 
       {/* Section 2: Student Performance Table */}
+      <StudentBadgeScope studentIds={[
+        ...filteredAndSortedStudents.map(({ studentId }) => studentId),
+        ...(selectedStudent ? [selectedStudent.studentId] : []),
+      ]}>
       <section className="flex flex-col gap-3 pt-2">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -357,6 +362,7 @@ export default function DashboardPage() {
             : null
         }
       />
+      </StudentBadgeScope>
 
       {/* Submission Detail Dialog lazy-loaded on first inspection */}
       {selectedSubmissionId && (

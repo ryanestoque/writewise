@@ -4,13 +4,14 @@ import { UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { resolveAvatarSlug } from "@/lib/avatar-utils";
 import { useAvatars } from "@/lib/hooks/use-avatars";
+import type { BorderTier } from "@/lib/badges";
 import { cn } from "@/lib/utils";
 
 interface StudentAvatarProps {
   studentId?: string;
   studentName: string;
   avatarId?: string;
-  borderTier?: 0 | 1;
+  borderTier?: BorderTier;
   size?: "sm" | "default" | "lg";
   className?: string;
 }

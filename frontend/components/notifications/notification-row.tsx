@@ -157,10 +157,10 @@ export const NotificationRowItem = memo(function NotificationRowItem({
               unread ? "font-semibold text-foreground" : "font-normal text-muted-foreground"
             )}
           >
-            {notificationCopy(row.type)}
+            {notificationCopy(row.type, row.badge_type, labels.students[row.student_id])}
           </span>
           <span className="text-muted-foreground line-clamp-1 text-xs">
-            {labels.students[row.student_id] ?? "Student"} ·{" "}
+            {row.type !== "badge_earned" && <>{labels.students[row.student_id] ?? "Student"} ·{" "}</>}
             {labels.activities[row.activity_id] ?? "Handwriting activity"}
           </span>
           <time
