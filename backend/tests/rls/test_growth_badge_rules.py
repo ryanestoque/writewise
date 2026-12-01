@@ -1,6 +1,5 @@
 """Growth badges evaluate the current counted history ending at publication."""
 
-from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -312,24 +311,7 @@ def test_batch_release_awards_a_class_with_populated_history(family, class_relea
                 ]
             ).execute()
 
-        target = sources[0]
-        plan = db_value(
-            "explain (analyze, buffers, format json) "
-            "select active.id, active.created_at, rubric.* "
-            "from public.active_submission active "
-            "cross join lateral writewise_internal.growth_recorded_rubric(active.id) rubric "
-            "where active.student_id = $1 and active.released_at is not null "
-            "and (active.created_at, active.id) <= ($2::text::timestamptz, $3::uuid) "
-            "order by active.created_at desc, active.id desc limit 4",
-            target["student_id"],
-            target["created_at"],
-            target["id"],
-        )
-        print(f"Growth badge history plan: {plan}")
-
-        start = perf_counter()
         response = class_release_api.post(f"/api/activities/{activities[-1]}/release")
-        print(f"Growth badge release for {class_size} students: {perf_counter() - start:.3f}s")
         assert response.status_code == 200, response.json()
         assert response.json()["released_count"] == class_size
         earned = (
@@ -347,6 +329,7 @@ def test_batch_release_awards_a_class_with_populated_history(family, class_relea
         }
     finally:
         if activities:
+            admin.table("submission").delete().in_("activity_id", activities).execute()
             admin.table("activity").delete().in_("id", activities).execute()
         if students:
             admin.table("student").delete().in_("id", students).execute()

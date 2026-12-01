@@ -127,11 +127,11 @@ Browser checks with synthetic awards confirmed the earned and locked states, Sta
 
 **Interfaces:** Use `writewise_internal.growth_recorded_rubric(target_submission_id uuid)` for each eligible worksheet. The award helper from Task 4 evaluates the ten-value catalog at its triggering worksheet.
 
-- [ ] Add table-driven rules tests. Verify one improvement, three consecutive increases across four scores, ties, three comparable criterion increases, five comparable increases, missing-to-present spacing/slant, exact 25/50/75 band boundaries, a skipped band, an initial Excellent score, falling bands, and three-worksheet consistency windows. Assert the exact award set for each case, including absence of lower-band awards on a jump.
-- [ ] Add fixtures for pinned selection and superseded attempts, equal creation timestamps with UUID tie-breaking, an older worksheet released after a newer upload, pre-activation baseline history, and improvements found only in earlier windows.
-- [ ] Run `uv run pytest tests/rls/test_growth_badge_rules.py tests/rls/test_growth_badge_release.py -q` and confirm the rule assertions fail before the extension.
-- [ ] Build the history from the current `active_submission` selection across activities. Join the recorded-rubric projection and require a release timestamp. Filter through `(created_at, id) <= (trigger_created_at, trigger_id)` and order by that pair. Carry the nullable criteria through to the evaluator.
-- [ ] Expand the existing evaluator to compute only windows ending at the trigger. Count criterion increases where both values exist. Insert all qualifying badges through the existing conflict-safe path and produce one in-app event per newly inserted badge and eligible parent. Return, score correction, replacement, and deletion must preserve earned rows and never reattribute them.
+- [x] Add table-driven rules tests. Verify one improvement, three consecutive increases across four scores, ties, three comparable criterion increases, five comparable increases, missing-to-present spacing/slant, exact 25/50/75 band boundaries, a skipped band, an initial Excellent score, falling bands, and three-worksheet consistency windows. Assert the exact award set for each case, including absence of lower-band awards on a jump.
+- [x] Add fixtures for pinned selection and superseded attempts, equal creation timestamps with UUID tie-breaking, an older worksheet released after a newer upload, pre-activation baseline history, and improvements found only in earlier windows.
+- [x] Run `uv run pytest tests/rls/test_growth_badge_rules.py tests/rls/test_growth_badge_release.py -q` and confirm the rule assertions fail before the extension.
+- [x] Build the history from the current `active_submission` selection across activities. Join the recorded-rubric projection and require a release timestamp. Filter through `(created_at, id) <= (trigger_created_at, trigger_id)` and order by that pair. Carry the nullable criteria through to the evaluator.
+- [x] Expand the existing evaluator to compute only windows ending at the trigger. Count criterion increases where both values exist. Insert all qualifying badges through the existing conflict-safe path and produce one in-app event per newly inserted badge and eligible parent. Return, score correction, replacement, and deletion must preserve earned rows and never reattribute them.
 - [ ] Rerun the scoring parity and release suites, including concurrency, rollback, and first-publication cases. Check the history query plan against representative local fixtures and confirm batch release stays within existing request limits.
 
 ### Task 7 — Ship the final art, catalog, and celebration
@@ -140,10 +140,12 @@ Browser checks with synthetic awards confirmed the earned and locked states, Sta
 
 **Interfaces:** Badge metadata covers all ten enum values. The avatar frame follows the tier lookup in spec §4. Result views read awards linked to the displayed submission through caller RLS.
 
-- [ ] Replace preview SVGs with the 15–20 launch illustrations using the fixed slugs. Add four reusable decorative frame SVGs and ten labeled badge icons. Keep the Tier 1 CSS ring and a static reduced-motion equivalent for the Tier 5 shimmer.
+- [x] Replace preview SVGs with the 15–20 launch illustrations using the fixed slugs. Add four reusable decorative frame SVGs and ten labeled badge icons. Keep the Tier 1 CSS ring and a static reduced-motion equivalent for the Tier 5 shimmer.
 - [ ] Show all earned and locked badges from the active catalog. Keep unlock copy specific to the actual condition and visually distinguish locked status with text. Check the roster, class table, submission cards, drill-down, and parent header for correct triggers and borders on desktop and mobile.
 - [ ] Render the celebration on the teacher result and parent released worksheet detail using awards with the matching `triggered_by_submission_id`. Show the badge names, icons, descriptions, and updated avatar border. Record the animation as seen per viewer and award within the tab. Keep a visible static reveal for reduced motion and on revisits. Verify fresh teacher release updates the open result view and the parent uploader can see the celebration after release.
 - [ ] Manually verify the ten-badge catalog, arrow keys and focus return, loading and empty states, notification copy, motion settings, desktop and mobile layout, and an award surviving return or submission deletion.
+
+Browser testing with synthetic data covered all ten badges, earned and locked labels, the all-locked state, popover focus return, desktop and 360px layouts, the first reveal, a static revisit, and the reduced-motion Mastery frame. The signed-in walkthrough covers release in the teacher worksheet and the parent’s result, notification, and Progress views.
 
 ## Final verification and handoff
 

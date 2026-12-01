@@ -8,7 +8,7 @@ export const BADGES: Record<BadgeType, { label: string; tier: BorderTier; requir
   first_steps: {
     label: "First Steps",
     tier: 1,
-    requirement: "Have a teacher release a qualifying handwriting assessment.",
+    requirement: "Have your teacher release the score for a counted worksheet.",
   },
   first_improvement: {
     label: "First Improvement",
