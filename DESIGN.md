@@ -209,6 +209,10 @@ Form geometry communicates interaction depth and intent:
 
 **Shadcn-First Policy (`base-luma` / Base UI).** Every UI surface across Teacher and Parent portals must compose installed shadcn/ui primitives from `@/components/ui/*` (`Button`, `InputGroup`, `Field`/`FieldGroup`/`FieldSet`, `ToggleGroup`, `Checkbox`, `Alert`, `Badge`, `Collapsible`, `Progress`, `Spinner`, `Skeleton`, `Separator`, `Card`, `Empty`, etc.) before introducing raw HTML controls or bespoke styled wrappers. Exceptions are limited to native `<input type="file">` capture inputs, SVG diagnostic overlay layers, and custom stroke canvases.
 
+### Student avatars and Growth badges
+
+Student portraits use the stationery illustration set. Tier 1 uses a pine ring, and Tiers 2–5 use decorative SVG frames. The Mastery frame has a gentle shimmer and keeps its gold detail with reduced motion. The badge collection uses the same icons across popovers, progress cards, and worksheet reveals. Locked badges pair muted icons with a text label.
+
 ### Buttons
 - **Shape:** 8px radius (`rounded-lg`), height 36px (`h-9`) on desktop, 40px (`h-10`) on mobile.
 - **Primary Button:** Background `#1b6b63`, text `#ffffff`, hover `#145049`. Transition `all 150ms ease-out`.

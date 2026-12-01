@@ -147,6 +147,7 @@ export function useUpdateChildAvatar(userId: string) {
         children?.map((child) => child.id === id ? { ...child, avatarId: avatar_id } : child),
       );
       void client.invalidateQueries({ queryKey });
+      void client.invalidateQueries({ queryKey: ["student-badges", userId, "worksheet"] });
     },
   });
 

@@ -20,7 +20,9 @@ Parent Progress includes Grades, grouped by teacher with released-only totals. P
 
 The student avatar appears beside the name in the roster, dashboard, worksheet review, and parent progress header. The roster form offers an optional avatar field. On the parent progress header, open the avatar’s badge details and choose **Change avatar**. The shared picker puts **Automatic** first, supports arrow keys and touch, and restores focus to its trigger when it closes. A failed save leaves the picker open with a retry message. Automatic uses the student ID and the fixed first 16 catalog options. **Add Another** resets the avatar to Automatic and keeps the selected section.
 
-Avatar badge details show the student’s border tier, the First Steps requirement, and the award date once earned. The teacher drill-down and parent Progress tab also show a Growth badges card. A badge notification checks the parent’s current link to the child, selects that child, opens Progress, and scrolls to their badges.
+Avatar badge details show the student’s border tier and all ten Growth badges, with the requirement and either the award date or a Locked label. The teacher drill-down and parent Progress tab also show the collection. A badge notification checks the parent’s current link to the child, selects that child, opens Progress, and scrolls to their badges.
+
+Teacher worksheet review and the parent’s released worksheet details highlight the badges earned on that worksheet alongside the student’s current avatar and border. Each badge animates once per viewing account per tab when it comes into view. The card stays visible on revisits and shows its final state immediately with reduced motion.
 
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 

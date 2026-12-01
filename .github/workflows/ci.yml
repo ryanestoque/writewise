@@ -86,7 +86,7 @@ jobs:
       working-directory: ./backend
       env:
         ENVIRONMENT: test
-      run: uv run pytest tests/rls/test_growth_badge_rules.py tests/rls/test_growth_badge_release.py -q
+        run: uv run pytest tests/rls/test_growth_badge_rules.py tests/rls/test_growth_badge_release.py -q -s
 
     - name: Verify legacy assignment upgrade
       env:

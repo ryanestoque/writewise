@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Reached Developing</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#e4ecd9" stroke="#4f7141" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#4f7141" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#4f7141" color="#4f7141" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 44V28m0 4c-9 0-14-6-14-14 9 0 14 5 14 14Zm0-2c0-9 6-14 14-14 0 8-4 14-14 14ZM20 44h16"/>
+  </g>
+</svg>

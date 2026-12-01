@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
+import { BadgeCelebration } from "@/components/badge-celebration";
 import {
   ResponsiveRichOverlayHeader,
   ResponsiveRichOverlayFooter,
@@ -1061,6 +1062,11 @@ export function SubmissionDetailContent({
       >
         {/* Returned Worksheet Alert Banner (only visible when attempt is returned) */}
         <SubmissionReturnedAlert submission={submission} />
+        <BadgeCelebration
+          submissionId={submission.id}
+          studentName={submission.student?.full_name ?? "Student"}
+          visible={open && isSubmissionCompleted && Boolean(submission.released_at)}
+        />
 
         {/* Mobile Sticky Preview Bar (< lg screens, both modal and page views) */}
         {isScrolledPastInspector && (

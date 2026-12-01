@@ -1,5 +1,6 @@
 """Growth badges evaluate the current counted history ending at publication."""
 
+from time import perf_counter
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,7 @@ from app.core.supabase import supabase_client as admin
 from app.scoring.gradebook import CRITERIA
 from tests.rls.notification_support import db_value
 from tests.rls.test_growth_badge_release import awards, badge_notices
+from tests.rls.test_growth_badge_release import teacher_api as class_release_api  # noqa: F401
 from tests.rls.test_submission_lifecycle import mutate
 
 HISTORICAL_RELEASE = "2026-11-24T12:00:00Z"
@@ -246,3 +248,105 @@ def test_deleting_trigger_preserves_earned_timestamps_and_never_reattributes(
         kind: {**row, "triggered_by_submission_id": None} for kind, row in original.items()
     }
     assert len(badge_notices(activity)) == len(original)
+
+
+def test_batch_release_awards_a_class_with_populated_history(family, class_release_api):  # noqa: F811
+    class_size = 32
+    teacher = family["teacher"]
+    students = []
+    activities = []
+    try:
+        students = [
+            row["id"]
+            for row in admin.table("student")
+            .insert([{"full_name": "Synthetic badge class", "section": "Synthetic"}] * class_size)
+            .execute()
+            .data
+        ]
+        admin.table("teacher_student").insert(
+            [{"teacher_id": teacher, "student_id": student} for student in students]
+        ).execute()
+        for week in range(13):
+            activity = (
+                admin.rpc(
+                    "create_assigned_activity",
+                    {
+                        "actor_id": teacher,
+                        "payload": {
+                            "title": "Synthetic class worksheet",
+                            "target_text": "one two three four five six",
+                            "assignments": [{"student_id": student} for student in students],
+                        },
+                    },
+                )
+                .execute()
+                .data["id"]
+            )
+            activities.append(activity)
+            created_at = f"2026-11-{week + 1:02}T08:00:00Z"
+            released_at = HISTORICAL_RELEASE if week < 12 else None
+            sources = [
+                {
+                    "id": str(uuid4()),
+                    "student_id": student,
+                    "activity_id": activity,
+                    "status": "completed",
+                    "uploader_id": teacher,
+                    "uploader_role": "teacher",
+                    "created_at": created_at,
+                    "released_at": released_at,
+                    "first_rubric_released_at": released_at,
+                    "image_path": f"{student}/{activity}.jpg",
+                }
+                for student in students
+            ]
+            admin.table("submission").insert(sources).execute()
+            admin.table("measurement").insert(
+                [
+                    {
+                        "submission_id": source["id"],
+                        "raw_output": {},
+                        **{f"{criterion}_score": 35 + week for criterion in CRITERIA},
+                    }
+                    for source in sources
+                ]
+            ).execute()
+
+        target = sources[0]
+        plan = db_value(
+            "explain (analyze, buffers, format json) "
+            "select active.id, active.created_at, rubric.* "
+            "from public.active_submission active "
+            "cross join lateral writewise_internal.growth_recorded_rubric(active.id) rubric "
+            "where active.student_id = $1 and active.released_at is not null "
+            "and (active.created_at, active.id) <= ($2::text::timestamptz, $3::uuid) "
+            "order by active.created_at desc, active.id desc limit 4",
+            target["student_id"],
+            target["created_at"],
+            target["id"],
+        )
+        print(f"Growth badge history plan: {plan}")
+
+        start = perf_counter()
+        response = class_release_api.post(f"/api/activities/{activities[-1]}/release")
+        print(f"Growth badge release for {class_size} students: {perf_counter() - start:.3f}s")
+        assert response.status_code == 200, response.json()
+        assert response.json()["released_count"] == class_size
+        earned = (
+            family["teacher_client"]
+            .table("student_badge")
+            .select("student_id,badge_type")
+            .in_("student_id", students)
+            .execute()
+            .data
+        )
+        assert {(row["student_id"], row["badge_type"]) for row in earned} == {
+            (student, kind)
+            for student in students
+            for kind in {"first_steps", "on_a_roll", *IMPROVEMENT}
+        }
+    finally:
+        if activities:
+            admin.table("activity").delete().in_("id", activities).execute()
+        if students:
+            admin.table("student").delete().in_("id", students).execute()

@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { resolveAvatarSlug } from "@/lib/avatar-utils";
@@ -39,10 +40,17 @@ export function StudentAvatar({
     <Avatar
       aria-hidden="true"
       size={size}
-      className={cn(borderTier === 1 && "ring-2 ring-primary", className)}
+      className={cn(borderTier === 1 && "ring-2 ring-primary", borderTier > 1 && "after:border-transparent", className)}
     >
       {option && <AvatarImage src={option.path} alt="" />}
       <AvatarFallback>{initials || <UserRound className="size-3.5" />}</AvatarFallback>
+      {borderTier >= 2 && (
+        <span
+          aria-hidden="true"
+          className={cn("student-avatar-frame", borderTier === 5 && "student-avatar-frame-mastery")}
+          style={{ "--avatar-frame": `url('/avatars/frames/tier-${borderTier}.svg')` } as CSSProperties}
+        />
+      )}
     </Avatar>
   );
 }

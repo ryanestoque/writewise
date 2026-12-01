@@ -34,7 +34,7 @@ export function BadgePopover({ studentId, actions, ...avatar }: BadgePopoverProp
       <PopoverContent
         align="start"
         finalFocus
-        className="w-[min(22rem,calc(100vw-2rem))]"
+        className="w-[min(22rem,calc(100vw-2rem))] max-h-[min(31rem,72dvh)] overflow-y-auto overscroll-contain"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3">
@@ -44,8 +44,8 @@ export function BadgePopover({ studentId, actions, ...avatar }: BadgePopoverProp
             <p className="text-muted-foreground text-sm">{BORDER_NAMES[tier]} border</p>
           </div>
         </div>
-        <BadgeCollection studentId={studentId} />
         {actions}
+        <BadgeCollection studentId={studentId} />
       </PopoverContent>
     </Popover>
   );

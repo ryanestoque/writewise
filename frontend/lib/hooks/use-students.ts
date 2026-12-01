@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { components } from "@/types/api";
+import { usePortalAccountId } from "@/components/providers";
 import { createClient } from "../supabase/client";
 import { getAuthToken } from "../supabase/auth-helper";
 import { handleApiResponse } from "../utils/api-error";
@@ -88,6 +89,7 @@ export function useCreateStudent() {
 export function useUpdateStudent() {
   const supabase = createClient();
   const queryClient = useQueryClient();
+  const accountId = usePortalAccountId();
 
   return useMutation({
     mutationFn: async ({ id, data: updateData }: { id: string; data: StudentUpdate }) => {
@@ -104,8 +106,11 @@ export function useUpdateStudent() {
 
       return handleApiResponse<StudentWriteResponse>(response);
     },
-    onSuccess: () => {
+    onSuccess: (_student, { data }) => {
       refreshStudentViews(queryClient);
+      if (data.avatar_id !== undefined && accountId) {
+        void queryClient.invalidateQueries({ queryKey: ["student-badges", accountId, "worksheet"] });
+      }
     },
   });
 }

@@ -1,9 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
-  <circle cx="36" cy="36" r="36" fill="#E7E3FA"/>
-  <path d="M29 19h14v10l9 7v17H20V36l9-7z" fill="#8275AF" stroke="#263847" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M27 19h18m-24 18h30" fill="none" stroke="#263847" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <g fill="#263847">
-    <circle cx="31" cy="37" r="1.6"/><circle cx="39" cy="37" r="1.6"/>
-    <path d="M32 41q3 4 6 0" fill="none" stroke="#263847" stroke-width="1.5" stroke-linecap="round"/>
+  <title>Ink Bottle</title>
+  <circle cx="36" cy="36" r="36" fill="#e7e4f4"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#9d93c5" d="M28 22h16v6l9 7v16a6 6 0 0 1-6 6H25a6 6 0 0 1-6-6V35l9-7z"/>
+    <rect x="25" y="14" width="22" height="10" rx="3" fill="#5f5686"/>
+    <path d="M30 15v7m6-7v7m6-7v7" stroke="#c0b5db"/>
+    <rect x="25" y="35" width="22" height="16" rx="4" fill="#efe3cb"/>
+    <g fill="#29423a" stroke="none">
+    <circle cx="31.2" cy="41" r="1.45"/>
+    <circle cx="40.8" cy="41" r="1.45"/>
+    <path d="M34 44q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
   </g>
 </svg>

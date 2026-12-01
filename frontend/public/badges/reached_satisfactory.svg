@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Reached Satisfactory</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#e4ecd9" stroke="#4f7141" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#4f7141" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#4f7141" color="#4f7141" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 43h30M17 38V28h8v10m-3-10v-7h9v17m0-17v-6h9v23M33 15h11"/>
+  </g>
+</svg>

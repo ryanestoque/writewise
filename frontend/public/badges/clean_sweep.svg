@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Clean Sweep</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#e4ecd9" stroke="#4f7141" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#4f7141" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#4f7141" color="#4f7141" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m35 18 5-5 4 4-6 6m-4-5-14 12-4 12 11-2 12-14zM20 31l7 8m-12 7h24m-2-12v6m-3-3h6"/>
+  </g>
+</svg>

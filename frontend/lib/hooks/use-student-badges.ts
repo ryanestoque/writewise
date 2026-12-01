@@ -31,3 +31,35 @@ export function useStudentBadges(accountId: string | null, studentIds: readonly 
     },
   });
 }
+
+export function useWorksheetBadgeAwards(
+  accountId: string | null,
+  submissionId: string | undefined,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: ["student-badges", accountId, "worksheet", submissionId],
+    enabled: Boolean(enabled && submissionId && accountId),
+    queryFn: ({ signal }) => {
+      const request = accountRequestSignal(accountId!, signal);
+      return withAccountScope(accountId!, request, async (caller) => {
+        const { data, error } = await caller.from("student_badge")
+          .select(`
+            id, badge_type, student_id,
+            student:student!student_badge_student_id_fkey(
+              avatar_id, awards:student_badge!student_badge_student_id_fkey(badge_type)
+            ),
+            published:submission!student_badge_triggered_by_submission_id_fkey!inner(released_at)
+          `)
+          .eq("triggered_by_submission_id", submissionId!)
+          .not("published.released_at", "is", null)
+          .eq("published.status", "completed")
+          .order("earned_at")
+          .order("badge_type")
+          .abortSignal(request);
+        if (error) throw error;
+        return data;
+      });
+    },
+  });
+}

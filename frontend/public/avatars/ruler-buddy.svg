@@ -1,9 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
-  <circle cx="36" cy="36" r="36" fill="#FDF2D1"/>
-  <path d="M15 39 43 13l13 14-28 26z" fill="#D8AC45" stroke="#263847" stroke-width="2" stroke-linejoin="round"/>
-  <path d="m20 35 6 6m1-13 4 4m3-10 6 6m1-13 4 4" fill="none" stroke="#263847" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <g fill="#263847">
-    <circle cx="31" cy="37" r="1.6"/><circle cx="39" cy="37" r="1.6"/>
-    <path d="M32 41q3 4 6 0" fill="none" stroke="#263847" stroke-width="1.5" stroke-linecap="round"/>
+  <title>Ruler Buddy</title>
+  <circle cx="36" cy="36" r="36" fill="#f6edcb"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-37 36 35)">
+    <rect x="11" y="25" width="50" height="23" rx="5" fill="#e9b654"/>
+    <path d="M18 25v9m7-9v5m7-5v9m7-9v5m7-5v9m7-9v5" stroke="#9b6a32" fill="none"/>
+    <circle cx="18" cy="42" r="2" fill="#f6df9b"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="35.2" cy="37" r="1.45"/>
+    <circle cx="44.8" cy="37" r="1.45"/>
+    <path d="M38 40q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
   </g>
 </svg>

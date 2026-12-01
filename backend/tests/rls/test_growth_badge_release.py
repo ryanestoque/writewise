@@ -171,6 +171,53 @@ def test_return_preserves_award_and_first_publication(family, release_case, teac
     assert len(badge_notices(activity_id)) == 1
 
 
+def test_worksheet_award_read_requires_a_released_result_and_roster_access(
+    family, release_case, teacher_api
+):
+    activity_id, student_id = release_case
+    source = stored_attempt(family, activity_id)
+    admin.table("submission").update(
+        {"uploader_id": family["parent"], "uploader_role": "parent"}
+    ).eq("id", source["id"]).execute()
+
+    def worksheet_awards(caller):
+        return (
+            caller.table("student_badge")
+            .select(
+                "id,badge_type,student_id,"
+                "student:student!student_badge_student_id_fkey("
+                "avatar_id,awards:student_badge!student_badge_student_id_fkey(badge_type)),"
+                "published:submission!student_badge_triggered_by_submission_id_fkey!inner("
+                "released_at)"
+            )
+            .eq("triggered_by_submission_id", source["id"])
+            .not_.is_("published.released_at", "null")
+            .eq("published.status", "completed")
+            .execute()
+            .data
+        )
+
+    parent = family["parent_client"]
+    teacher = family["teacher_client"]
+    path = f"/api/submissions/{source['id']}"
+    assert worksheet_awards(parent) == []
+    assert teacher_api.post(f"{path}/release").status_code == 200
+    expected = worksheet_awards(parent)
+    assert len(expected) == 1
+    assert expected[0]["student_id"] == student_id
+    assert expected[0]["badge_type"] == "first_steps"
+    assert expected[0]["student"]["avatar_id"] == "auto"
+    assert expected[0]["student"]["awards"] == [{"badge_type": "first_steps"}]
+    assert worksheet_awards(teacher) == expected
+    assert worksheet_awards(family["other_parent_client"]) == []
+    assert worksheet_awards(family["other_teacher_client"]) == []
+    assert badge_notices(activity_id) == []
+
+    assert teacher_api.post(f"{path}/return", json={"reason": "incomplete"}).status_code == 200
+    assert worksheet_awards(parent) == worksheet_awards(teacher) == []
+    assert len(awards(family, student_id)) == 1
+
+
 def test_inactive_and_unreleased_worksheets_do_not_award(family, release_case, teacher_api):
     activity_id, student_id = release_case
     older = stored_attempt(family, activity_id, created_at="2026-11-20T00:00:00Z")

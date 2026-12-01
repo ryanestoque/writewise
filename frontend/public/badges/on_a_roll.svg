@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>On a Roll</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#f3e8c4" stroke="#936818" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#936818" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#936818" color="#936818" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m12 40 9-11 5 4 6-13 5 4 8-10m-9 1 9-1 1 9"/>
+    <circle cx="15" cy="24" r="2" fill="currentColor" stroke="none"/>
+  </g>
+</svg>

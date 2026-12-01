@@ -66,6 +66,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/components/ui/toast";
 import { SubmissionCommentTabs } from "@/components/comments/submission-comment-tabs";
+import { BadgeCelebration } from "@/components/badge-celebration";
 
 interface WorksheetViewDialogProps {
   open: boolean;
@@ -291,6 +292,9 @@ export function WorksheetViewDialog({
 
         {/* Content Body: Split view (Worksheet pinned left, Feedback & Notes tabbed right) */}
         <ResponsiveRichOverlayBody className="p-4 sm:p-6">
+          <div className="empty:hidden [&:not(:empty)]:mb-5">
+            <BadgeCelebration submissionId={submissionId} studentName={childName} visible={open && activeView === "details"} />
+          </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
             {/* Left (Desktop) / Top (Mobile): Worksheet Photo & Single-Line Marks Bar */}
             <div className="lg:col-span-6 lg:sticky lg:top-0 flex flex-col w-full gap-3">
