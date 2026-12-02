@@ -109,7 +109,12 @@ class TestCreateSubmission:
         )
         assert response.status_code == 201
         data = response.json()
-        assert "submission_id" in data
+        cleanup_submissions.append(
+            {
+                "id": data["submission_id"],
+                "image_path": f"{test_student['id']}/{data['submission_id']}.jpg",
+            }
+        )
         assert data["status"] == "completed"
 
         # API_SPEC §3.3 response shape
@@ -142,8 +147,8 @@ class TestCreateSubmission:
         assert 0.0 <= agg["letter_formation"]["mean"] <= 100.0
         assert agg["letter_formation"]["std"] >= 0.0
 
-        # CV-produced aggregates have numeric values
-        assert isinstance(agg["slant"]["mean"], (int, float))
+        # The default fixture's wide strokes lack supported stem pairs.
+        assert agg["slant"] == {"mean": None, "std": None}
 
         # Scores are all NULL in Phase 1
         scores = measurement["scores"]
@@ -156,13 +161,6 @@ class TestCreateSubmission:
             "composite_score",
         ):
             assert scores[key] is None
-
-        cleanup_submissions.append(
-            {
-                "id": data["submission_id"],
-                "image_path": f"{test_student['id']}/{data['submission_id']}.jpg",
-            }
-        )
 
         # Verify DB: submission status is completed
         db_res = (
@@ -185,7 +183,8 @@ class TestCreateSubmission:
         assert len(meas_res.data) == 1
         meas = meas_res.data[0]
         assert meas["raw_output"] is not None
-        assert meas["slant_mean"] is not None
+        assert meas["slant_mean"] is None
+        assert meas["slant_std"] is None
         assert meas["letter_formation_mean"] is not None
         assert meas["letter_formation_std"] is not None
         # Score columns NULL in Phase 1
@@ -368,14 +367,23 @@ class TestCreateSubmission:
             assert bx <= pt[0] <= bx + bw
             assert by <= pt[1] <= by + bh
 
+    @pytest.mark.parametrize(
+        ("letter_width", "has_measurable_slant"),
+        [pytest.param(25, False, id="wide-strokes"), pytest.param(12, True, id="narrow-stems")],
+    )
     def test_successful_upload_calibrated_scoring(
-        self, client, test_activity, test_student, cleanup_submissions, monkeypatch
+        self,
+        client,
+        test_activity,
+        test_student,
+        cleanup_submissions,
+        monkeypatch,
+        letter_width,
+        has_measurable_slant,
     ):
-        """When SCORING_ENGINE=calibrated, verify criterion scores and composite_score
-        are computed, persisted to the measurement row, and returned in the API response.
-        """
+        """Calibrated uploads persist a composite from the available criterion scores."""
         monkeypatch.setattr(settings, "SCORING_ENGINE", "calibrated")
-        jpeg_bytes = make_segmented_worksheet()
+        jpeg_bytes = make_segmented_worksheet(letter_width=letter_width)
         response = client.post(
             "/api/submissions",
             data={
@@ -395,18 +403,27 @@ class TestCreateSubmission:
             }
         )
 
-        scores = data["measurement"]["scores"]
-        for key in (
+        always_scored = (
             "letter_formation_score",
             "size_consistency_score",
             "spacing_score",
-            "slant_score",
             "baseline_alignment_score",
-            "composite_score",
-        ):
-            assert scores[key] is not None
+        )
+        scores = data["measurement"]["scores"]
+        for key in always_scored:
             assert isinstance(scores[key], (int, float))
             assert 0.0 <= scores[key] <= 100.0
+
+        included_scores = [scores[key] for key in always_scored]
+        slant_score = scores["slant_score"]
+        if has_measurable_slant:
+            assert isinstance(slant_score, (int, float))
+            assert 0.0 <= slant_score <= 100.0
+            included_scores.append(slant_score)
+        else:
+            assert slant_score is None
+        expected_composite = sum(included_scores) / len(included_scores)
+        assert scores["composite_score"] == pytest.approx(expected_composite, abs=0.01)
 
         # Verify DB: measurement row contains computed scores
         meas_res = (
@@ -414,16 +431,9 @@ class TestCreateSubmission:
         )
         assert len(meas_res.data) == 1
         meas = meas_res.data[0]
-        for key in (
-            "letter_formation_score",
-            "size_consistency_score",
-            "spacing_score",
-            "slant_score",
-            "baseline_alignment_score",
-            "composite_score",
-        ):
-            assert meas[key] is not None
-            assert 0.0 <= float(meas[key]) <= 100.0
+        for key in (*always_scored, "slant_score"):
+            assert meas[key] == scores[key]
+        assert meas["composite_score"] == pytest.approx(expected_composite, abs=0.01)
 
     def test_non_image_file_rejected(self, client, test_activity, test_student):
         fake_file = b"This is plain text, not an image"
