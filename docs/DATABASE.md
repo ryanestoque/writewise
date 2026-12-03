@@ -169,6 +169,7 @@ create table public.student (
   section text not null, -- denormalized string kept in sync with section.name (ADR 0004)
   section_id uuid references public.section(id) on delete restrict, -- relational FK
   parent_email text, -- optional parent contact/invite email
+  avatar_id text not null default 'auto',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -207,6 +208,12 @@ create table public.student_parent (
 ```
 
 Plain many-to-many join tables, no `active`/`removed_at` soft-delete columns. A mid-year roster change (ARCHITECTURE §6's "supports co-taught sections, mid-year class changes") is just a row delete + insert — this is a single 9-week pilot, not a system that needs "who taught whom, when" history, and `submission` rows keep their own `student_id` independently of current roster state either way, so Phase 1 data integrity was never at risk from keeping this simple.
+
+### Student avatars
+
+Existing students and new students without an explicit choice use `auto`. The frontend resolves it against the fixed launch catalog. Teachers and parents read `student.avatar_id` under the existing roster and linked-child SELECT policies. FastAPI validates the catalog selection before writing it.
+
+For parent changes, FastAPI checks `student_parent` using the verified caller ID, then calls `public.update_linked_student_avatar`. The security-invoker function grants execution to `service_role` only. It locks the student first and takes a key-share lock on the current parent link before updating `avatar_id`. If the link disappeared before that check, the function returns no row.
 
 ---
 
@@ -693,3 +700,17 @@ Reservation records the first body digest and increments attempts immediately be
 The original `phase3_email_dispatch` migration installed a pg_net/Vault HTTP helper and five-minute email cron job. That migration remains historical source. `20261112094548_retire_database_email_dispatch.sql` unschedules only jobs named `writewise-email-dispatch` and drops only `writewise_internal.request_email_dispatch()` without CASCADE. Unexpected dependencies fail instead of being removed implicitly. The 15-minute deadline job, unrelated jobs, extensions, managed grants, Vault entries and all business/outbox data remain unchanged. Hosted rollout is recorded separately from repository implementation.
 
 Supabase-managed pg_net grants cannot be customized per hosted project; owner replay is not the activation procedure. The obsolete guard is retired together with its entire secret-bearing HTTP path. A dependency-free external Node 24 timer calls FastAPI using a secret held outside the database network queue. Browser Data API schema profiles cannot reach net/Vault; browser roles are NOLOGIN, and existing Vault protections and service-only queue RPCs remain. This does not assert direct net object privilege denial where platform-default grants exist. `20261103131659_phase3_email_outcome_validation.sql` still rejects SQL-null outcomes. Public queue signatures and generated API/database contracts are unchanged by timer retirement.
+
+## 18. Phase 4 — Growth badge storage
+
+`student_badge` records the badge type, student, award time, and triggering worksheet. The unique `(student_id, badge_type)` key enforces one award of each type per student and supports student lookups. Deleting a triggering worksheet clears its reference and preserves the award. Deleting a student removes their awards.
+
+Authenticated teachers read awards for students on their roster. Authenticated parents read awards for their linked children. The service role can read and insert awards. The foreign keys handle cleanup.
+
+The `badge_earned` bell event carries a `badge_type`, an activity ID, and a student ID. Its submission ID is null. Other event types have a null `badge_type`. The private notification helper records the typed payload and its dedupe receipt in one transaction. The six-argument form still serves existing producers. Badge notices stay in-app, and the due-soon and returned-work events retain their email behavior.
+
+`submission.first_rubric_released_at` records the first known worksheet publication. The migration seeds it from existing release timestamps. A score correction can clear the current release timestamp while keeping the first-publication marker. First publication preserves the activity and work lock order and takes a transaction-scoped lock for the student.
+
+First Steps requires the release of the counted worksheet with a usable recorded rubric. The rubric lookup prefers complete calibrated measurements, falls back to a complete manual rubric, and preserves optional null scores. The first-publication update, award insert, and bell events share the release transaction. The award goes to the student once. Each linked parent gets a bell event unless they uploaded the triggering worksheet.
+
+The full catalog uses the latest four eligible worksheets through the triggering worksheet in `(created_at, id)` order. Eligibility requires a released result, a usable rubric, and the current counted attempt in each activity. Streak and consistency rules end at the triggering worksheet. A band jump earns the destination badge only, and a criterion increase requires two recorded values. Existing results can supply comparisons for a new release. Activating the catalog creates no historical awards or bell events.

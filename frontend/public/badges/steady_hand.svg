@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Steady Hand</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#dfede1" stroke="#306841" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#306841" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#306841" color="#306841" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 40h29M17 30l3 3 6-7m3 4 3 3 6-7M21 21h15M21 16h15"/>
+  </g>
+</svg>

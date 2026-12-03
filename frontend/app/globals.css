@@ -499,3 +499,34 @@
 
 
 
+/* The frame extends past the portrait so its details stay visible in compact rows. */
+.student-avatar-frame {
+  position: absolute;
+  pointer-events: none;
+  inset: -12%;
+  background: var(--avatar-frame) center / contain no-repeat;
+}
+
+.student-avatar-frame-mastery {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-band-2) 50%, transparent));
+}
+
+.student-avatar-frame-mastery::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask: var(--avatar-frame) center / contain no-repeat;
+  background: linear-gradient(115deg, transparent 38%, #fff6c6 50%, transparent 62%) 50% / 230% 100%;
+  opacity: 0.48;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .student-avatar-frame-mastery::after {
+    animation: avatar-mastery-shimmer 5s ease-in-out infinite;
+  }
+}
+
+@keyframes avatar-mastery-shimmer {
+  0%, 55% { background-position: 100%; }
+  85%, 100% { background-position: 0%; }
+}

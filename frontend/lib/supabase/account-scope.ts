@@ -35,6 +35,9 @@ export function purgeAccountCaches(client: QueryClient, userId: string) {
   void client.cancelQueries({ queryKey: ["notifications", userId] }).then(() => {
     client.removeQueries({ queryKey: ["notifications", userId] });
   });
+  void client.cancelQueries({ queryKey: ["student-badges", userId] }).then(() => {
+    client.removeQueries({ queryKey: ["student-badges", userId] });
+  });
 }
 
 export async function withAccountScope<T>(

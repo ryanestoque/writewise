@@ -7,6 +7,8 @@ import { handleApiResponse } from "@/lib/utils/api-error";
 import { isBlockingOverlayOpen } from "@/lib/utils/keyboard";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { BadgePopover } from "@/components/badge-popover";
+import { StudentBadgeScope } from "@/components/badge-section";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -366,6 +368,7 @@ export default function RosterPage() {
   }
 
   return (
+    <StudentBadgeScope studentIds={filteredStudents.map(({ id }) => id)}>
     <div className="w-full min-w-0 flex flex-col gap-5 sm:gap-6 pb-20 sm:pb-16">
       {/* Header section with title and actions */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
@@ -645,7 +648,13 @@ export default function RosterPage() {
 
                           {/* Name + Avatar + Parent Email */}
                           <TableCell className="text-foreground font-medium py-3">
-                            <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <BadgePopover
+                                studentId={student.id}
+                                studentName={student.full_name}
+                                avatarId={student.avatar_id}
+                              />
+                              <div className="flex flex-col min-w-0">
                                 <span className="font-medium text-foreground tracking-tight truncate">{student.full_name}</span>
                                 {student.parent_email ? (
                                   <div className="flex min-h-5 items-center gap-1.5 flex-wrap mt-0.5">
@@ -688,6 +697,7 @@ export default function RosterPage() {
                                   </div>
                                 )}
                               </div>
+                            </div>
                           </TableCell>
 
                           {/* Section Badge */}
@@ -806,6 +816,7 @@ export default function RosterPage() {
                             aria-label={`Select ${student.full_name}`}
                             className="after:-inset-3.5"
                           />
+                          <BadgePopover studentId={student.id} studentName={student.full_name} avatarId={student.avatar_id} />
                           <CardTitle className="text-sm font-semibold tracking-tight truncate">
                             {student.full_name}
                           </CardTitle>
@@ -964,6 +975,7 @@ export default function RosterPage() {
         onOpenChange={setIsManageSectionsOpen}
       />
     </div>
+    </StudentBadgeScope>
   );
 }
 

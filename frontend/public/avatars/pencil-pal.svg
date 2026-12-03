@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Pencil Pal</title>
+  <circle cx="36" cy="36" r="36" fill="#f4e8bd"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(29 36 34)">
+    <path fill="#f1b356" d="M28 15h16v32l-8 12-8-12z"/>
+    <path fill="#f9dcab" d="m28 47 8 12 8-12z"/>
+    <path fill="#e88987" d="M28 15a4 4 0 014-4h8a4 4 0 014 4v5H28z"/>
+    <path fill="#fff0c0" d="M28 20h16v5H28z"/>
+    <path fill="#28453d" d="m33 55 3 4 3-4z"/>
+    <path stroke="#d78440" d="M31.5 28v15"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="30.2" cy="36" r="1.45"/>
+    <circle cx="39.8" cy="36" r="1.45"/>
+    <path d="M33 39q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

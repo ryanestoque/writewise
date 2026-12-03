@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <defs>
+    <filter id="halo">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+  </defs>
+  <circle cx="36" cy="36" r="29" fill="none" stroke="#4a8b5c" stroke-width="4" opacity=".5" filter="url(#halo)"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="36" cy="36" r="29" stroke="#4a8b5c" stroke-width="2.6"/>
+    <path d="M17 12q19-12 38 0m5 5q12 19 0 38m-5 5q-19 12-38 0m-5-5Q0 36 12 17" stroke="#74a77b" stroke-width="1.9"/>
+    <path d="M36 9v7m-3.5-3.5h7M36 56v7m-3.5-3.5h7M9 36h7m40 0h7" stroke="#4a8b5c" stroke-width="1.8"/>
+  </g>
+</svg>

@@ -13,6 +13,7 @@ import { formatDate, getRelativeTime } from "@/lib/utils/formatters";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BadgePopover } from "@/components/badge-popover";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -314,6 +315,7 @@ export const SubmissionCard = memo(function SubmissionCard({
   const studentIdentity = (
     <div className="flex flex-col gap-1 min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+        <BadgePopover size="sm" studentId={submission.student_id} studentName={studentName} avatarId={submission.student?.avatar_id} />
         <h3
           className="text-foreground text-sm font-semibold sm:text-base leading-snug break-words min-w-0"
           title={studentName}
@@ -896,7 +898,7 @@ export const SubmissionCard = memo(function SubmissionCard({
 
 export interface UnsubmittedCardProps {
   compact?: boolean;
-  student: { id: string; full_name: string };
+  student: { id: string; full_name: string; avatar_id: string };
   activityId?: string;
   workState?: ActivityWorkState | null;
   workLoading?: boolean;
@@ -962,6 +964,7 @@ export const UnsubmittedCard = memo(function UnsubmittedCard({
           <div className="flex items-start justify-between gap-2 min-w-0">
             <div className="flex flex-col gap-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 min-w-0">
+                <BadgePopover size="sm" studentId={student.id} studentName={student.full_name} avatarId={student.avatar_id} />
                 <h3 className="text-foreground text-sm font-semibold sm:text-base leading-snug truncate min-w-0 shrink">
                   {student.full_name}
                 </h3>
@@ -1035,9 +1038,12 @@ export const UnsubmittedCard = memo(function UnsubmittedCard({
 
       {/* Body */}
       <CardHeader className="px-4 pt-4 pb-0">
-        <h3 className="text-foreground text-sm font-semibold break-words sm:text-base leading-snug" title={student.full_name}>
-          {student.full_name}
-        </h3>
+        <div className="flex items-center gap-2 min-w-0">
+          <BadgePopover size="sm" studentId={student.id} studentName={student.full_name} avatarId={student.avatar_id} />
+          <h3 className="text-foreground text-sm font-semibold wrap-anywhere sm:text-base leading-snug" title={student.full_name}>
+            {student.full_name}
+          </h3>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
           <ActivityWorkStatus state={workState ?? null} unavailable={!workState && !workLoading} />
           <span className="text-xs text-muted-foreground">

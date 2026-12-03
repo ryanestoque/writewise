@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Master Penman</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#e9eac9" stroke="#326043" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#326043" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#326043" color="#326043" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M17 41c2-16 12-28 24-29-1 14-10 24-21 27m-5 6 19-24m-14 13 1-7m5 2 8-2M29 45h12M14 20v-6m-3 3h6"/>
+  </g>
+</svg>

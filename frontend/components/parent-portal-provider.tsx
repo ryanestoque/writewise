@@ -9,6 +9,7 @@ import {
   type ParsedNotificationTarget,
 } from "@/lib/notifications/data";
 import { ParentNav } from "@/components/parent-nav";
+import { StudentBadgeScope } from "@/components/badge-section";
 import { useLinkedChildren, type LinkedChild } from "@/lib/hooks/use-parent-data";
 
 const EMPTY_LINKED_CHILDREN: LinkedChild[] = [];
@@ -29,6 +30,7 @@ const RubricReferenceDialog = dynamic(
 interface ParentPortalContextValue {
   userId: string;
   notificationTarget: ParsedNotificationTarget;
+  badgeTargetStatus: "pending" | "available" | "unavailable" | null;
   dismissNotificationTarget: (tab?: "grades" | null) => void;
   selectedChildId: string | null;
   setSelectedChildId: (id: string) => void;
@@ -66,17 +68,6 @@ interface ParentPortalProviderProps {
 }
 
 export function ParentPortalProvider({ user, children: pageChildren }: ParentPortalProviderProps) {
-  const {
-    data: linkedChildren,
-    isPending: isLoading,
-    isError,
-    isFetching: isRetrying,
-    refetch: refetchChildren,
-  } = useLinkedChildren(user.id);
-  const retryChildren = useCallback(() => {
-    void refetchChildren();
-  }, [refetchChildren]);
-  const [selectedChildIdState, setSelectedChildIdState] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -85,8 +76,28 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
       pathname === "/progress" ? parseParentNotificationTarget(searchParams) : { kind: "none" },
     [pathname, searchParams]
   );
-  const requestedChild =
-    notificationTarget.kind === "valid" ? notificationTarget.target.childId : null;
+  const badgeChildId = notificationTarget.kind === "growth_badges"
+    ? notificationTarget.childId ?? undefined
+    : undefined;
+  const {
+    data: linkedChildren,
+    isPending: isLoading,
+    isError,
+    isFetching: isRetrying,
+    isFetchedAfterMount,
+    refetch: refetchChildren,
+  } = useLinkedChildren(user.id, badgeChildId);
+  const retryChildren = useCallback(() => {
+    void refetchChildren();
+  }, [refetchChildren]);
+  const [selectedChildIdState, setSelectedChildIdState] = useState<string | null>(null);
+  const badgeTargetStatus = notificationTarget.kind !== "growth_badges" ? null
+    : !badgeChildId ? "unavailable"
+    : isLoading || (!isFetchedAfterMount && isRetrying) ? "pending"
+    : !isError && linkedChildren?.some((child) => child.id === badgeChildId)
+      ? "available" : "unavailable";
+  const requestedChild = notificationTarget.kind === "valid" ? notificationTarget.target.childId
+    : badgeTargetStatus === "available" ? badgeChildId : null;
   const [uploadOpen, setUploadOpenState] = useState(false);
   const [uploadMounted, setUploadMounted] = useState(false);
   const [cursiveGuideOpen, setCursiveGuideOpenState] = useState(false);
@@ -168,6 +179,7 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
     () => ({
       userId: user.id,
       notificationTarget,
+      badgeTargetStatus,
       dismissNotificationTarget,
       selectedChildId,
       setSelectedChildId,
@@ -191,6 +203,7 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
     [
       user.id,
       notificationTarget,
+      badgeTargetStatus,
       dismissNotificationTarget,
       setSelectedChildId,
       selectedChildId,
@@ -231,7 +244,12 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
           onOpenCursiveGuide={openCursiveGuide}
         />
         <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 pt-14 print:pt-0 outline-none">
-          {pageChildren}
+          <StudentBadgeScope
+            studentIds={selectedChildId ? [selectedChildId] : []}
+            refreshKey={badgeTargetStatus === "available" ? badgeChildId : undefined}
+          >
+            {pageChildren}
+          </StudentBadgeScope>
         </main>
         <footer className="w-full border-t border-border/60 px-4 sm:px-6 py-4 text-xs text-muted-foreground print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">

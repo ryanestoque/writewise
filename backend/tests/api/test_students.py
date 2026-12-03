@@ -6,9 +6,17 @@ from app.core.supabase import supabase_client
 from tests.conftest import TEST_TEACHER_ID
 
 
+@pytest.fixture
+def cleanup_sections():
+    section_ids = []
+    yield section_ids
+    for section_id in section_ids:
+        supabase_client.table("section").delete().eq("id", section_id).execute()
+
+
 # To clean up students created during the test
 @pytest.fixture
-def cleanup_students():
+def cleanup_students(cleanup_sections):
     student_ids = []
     yield student_ids
     for sid in student_ids:
@@ -61,6 +69,7 @@ def test_create_student(client, cleanup_students):
     # Store ID for cleanup
     student_id = data["id"]
     cleanup_students.append(student_id)
+    assert data["avatar_id"] == "auto"
 
     # Verify the link exists
     res = (
@@ -71,6 +80,101 @@ def test_create_student(client, cleanup_students):
         .execute()
     )
     assert len(res.data) == 1
+
+
+def test_create_student_with_selected_avatar(client, cleanup_students):
+    response = client.post(
+        "/api/students",
+        json={
+            "full_name": "Student With Avatar",
+            "section": "Section - Test",
+            "avatar_id": "pencil-pal",
+        },
+    )
+    assert response.status_code == 200
+    student_id = response.json()["id"]
+    cleanup_students.append(student_id)
+    assert response.json()["avatar_id"] == "pencil-pal"
+    student = (
+        supabase_client.table("student")
+        .select("avatar_id")
+        .eq("id", student_id)
+        .single()
+        .execute()
+    )
+    assert student.data["avatar_id"] == "pencil-pal"
+
+
+def test_update_student_avatar_only(client, cleanup_students, confirmed_parent):
+    response = client.post(
+        "/api/students",
+        json={
+            "full_name": "Linked Student With Avatar",
+            "section": "Section - Test",
+            "parent_email": confirmed_parent["email"],
+        },
+    )
+    assert response.status_code == 200
+    before = response.json()
+    student_id = before["id"]
+    cleanup_students.append(student_id)
+
+    response = client.patch(f"/api/students/{student_id}", json={"avatar_id": "pencil-pal"})
+    assert response.status_code == 200
+    after = response.json()
+    assert after["avatar_id"] == "pencil-pal"
+    assert after["parent_invited"] is False
+    for field in ("full_name", "section", "parent_email", "parent_status"):
+        assert after[field] == before[field]
+
+
+@pytest.mark.parametrize(
+    ("avatar_id", "status", "code"),
+    [("unknown", 400, "INVALID_AVATAR"), (None, 422, "VALIDATION_ERROR")],
+)
+def test_invalid_avatar_preserves_student_section_and_parent_link(
+    client, cleanup_students, cleanup_sections, confirmed_parent, avatar_id, status, code
+):
+    response = client.post(
+        "/api/students",
+        json={
+            "full_name": "Linked Student",
+            "section": "Section - Test",
+            "parent_email": confirmed_parent["email"],
+        },
+    )
+    assert response.status_code == 200
+    student_id = response.json()["id"]
+    cleanup_students.append(student_id)
+
+    students = supabase_client.table("student")
+    fields = "section, section_id, parent_email, parent_status"
+    before = students.select(fields).eq("id", student_id).single().execute().data
+    unused_section = f"Unused Section {uuid.uuid4().hex[:8]}"
+    response = client.patch(
+        f"/api/students/{student_id}",
+        json={"avatar_id": avatar_id, "section": unused_section, "parent_email": None},
+    )
+    new_section = (
+        supabase_client.table("section")
+        .select("id")
+        .eq("teacher_id", TEST_TEACHER_ID)
+        .eq("name", unused_section)
+        .execute()
+    ).data
+    cleanup_sections.extend(section["id"] for section in new_section)
+
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
+    assert students.select(fields).eq("id", student_id).single().execute().data == before
+    assert not new_section
+    parents = (
+        supabase_client.table("student_parent")
+        .select("parent_id")
+        .eq("student_id", student_id)
+        .execute()
+    )
+    assert parents.data == [{"parent_id": confirmed_parent["id"]}]
 
 
 def test_create_student_with_parent_email(client, cleanup_students):

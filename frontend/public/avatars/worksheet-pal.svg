@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Worksheet Pal</title>
+  <circle cx="36" cy="36" r="36" fill="#e1ecf3"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-8 36 36)">
+    <path fill="#fbf9ec" d="M21 13h22l9 9v37H21z"/>
+    <path fill="#bbd1de" d="M43 13v10h9z"/>
+    <path d="M26 28h20m-20 7h20m-20 14h20" stroke="#8daebd" fill="none"/>
+    <path d="M29 53q4-5 5 0t7 0" stroke="#568d7c" fill="none"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="31.2" cy="41" r="1.45"/>
+    <circle cx="40.8" cy="41" r="1.45"/>
+    <path d="M34 44q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

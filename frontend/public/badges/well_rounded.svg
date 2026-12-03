@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>Well-Rounded</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#f3e8c4" stroke="#936818" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#936818" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#936818" color="#936818" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="29" cy="28" r="13"/>
+    <path d="m23 27 4 4 8-9m6 15 4 5m-31-1 4-4M28 10v4"/>
+  </g>
+</svg>

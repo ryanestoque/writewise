@@ -53,6 +53,9 @@ export function useGradebookActions(userId: string) {
         { expected_revision: revision }
       ),
     onSettled: refresh,
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["student-badges", userId] });
+    },
   });
   const assignZeroMissing = useMutation({
     mutationFn: ({ activityId, studentIds }: { activityId: string; studentIds?: string[] }) =>

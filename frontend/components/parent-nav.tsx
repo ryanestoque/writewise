@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { createClient } from "@/lib/supabase/client";
 import type { LinkedChild } from "@/lib/hooks/use-parent-data";
+import { StudentAvatar } from "@/components/student-avatar";
 import { LogOut, Settings, Users, BookOpen, PenTool, ChevronDown, Check } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -49,18 +50,6 @@ import {
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { useScrolled } from "@/hooks/use-scrolled";
-
-function getStudentInitials(name: string) {
-  return (
-    name
-      .split(" ")
-      .filter(Boolean)
-      .map((n) => n[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "S"
-  );
-}
 
 interface ParentNavProps {
   user: { id: string; fullName: string; email: string };
@@ -165,7 +154,16 @@ export function ParentNav({
                       className="w-auto min-w-0 max-w-[340px] h-9 text-xs sm:text-sm font-medium gap-1.5 border-border/70 bg-card hover:bg-muted/40 transition-colors shadow-warm-sm"
                       aria-label="Switch child profile"
                     >
-                      <Users className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                      {activeChild ? (
+                        <StudentAvatar
+                          size="sm"
+                          studentId={activeChild.id}
+                          studentName={activeChild.fullName}
+                          avatarId={activeChild.avatarId}
+                        />
+                      ) : (
+                        <Users className="size-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                      )}
                       <SelectValue className="min-w-0">
                         {activeChild ? (
                           <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
@@ -181,9 +179,12 @@ export function ParentNav({
                       <SelectGroup>
                         {linkedChildren.map((child) => (
                           <SelectItem key={child.id} value={child.id} className="cursor-pointer text-sm">
-                            <div className="flex flex-col text-left">
-                              <span className="font-medium text-foreground">{child.fullName}</span>
-                              <span className="text-xs text-muted-foreground">Section {child.section}</span>
+                            <div className="flex items-center gap-2 text-left">
+                              <StudentAvatar size="sm" studentId={child.id} studentName={child.fullName} avatarId={child.avatarId} />
+                              <div className="flex flex-col">
+                                <span className="font-medium text-foreground">{child.fullName}</span>
+                                <span className="text-xs text-muted-foreground">Section {child.section}</span>
+                              </div>
                             </div>
                           </SelectItem>
                         ))}
@@ -203,11 +204,12 @@ export function ParentNav({
                           aria-label={`Switch student profile, currently viewing ${activeChild?.fullName ?? "child"}`}
                           className="h-auto inline-flex items-center gap-1.5 w-full min-w-0 px-2.5 py-1 rounded-full text-xs font-medium bg-card hover:bg-muted/50 border-border/80 text-foreground shadow-warm-sm active:bg-muted cursor-pointer touch-manipulation min-h-11"
                         >
-                          <Avatar size="sm" className="shrink-0">
-                            <AvatarFallback className="bg-secondary text-secondary-foreground font-semibold text-xs">
-                              {activeChild ? getStudentInitials(activeChild.fullName) : "S"}
-                            </AvatarFallback>
-                          </Avatar>
+                          <StudentAvatar
+                            size="sm"
+                            studentId={activeChild?.id}
+                            studentName={activeChild?.fullName ?? ""}
+                            avatarId={activeChild?.avatarId}
+                          />
                           <span className="truncate font-semibold text-xs min-w-0 flex-1 text-left">
                             {activeChild?.fullName}
                           </span>
@@ -231,7 +233,6 @@ export function ParentNav({
                       <div className="flex flex-col gap-2 pt-3 pb-1 overflow-y-auto">
                         {linkedChildren.map((child) => {
                           const isSelected = child.id === selectedChildId;
-                          const childInitials = getStudentInitials(child.fullName);
 
                           return (
                             <Button
@@ -251,18 +252,12 @@ export function ParentNav({
                               )}
                             >
                               <span className="flex items-center gap-3 min-w-0">
-                                <Avatar size="default" className="size-9 shrink-0">
-                                  <AvatarFallback
-                                    className={cn(
-                                      "font-semibold text-xs",
-                                      isSelected
-                                        ? "bg-primary text-primary-foreground"
-                                        : "bg-muted text-muted-foreground"
-                                    )}
-                                  >
-                                    {childInitials}
-                                  </AvatarFallback>
-                                </Avatar>
+                                <StudentAvatar
+                                  studentId={child.id}
+                                  studentName={child.fullName}
+                                  avatarId={child.avatarId}
+                                  className="size-9"
+                                />
                                 <span className="flex flex-col min-w-0">
                                   <span className="font-semibold text-sm text-foreground truncate">
                                     {child.fullName}

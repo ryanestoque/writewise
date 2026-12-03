@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Paperclip Pal</title>
+  <circle cx="36" cy="36" r="36" fill="#f8ead8"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M29 47 47 29c6-6-2-13-7-8L21 40c-6 6 2 17 10 10l21-20c8-9-4-21-13-13L20 36" fill="none" stroke="#a9684f" stroke-width="5"/>
+    <path d="M29 47 47 29c6-6-2-13-7-8L21 40c-6 6 2 17 10 10l21-20c8-9-4-21-13-13L20 36" fill="none" stroke="#eab593" stroke-width="2"/>
+    <path fill="#f5dbbf" d="M35 42a9 9 0 1118 0 9 9 0 01-18 0z"/>
+    <g fill="#29423a" stroke="none">
+    <circle cx="40.8" cy="41" r="1.45"/>
+    <circle cx="47.2" cy="41" r="1.45"/>
+    <path d="M42 44q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

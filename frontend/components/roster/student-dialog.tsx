@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { AvatarPickerPopover } from "@/components/avatar-picker-popover";
+import { StudentAvatar } from "@/components/student-avatar";
 import {
   ResponsiveModal,
   ResponsiveModalBody,
@@ -39,7 +41,8 @@ import { toast } from "@/components/ui/toast";
 
 const studentSchema = z.object({
   full_name: z.string().trim().min(1, "Name is required"),
-  section: z.string().trim().min(1, "Section is required"),
+  section: z.string().trim(),
+  avatar_id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Choose an available avatar"),
   parent_email: z
     .string()
     .trim()
@@ -58,6 +61,14 @@ interface StudentDialogProps {
 
 export function StudentDialog({ open, onOpenChange, student, defaultSection }: StudentDialogProps) {
   const isEditing = !!student;
+  const sectionRequired = !student || Boolean(student.section.trim());
+  const schema = useMemo(
+    () => studentSchema.refine(({ section }) => !sectionRequired || Boolean(section), {
+      path: ["section"],
+      message: "Section is required",
+    }),
+    [sectionRequired],
+  );
   
   const { mutate: createStudent, isPending: isCreating } = useCreateStudent();
   const { mutate: updateStudent, isPending: isUpdating } = useUpdateStudent();
@@ -82,17 +93,21 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
   const [pendingAddAnother, setPendingAddAnother] = useState(false);
 
   const form = useForm<StudentFormValues>({
-    resolver: zodResolver(studentSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       full_name: "",
       section: defaultSection || "",
-      parent_email: "" } });
+      parent_email: "",
+      avatar_id: "auto",
+    },
+  });
 
   const { isDirty } = form.formState;
 
   const currentFullName = useWatch({ control: form.control, name: "full_name" });
   const currentSection = useWatch({ control: form.control, name: "section" });
   const currentParentEmail = useWatch({ control: form.control, name: "parent_email" });
+  const currentAvatar = useWatch({ control: form.control, name: "avatar_id" });
 
   const hasChanges = useMemo(() => {
     if (!isEditing || !student) return true;
@@ -102,8 +117,8 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
     const sectionChanged = (currentSection || "").trim() !== (student.section || "").trim();
     const emailChanged = (currentParentEmail || "").trim() !== (student.parent_email || "").trim();
 
-    return nameChanged || sectionChanged || emailChanged;
-  }, [isEditing, student, isDirty, currentFullName, currentSection, currentParentEmail]);
+    return nameChanged || sectionChanged || emailChanged || currentAvatar !== student.avatar_id;
+  }, [isEditing, student, isDirty, currentFullName, currentSection, currentParentEmail, currentAvatar]);
 
   useEffect(() => {
     if (open) {
@@ -111,12 +126,16 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
         form.reset({
           full_name: student.full_name,
           section: student.section,
-          parent_email: student.parent_email || "" });
+          parent_email: student.parent_email || "",
+          avatar_id: student.avatar_id,
+        });
       } else {
         form.reset({
           full_name: "",
           section: defaultSection || "",
-          parent_email: "" });
+          parent_email: "",
+          avatar_id: "auto",
+        });
       }
     }
   }, [open, student, defaultSection, form]);
@@ -136,16 +155,17 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
 
     if (isEditing) {
       const payload = {
-        full_name: trimmedName,
-        section: trimmedSection,
-        parent_email: trimmedEmail };
+        ...(trimmedName !== student.full_name.trim() && { full_name: trimmedName }),
+        ...(trimmedSection !== student.section.trim() && { section: trimmedSection }),
+        ...(trimmedEmail !== (student.parent_email?.trim() || null) && { parent_email: trimmedEmail }),
+        ...(data.avatar_id !== student.avatar_id && { avatar_id: data.avatar_id }),
+      };
 
       updateStudent(
         { id: student.id, data: payload },
         {
-          onSuccess: (data: unknown) => {
-            const res = data as { parent_invited?: boolean; parent_invite_error?: string | null };
-            if (trimmedEmail && res?.parent_invited === false && res?.parent_invite_error) {
+          onSuccess: (res) => {
+            if (payload.parent_email && !res.parent_invited && res.parent_invite_error) {
               toast.add({
                 type: "warning",
                 title: `Updated ${trimmedName}, but parent invite could not be sent: ${res.parent_invite_error}`,
@@ -163,12 +183,13 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
       const payload = {
         full_name: trimmedName,
         section: trimmedSection,
-        parent_email: trimmedEmail || undefined };
+        parent_email: trimmedEmail || undefined,
+        avatar_id: data.avatar_id,
+      };
 
       createStudent(payload, {
-        onSuccess: (data: unknown) => {
-          const res = data as { parent_invited?: boolean; parent_invite_error?: string | null };
-          if (trimmedEmail && res?.parent_invited === false && res?.parent_invite_error) {
+        onSuccess: (res) => {
+          if (trimmedEmail && !res.parent_invited && res.parent_invite_error) {
             toast.add({
               type: "warning",
               title: `Enrolled ${trimmedName}, but parent invite could not be sent: ${res.parent_invite_error}`,
@@ -177,11 +198,12 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
             toast.add({ type: "success", title: `Enrolled ${trimmedName} in ${trimmedSection}.` });
           }
           if (addAnother) {
-            // Keep section preserved, reset name & parent email
             form.reset({
               full_name: "",
               section: trimmedSection,
-              parent_email: "" });
+              parent_email: "",
+              avatar_id: "auto",
+            });
             setTimeout(() => {
               form.setFocus("full_name");
             }, 50);
@@ -200,8 +222,11 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
 
     const trimmedName = data.full_name.trim().toLowerCase();
     const trimmedSection = data.section.trim().toLowerCase();
+    const changesRosterIdentity = !student ||
+      trimmedName !== student.full_name.trim().toLowerCase() ||
+      trimmedSection !== student.section.trim().toLowerCase();
 
-    const isDuplicate = students?.some((s) => {
+    const isDuplicate = changesRosterIdentity && students?.some((s) => {
       if (isEditing && s.id === student.id) return false;
       return (
         s.full_name.trim().toLowerCase() === trimmedName &&
@@ -213,7 +238,9 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
       setDuplicateData({
         full_name: data.full_name.trim(),
         section: data.section.trim(),
-        parent_email: data.parent_email?.trim() || "" });
+        parent_email: data.parent_email?.trim() || "",
+        avatar_id: data.avatar_id,
+      });
       setPendingAddAnother(addAnother);
       return;
     }
@@ -242,6 +269,7 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
           <form 
             onSubmit={form.handleSubmit((data) => onSubmit(data, false))} 
             onKeyDown={(e) => {
+              if (!(e.target instanceof Node) || !e.currentTarget.contains(e.target)) return;
               if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                 e.preventDefault();
                 if (!isEditing) {
@@ -255,6 +283,40 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
           >
             <ResponsiveModalBody className="overflow-x-hidden px-5 pb-2 md:px-1 md:py-1">
               <FieldGroup>
+                <Field data-invalid={!!form.formState.errors.avatar_id}>
+                  <FieldLabel htmlFor="student-avatar-choice" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Avatar <span className="font-normal lowercase tracking-normal">(optional)</span>
+                  </FieldLabel>
+                  <Controller
+                    name="avatar_id"
+                    control={form.control}
+                    render={({ field }) => (
+                      <AvatarPickerPopover
+                        value={field.value}
+                        onSelect={field.onChange}
+                        trigger={
+                          <Button
+                            id="student-avatar-choice"
+                            type="button"
+                            variant="outline"
+                            className="h-11 w-fit gap-2"
+                            disabled={isPending}
+                          >
+                            <StudentAvatar
+                              size="sm"
+                              studentId={student?.id}
+                              studentName={currentFullName}
+                              avatarId={field.value}
+                            />
+                            {field.value === "auto" ? "Automatic" : "Change avatar"}
+                          </Button>
+                        }
+                      />
+                    )}
+                  />
+                  <FieldError errors={[form.formState.errors.avatar_id]} />
+                </Field>
+
                 {/* Full Name */}
                 <Field data-invalid={!!form.formState.errors.full_name}>
                   <FieldLabel htmlFor="full_name" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -281,7 +343,7 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
                 {/* Section (Combobox) */}
                 <Field data-invalid={!!form.formState.errors.section}>
                   <FieldLabel htmlFor="section" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Class Section <span className="text-destructive" aria-hidden="true">*</span>
+                    Class Section {sectionRequired && <span className="text-destructive" aria-hidden="true">*</span>}
                   </FieldLabel>
                   <FieldContent>
                     <Controller
@@ -312,7 +374,7 @@ export function StudentDialog({ open, onOpenChange, student, defaultSection }: S
                                   ? "section-error section-hint"
                                   : "section-hint"
                               }
-                              aria-required="true"
+                              aria-required={sectionRequired}
                               autoCapitalize="words"
                               autoCorrect="off"
                               spellCheck={false}

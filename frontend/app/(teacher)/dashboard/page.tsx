@@ -16,6 +16,7 @@ import {
   type BandFilter,
 } from "@/components/dashboard/class-table";
 import { StudentDrillDownDrawer } from "@/components/dashboard/student-drill-down";
+import { StudentBadgeScope } from "@/components/badge-section";
 import { useTeacherModals } from "@/components/teacher-modals-provider";
 
 const SubmissionDetailDialog = dynamic(
@@ -43,7 +44,7 @@ export default function DashboardPage() {
   const { data, isLoading, error, refetch, isRefetching } = useDashboardScores();
 
   // Selected student for drill-down drawer
-  const [selectedStudent, setSelectedStudent] = useState<StudentScoreSummary | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Selected submission for detail modal inspection
@@ -58,7 +59,7 @@ export default function DashboardPage() {
     activitySubmissions?.find((s) => s.id === selectedSubmissionId) ?? null;
 
   const handleSelectStudent = (student: StudentScoreSummary) => {
-    setSelectedStudent(student);
+    setSelectedStudentId(student.studentId);
     setIsDrawerOpen(true);
   };
 
@@ -79,6 +80,7 @@ export default function DashboardPage() {
     searchQuery.trim() !== "" || selectedSection !== "all" || selectedBand !== "all";
 
   const allStudents = data?.students ?? EMPTY_STUDENTS;
+  const selectedStudent = allStudents.find(({ studentId }) => studentId === selectedStudentId) ?? null;
 
   const filteredAndSortedStudents = useMemo(() => {
     return allStudents
@@ -160,12 +162,12 @@ export default function DashboardPage() {
 
   const handlePreviousStudent =
     selectedStudentIndex > 0
-      ? () => setSelectedStudent(filteredAndSortedStudents[selectedStudentIndex - 1])
+      ? () => setSelectedStudentId(filteredAndSortedStudents[selectedStudentIndex - 1].studentId)
       : undefined;
 
   const handleNextStudent =
     selectedStudentIndex >= 0 && selectedStudentIndex < filteredAndSortedStudents.length - 1
-      ? () => setSelectedStudent(filteredAndSortedStudents[selectedStudentIndex + 1])
+      ? () => setSelectedStudentId(filteredAndSortedStudents[selectedStudentIndex + 1].studentId)
       : undefined;
 
   const needsSupportCount =
@@ -317,6 +319,10 @@ export default function DashboardPage() {
       </section>
 
       {/* Section 2: Student Performance Table */}
+      <StudentBadgeScope studentIds={[
+        ...filteredAndSortedStudents.map(({ studentId }) => studentId),
+        ...(selectedStudent ? [selectedStudent.studentId] : []),
+      ]}>
       <section className="flex flex-col gap-3 pt-2">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -356,6 +362,7 @@ export default function DashboardPage() {
             : null
         }
       />
+      </StudentBadgeScope>
 
       {/* Submission Detail Dialog lazy-loaded on first inspection */}
       {selectedSubmissionId && (

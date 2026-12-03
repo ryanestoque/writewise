@@ -7,6 +7,7 @@ import type { DiagnosticOverlayData } from "@/components/shared/diagnostic-overl
 export interface StudentScoreSummary {
   studentId: string;
   fullName: string;
+  avatarId: string;
   section: string;
   latestSubmissionId: string | null;
   latestSubmissionDate: string | null;
@@ -58,6 +59,7 @@ export function useDashboardScores() {
         .select(`
           id,
           full_name,
+          avatar_id,
           section,
           submissions:submission(
             id,
@@ -138,6 +140,7 @@ export function useDashboardScores() {
           students.push({
             studentId: row.id,
             fullName: row.full_name,
+            avatarId: row.avatar_id,
             section: row.section,
             latestSubmissionId: null,
             latestSubmissionDate: null,
@@ -264,6 +267,7 @@ export function useDashboardScores() {
         students.push({
           studentId: row.id,
           fullName: row.full_name,
+          avatarId: row.avatar_id,
           section: row.section,
           latestSubmissionId: latestWithScores.id,
           latestSubmissionDate: latestWithScores.created_at,

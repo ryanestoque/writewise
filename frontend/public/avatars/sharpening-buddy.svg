@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Sharpening Buddy</title>
+  <circle cx="36" cy="36" r="36" fill="#e0eee8"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-10 36 38)">
+    <path fill="#77a99e" d="M17 25h37v21l-6 7H23l-6-7z"/>
+    <rect x="22" y="22" width="28" height="11" rx="4" fill="#a8c9be"/>
+    <path fill="#e7efe6" d="M24 27h22v3H24z"/>
+    <circle cx="48" cy="39" r="2" fill="#ecdfb4"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="29.2" cy="41" r="1.45"/>
+    <circle cx="38.8" cy="41" r="1.45"/>
+    <path d="M32 44q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

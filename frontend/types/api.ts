@@ -55,6 +55,23 @@ export interface paths {
         patch: operations["update_student_api_students__student_id__patch"];
         trace?: never;
     };
+    "/api/students/{student_id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Student Avatar */
+        patch: operations["update_student_avatar_api_students__student_id__avatar_patch"];
+        trace?: never;
+    };
     "/api/students/{student_id}/resend-invite": {
         parameters: {
             query?: never;
@@ -84,6 +101,23 @@ export interface paths {
         post?: never;
         /** Remove Student Link */
         delete: operations["remove_student_link_api_students__student_id__teacher_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Avatars */
+        get: operations["list_avatars_api_avatars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -649,6 +683,30 @@ export interface components {
             /** Student Id */
             student_id?: string | null;
         };
+        /** AvatarErrorDetail */
+        AvatarErrorDetail: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /** AvatarErrorResponse */
+        AvatarErrorResponse: {
+            error: components["schemas"]["AvatarErrorDetail"];
+        };
+        /** AvatarOption */
+        AvatarOption: {
+            /** Slug */
+            slug: string;
+            /** Label */
+            label: string;
+            /** Path */
+            path: string;
+        };
         /** BatchDeleteSubmissionsRequest */
         BatchDeleteSubmissionsRequest: {
             /** Submission Ids */
@@ -1063,6 +1121,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** StudentAvatarResponse */
+        StudentAvatarResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Avatar Id */
+            avatar_id: string;
+        };
+        /** StudentAvatarUpdate */
+        StudentAvatarUpdate: {
+            /** Avatar Id */
+            avatar_id: string;
+        };
         /** StudentCreate */
         StudentCreate: {
             /** Full Name */
@@ -1073,6 +1146,8 @@ export interface components {
             section_id?: string | null;
             /** Parent Email */
             parent_email?: string | null;
+            /** Avatar Id */
+            avatar_id?: string;
         };
         /** StudentUpdate */
         StudentUpdate: {
@@ -1084,6 +1159,8 @@ export interface components {
             section_id?: string | null;
             /** Parent Email */
             parent_email?: string | null;
+            /** Avatar Id */
+            avatar_id?: string;
         };
         /** StudentWorkResponse */
         StudentWorkResponse: {
@@ -1125,6 +1202,30 @@ export interface components {
             due_at_override?: string | null;
             /** Pinned Submission Id */
             pinned_submission_id?: string | null;
+        };
+        /** StudentWriteResponse */
+        StudentWriteResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Avatar Id */
+            avatar_id: string;
+            /** Full Name */
+            full_name: string;
+            /** Section */
+            section: string;
+            /** Parent Email */
+            parent_email: string | null;
+            /** Parent Status */
+            parent_status: string | null;
+            /** Parent Invited */
+            parent_invited: boolean;
+            /** Parent Invite Error */
+            parent_invite_error: string | null;
+            /** Created At */
+            created_at: string;
         };
         /** SubmissionCreateResponse */
         SubmissionCreateResponse: {
@@ -1234,7 +1335,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StudentWriteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1269,7 +1379,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["StudentWriteResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1279,6 +1398,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_student_avatar_api_students__student_id__avatar_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudentAvatarUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentAvatarResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
         };
@@ -1341,6 +1531,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_avatars_api_avatars_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarOption"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarErrorResponse"];
                 };
             };
         };

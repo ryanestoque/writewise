@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56">
+  <title>First Improvement</title>
+  <path d="M28 3 49 14v28L28 53 7 42V14Z" fill="#f3e8c4" stroke="#936818" stroke-width="1.6"/>
+  <path d="M28 7 45 16v24l-17 9-17-9V16Z" fill="none" stroke="#936818" stroke-width=".8" opacity=".4"/>
+  <g fill="none" stroke="#936818" color="#936818" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m13 38 10-11 6 5 13-15m-11 0h11v11"/>
+    <path d="M15 44h28"/>
+  </g>
+</svg>

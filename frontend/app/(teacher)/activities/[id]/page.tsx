@@ -107,6 +107,7 @@ import {
   type ClassDiagnosticSummary,
 } from "@/components/activities/activity-detail-hero";
 import { SubmissionCard, UnsubmittedCard } from "@/components/activities/submission-card";
+import { StudentBadgeScope } from "@/components/badge-section";
 import { matchesReviewFilter, reviewFilterLabels } from "@/lib/utils/activity-attempt-review";
 import {
   ActivityReviewToolbar,
@@ -1500,6 +1501,9 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
           />
         ) : (
           /* Submissions Cards Grid */
+          <StudentBadgeScope studentIds={viewMode === "grouped"
+            ? studentReviewEntries.map((entry) => entry.kind === "upload" ? entry.group.studentId : entry.student.id)
+            : filteredAndSortedSubmissions.map(({ student_id }) => student_id)}>
           <div
             role="region"
             aria-label="Student submissions list"
@@ -1583,6 +1587,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
                 />
               ))}
           </div>
+          </StudentBadgeScope>
         )}
       </section>
 

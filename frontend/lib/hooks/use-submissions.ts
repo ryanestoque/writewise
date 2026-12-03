@@ -52,6 +52,7 @@ export interface Submission {
   updated_at: string;
   student: {
     full_name: string;
+    avatar_id: string;
   };
   activity?: {
     target_text?: string;
@@ -93,7 +94,7 @@ export function useSubmissions(activityId: string) {
           `id, activity_id, student_id, image_path, status, uploader_id,
            uploader_role, rejection_code, rejection_details, created_at, updated_at,
            released_at, returned_at, returned_by, return_reason, return_note,
-           student:student_id(full_name),
+           student:student_id(full_name, avatar_id),
            activity:activity_id(target_text),
            measurement(
              composite_score, letter_formation_score, size_consistency_score,

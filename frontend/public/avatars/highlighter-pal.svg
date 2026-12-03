@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Highlighter Pal</title>
+  <circle cx="36" cy="36" r="36" fill="#f1edc9"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(22 36 36)">
+    <path fill="#cad475" d="M25 22h22v30a6 6 0 0 1-6 6H31a6 6 0 0 1-6-6z"/>
+    <path fill="#eeefac" d="M25 32h22v14H25z"/>
+    <path fill="#82984a" d="M25 22v-6l22-6v12z"/>
+    <path d="M30 48v4" stroke="#9fab5a"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="30.2" cy="40" r="1.45"/>
+    <circle cx="39.8" cy="40" r="1.45"/>
+    <path d="M33 43q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

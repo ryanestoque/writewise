@@ -58,11 +58,13 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BadgePopover } from "@/components/badge-popover";
 
 export interface LatestSubmissionCardProps {
   userId: string;
   childId: string | null;
   childName?: string;
+  childAvatarId?: string;
   onOpenRubric?: () => void;
   onOpenCursiveGuide?: () => void;
   hasPendingSubmission?: boolean;
@@ -75,6 +77,7 @@ export function LatestSubmissionCard({
   userId,
   childId,
   childName = "Your child",
+  childAvatarId,
   history = [],
   onNavigateToWrite,
   onOpenRubric,
@@ -282,17 +285,22 @@ export function LatestSubmissionCard({
         <CardContent className="md:col-span-7 flex min-w-0 flex-col justify-center gap-4 p-5 sm:p-6">
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex flex-col gap-1">
-                <h2
-                  id="latest-worksheet-heading"
-                  className="font-heading text-lg sm:text-xl font-semibold tracking-tight wrap-anywhere text-foreground"
-                >
-                  {displayActivityText}
-                </h2>
-                <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
-                  {formattedDate}
-                  {trendSummary ? ` · ${trendSummary.label}` : ""}
-                </p>
+              <div className="min-w-0 flex items-start gap-2.5">
+                {childId && (
+                  <BadgePopover studentId={childId} studentName={childName} avatarId={childAvatarId} />
+                )}
+                <div className="min-w-0 flex flex-col gap-1">
+                  <h2
+                    id="latest-worksheet-heading"
+                    className="font-heading text-lg sm:text-xl font-semibold tracking-tight wrap-anywhere text-foreground"
+                  >
+                    {displayActivityText}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
+                    {formattedDate}
+                    {trendSummary ? ` · ${trendSummary.label}` : ""}
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <BandBadge band={compositeBand} score={latest.scores.composite} size="default" showDot />

@@ -5,6 +5,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { TeacherSidebar } from "@/components/teacher-sidebar";
 import { TeacherHeader } from "@/components/teacher-header";
 import { TeacherModalsProvider } from "@/components/teacher-modals-provider";
+import { QueryProvider } from "@/components/providers";
 
 export default async function TeacherLayout({
   children,
@@ -49,20 +50,22 @@ export default async function TeacherLayout({
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
-    <TeacherModalsProvider>
-      <SidebarProvider defaultOpen={defaultOpen}>
-        <TeacherSidebar
-          user={{ fullName, email, schoolName }}
-          pendingSubmissionsCount={pendingSubmissionsCount ?? 0}
-        />
-        <SidebarInset>
-          <TeacherHeader userId={user.id} />
-          <div className="flex flex-1 flex-col gap-6 min-w-0 w-full px-4 sm:px-6 py-6 [&:has([data-page-studio])]:py-4 sm:[&:has([data-page-studio])]:py-5">
-            {children}
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
-    </TeacherModalsProvider>
+    <QueryProvider key={user.id} accountId={user.id}>
+      <TeacherModalsProvider>
+        <SidebarProvider defaultOpen={defaultOpen}>
+          <TeacherSidebar
+            user={{ fullName, email, schoolName }}
+            pendingSubmissionsCount={pendingSubmissionsCount ?? 0}
+          />
+          <SidebarInset>
+            <TeacherHeader userId={user.id} />
+            <div className="flex flex-1 flex-col gap-6 min-w-0 w-full px-4 sm:px-6 py-6 [&:has([data-page-studio])]:py-4 sm:[&:has([data-page-studio])]:py-5">
+              {children}
+            </div>
+          </SidebarInset>
+        </SidebarProvider>
+      </TeacherModalsProvider>
+    </QueryProvider>
   );
 }
 

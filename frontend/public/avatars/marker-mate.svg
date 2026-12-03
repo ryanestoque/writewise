@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72">
+  <title>Marker Mate</title>
+  <circle cx="36" cy="36" r="36" fill="#dcefeb"/>
+  <circle cx="36" cy="33" r="27" fill="#fffdf2" opacity=".46"/>
+  <ellipse cx="36" cy="59" rx="15" ry="3" fill="#29423a" opacity=".10"/>
+  <path d="M11 30h4m-2-2v4m44 7h4m-2-2v4" stroke="#29423a" stroke-linecap="round" opacity=".25"/>
+  <g stroke="#29423a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(24 36 36)">
+    <rect x="24" y="20" width="24" height="34" rx="6" fill="#68b6b1"/>
+    <path fill="#347b79" d="M24 16a5 5 0 015-5h14a5 5 0 015 5v10H24z"/>
+    <path fill="#eff4d3" d="M24 33h24v12H24z"/>
+    <path d="M29 17h14" stroke="#b6dcce"/>
+    </g>
+    <g fill="#29423a" stroke="none">
+    <circle cx="31.2" cy="40" r="1.45"/>
+    <circle cx="40.8" cy="40" r="1.45"/>
+    <path d="M34 43q2 3 4 0" fill="none" stroke="#29423a" stroke-width="1.35"/>
+    </g>
+  </g>
+</svg>

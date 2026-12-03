@@ -62,6 +62,8 @@ import { BandBadge } from "@/components/shared/band-badge";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
 import { CriterionTrendChart } from "./criterion-trend-chart";
 import { Button } from "@/components/ui/button";
+import { BadgePopover } from "@/components/badge-popover";
+import { BadgeSection } from "@/components/badge-section";
 import { useTeacherModals } from "@/components/teacher-modals-provider";
 import {
   ChevronLeft,
@@ -258,6 +260,7 @@ export function StudentDrillDownDrawer({
           {/* Drawer Header with Clean Metadata & Tab Navigation */}
           <SheetHeader className={cn("p-5 sm:p-6 bg-card border-b border-border shrink-0 flex flex-col gap-4", hasSubmissions ? "pb-0 sm:pb-0" : "pb-5 sm:pb-6")}>
             <div className="flex items-start justify-between gap-3">
+              <BadgePopover size="lg" studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
               <div className="flex-1 min-w-0 flex flex-col gap-1">
                 <SheetTitle className="font-heading text-lg sm:text-xl font-bold text-foreground leading-snug break-words">
                   {student.fullName}
@@ -373,6 +376,11 @@ export function StudentDrillDownDrawer({
 
           {/* Scrollable Drawer Body with Custom Slim Scrollbar */}
           <div className={cn("flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 flex flex-col [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/30", hasSubmissions && "gap-6")}>
+            {(activeTab === "overview" || !hasSubmissions) && (
+              <div className={cn(!hasSubmissions && "mb-6")}>
+                <BadgeSection studentId={student.studentId} />
+              </div>
+            )}
             {isLoading ? (
               <StudentDrillDownSkeleton />
             ) : error ? (
