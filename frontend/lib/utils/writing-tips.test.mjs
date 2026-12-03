@@ -506,6 +506,9 @@ test("resists NaN, undefined, malformed overlay, and resolves labels cleanly", (
       slant_std: null,
       word_spacing_mean: Number.NaN,
       size_consistency_mean: "0.95",
+      baseline_deviation_mean: "   ",
+      letter_spacing_mean: /** @type {any} */ (false),
+      letter_formation_mean: /** @type {any} */ ([]),
     }),
     {
       slant_mean: 12.5,
@@ -523,4 +526,338 @@ test("resists NaN, undefined, malformed overlay, and resolves labels cleanly", (
     }
   );
   assert.equal(extractWritingTipMeasurement(null), null);
+  assert.equal(
+    extractWritingTipMeasurement({
+      slant_mean: "   ",
+      word_spacing_mean: /** @type {any} */ (false),
+      size_consistency_mean: /** @type {any} */ ([]),
+    }),
+    null
+  );
+});
+
+test("unscored CV metrics mode returns reinforcement only when all signals are genuinely on target", () => {
+  const baselineOk = resolveWritingTip({
+    criterion: "baseline_alignment",
+    audience: "teacher",
+    overlay: makeOverlay({
+      baseline: {
+        guide_lines: { baseline_y: [100], midline_y: [60], topline_y: [20] },
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 30],
+            deviation_ratio: 0.03,
+            severity: "normal",
+            note: "Consistent",
+            measured_y: 100,
+          },
+        ],
+      },
+    }),
+    measurement: { baseline_deviation_mean: -0.04 },
+  });
+  assert.equal(baselineOk?.patternId, "baseline_excellent");
+  assert.equal(baselineOk?.tone, "reinforcement");
+
+  const spacingOk = resolveWritingTip({
+    criterion: "spacing",
+    audience: "teacher",
+    overlay: makeOverlay({
+      spacing: {
+        annotations: [
+          {
+            line_index: 0,
+            gap_index: 0,
+            x1: 40,
+            x2: 100,
+            y: 50,
+            gap_ratio: 1.8,
+            severity: "normal",
+            note: "Balanced",
+          },
+        ],
+      },
+    }),
+    measurement: { word_spacing_mean: 1.8, letter_spacing_mean: 0.4 },
+  });
+  assert.equal(spacingOk?.patternId, "spacing_excellent");
+
+  const sizeOk = resolveWritingTip({
+    criterion: "size_consistency",
+    audience: "teacher",
+    overlay: makeOverlay({
+      size: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 40],
+            size_ratio: 0.98,
+            severity: "normal",
+            note: "On target",
+          },
+        ],
+      },
+    }),
+    measurement: { size_consistency_mean: 0.98, size_consistency_std: 0.05 },
+  });
+  assert.equal(sizeOk?.patternId, "size_excellent");
+
+  const slantOk = resolveWritingTip({
+    criterion: "slant",
+    audience: "teacher",
+    overlay: makeOverlay({
+      slant: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 40],
+            angle_deg: 11.5,
+            vector: [0, 0, 10, 10],
+            severity: "normal",
+            note: "Steady forward slant",
+          },
+        ],
+      },
+    }),
+    measurement: { slant_mean: 11.5, slant_std: 2.2 },
+  });
+  assert.equal(slantOk?.patternId, "slant_excellent");
+
+  const formationOk = resolveWritingTip({
+    criterion: "letter_formation",
+    audience: "teacher",
+    overlay: makeOverlay({
+      letter_formation: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 60, 40],
+            score: 86,
+            band: "excellent",
+            severity: "normal",
+            note: "Strong formation",
+            letter_zones: [{ char: "e", bbox: [0, 0, 10, 10], confidence: 0.92 }],
+          },
+        ],
+      },
+    }),
+    measurement: { letter_formation_mean: 86 },
+  });
+  assert.equal(formationOk?.patternId, "formation_excellent");
+
+  const formationLowMean = resolveWritingTip({
+    criterion: "letter_formation",
+    audience: "teacher",
+    overlay: makeOverlay({
+      letter_formation: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 60, 40],
+            score: 65,
+            band: "satisfactory",
+            severity: "normal",
+            note: "Satisfactory",
+          },
+        ],
+      },
+    }),
+    measurement: { letter_formation_mean: 65 },
+  });
+  assert.notEqual(formationLowMean?.patternId, "formation_excellent");
+  assert.equal(formationLowMean?.tone, "coaching");
+
+  const formationNormalWithWeakZone = resolveWritingTip({
+    criterion: "letter_formation",
+    audience: "teacher",
+    overlay: makeOverlay({
+      letter_formation: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 60, 40],
+            score: 78,
+            band: "excellent",
+            severity: "normal",
+            note: "Mostly good",
+            letter_zones: [{ char: "g", bbox: [0, 0, 10, 10], confidence: 0.55 }],
+          },
+        ],
+      },
+    }),
+    measurement: { letter_formation_mean: 78 },
+  });
+  assert.equal(formationNormalWithWeakZone?.patternId, "formation_weak_letters");
+
+  const formationNormalWithCasing = resolveWritingTip({
+    criterion: "letter_formation",
+    audience: "parent",
+    overlay: makeOverlay({
+      letter_formation: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 60, 40],
+            score: 78,
+            band: "excellent",
+            severity: "normal",
+            note: "Mostly good",
+            casing_note: "Uppercase detected where lowercase expected",
+          },
+        ],
+      },
+    }),
+    measurement: { letter_formation_mean: 78 },
+  });
+  assert.equal(formationNormalWithCasing?.patternId, "formation_casing_mismatch");
+});
+
+test("band fallbacks cover all bands and satisfactory suppresses formation_target_letters", () => {
+  for (const criterion of [
+    "baseline_alignment",
+    "spacing",
+    "size_consistency",
+    "slant",
+    "letter_formation",
+  ]) {
+    for (const band of ["needs_improvement", "developing", "satisfactory"]) {
+      const res = resolveWritingTip({
+        criterion: /** @type {any} */ (criterion),
+        audience: "teacher",
+        band: /** @type {any} */ (band),
+      });
+      assert.ok(res);
+      assert.equal(res.tone, "coaching");
+      assert.ok(res.patternId.endsWith(`_band_${band}`), `Unexpected patternId ${res.patternId}`);
+    }
+  }
+
+  const satisfactoryWithTarget = resolveWritingTip({
+    criterion: "letter_formation",
+    audience: "teacher",
+    band: "satisfactory",
+    targetText: "friendly frog",
+  });
+  assert.equal(satisfactoryWithTarget?.patternId, "formation_band_satisfactory");
+
+  const unexpectedRuntimeBand = resolveWritingTip({
+    criterion: "slant",
+    audience: "parent",
+    band: /** @type {any} */ ("unexpected_band"),
+    score: 40,
+  });
+  assert.equal(unexpectedRuntimeBand?.patternId, "slant_band_developing");
+});
+
+test("baseline note-only fallback, negative deviation mean, spacing std uneven, and irregular slant", () => {
+  const noteAbove = resolveWritingTip({
+    criterion: "baseline_alignment",
+    audience: "teacher",
+    band: "developing",
+    overlay: makeOverlay({
+      baseline: {
+        guide_lines: { baseline_y: [], midline_y: [], topline_y: [] },
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 30],
+            deviation_ratio: 0.16,
+            severity: "needs_attention",
+            note: "Word floats above the line",
+          },
+        ],
+      },
+    }),
+  });
+  assert.equal(noteAbove?.patternId, "baseline_drifting_above");
+
+  const noteBelow = resolveWritingTip({
+    criterion: "baseline_alignment",
+    audience: "parent",
+    band: "developing",
+    overlay: makeOverlay({
+      baseline: {
+        guide_lines: { baseline_y: [], midline_y: [], topline_y: [] },
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 30],
+            deviation_ratio: 0.17,
+            severity: "needs_attention",
+            note: "Word drops below the line",
+          },
+        ],
+      },
+    }),
+  });
+  assert.equal(noteBelow?.patternId, "baseline_drifting_below");
+
+  const negativeDevMean = resolveWritingTip({
+    criterion: "baseline_alignment",
+    audience: "teacher",
+    band: "developing",
+    measurement: { baseline_deviation_mean: -0.18 },
+  });
+  assert.equal(negativeDevMean?.patternId, "baseline_high_drift");
+  assert.match(negativeDevMean?.observation ?? "", /18%/);
+
+  const spacingStdOnly = resolveWritingTip({
+    criterion: "spacing",
+    audience: "teacher",
+    band: "developing",
+    overlay: makeOverlay({
+      spacing: {
+        annotations: [
+          {
+            line_index: 0,
+            gap_index: 0,
+            x1: 40,
+            x2: 50,
+            y: 50,
+            gap_ratio: 0.9,
+            severity: "needs_attention",
+            note: "tight",
+          },
+        ],
+      },
+    }),
+    measurement: { word_spacing_std: 0.92 },
+  });
+  assert.equal(spacingStdOnly?.patternId, "spacing_word_gaps_uneven");
+  assert.equal(
+    spacingStdOnly?.observation,
+    "Word spacing varies noticeably across the line (std 0.9×)."
+  );
+
+  const irregularSlant = resolveWritingTip({
+    criterion: "slant",
+    audience: "parent",
+    band: "developing",
+    overlay: makeOverlay({
+      slant: {
+        annotations: [
+          {
+            line_index: 0,
+            word_index: 0,
+            bbox: [0, 0, 40, 40],
+            angle_deg: 10.0,
+            vector: [0, 0, 10, 10],
+            severity: "needs_attention",
+            note: "Irregular slant across stems",
+          },
+        ],
+      },
+    }),
+  });
+  assert.equal(irregularSlant?.patternId, "slant_inconsistent");
 });

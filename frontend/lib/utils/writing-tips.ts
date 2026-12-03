@@ -198,10 +198,30 @@ const CURSIVE_LETTER_CUES: Record<string, { teacher: string; parent: string }> =
   },
 };
 
+const VALID_SCORE_BANDS: ReadonlySet<ScoreBand> = new Set<ScoreBand>([
+  "needs_improvement",
+  "developing",
+  "satisfactory",
+  "excellent",
+]);
+
+function normalizeScoreBand(band: unknown): ScoreBand | null {
+  return typeof band === "string" && VALID_SCORE_BANDS.has(band as ScoreBand)
+    ? (band as ScoreBand)
+    : null;
+}
+
 function finiteNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const num = Number(value);
-  return Number.isFinite(num) ? num : null;
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? num : null;
+  }
+  return null;
 }
 
 function deriveBandFromScore(score: number | null | undefined): ScoreBand | null {
@@ -285,12 +305,13 @@ function resolveBaselineTip(
     : [];
   const flagged = annotations.filter((a) => a && a.severity === "needs_attention");
   const devMean = finiteNumber(measurement?.baseline_deviation_mean);
+  const absDevMean = devMean !== null ? Math.abs(devMean) : null;
 
   const isUnscoredOnTarget =
     effectiveBand === null &&
     annotations.length > 0 &&
     flagged.length === 0 &&
-    (devMean === null || devMean <= BASELINE_DRIFT_THRESHOLD);
+    (absDevMean === null || absDevMean <= BASELINE_DRIFT_THRESHOLD);
 
   if (effectiveBand === "excellent" || isUnscoredOnTarget) {
     const tip = pickVariant(
@@ -401,8 +422,8 @@ function resolveBaselineTip(
     return { tip, observation: obs, patternId: "baseline_drifting_mixed", tone: "coaching" };
   }
 
-  if (flaggedCount > 0 || (devMean !== null && devMean > BASELINE_DRIFT_THRESHOLD)) {
-    const pct = devMean !== null ? Math.round(Math.abs(devMean) * 100) : null;
+  if (flaggedCount > 0 || (absDevMean !== null && absDevMean > BASELINE_DRIFT_THRESHOLD)) {
+    const pct = absDevMean !== null ? Math.round(absDevMean * 100) : null;
     const obs =
       pct !== null
         ? `Average baseline drift is ${pct}% of midline height.`
@@ -531,7 +552,12 @@ function resolveSpacingTip(
     (tightGaps.length > 0 && wideGaps.length > 0) ||
     (flagged.length > 0 && wordStd !== null && wordStd >= WORD_GAP_STD_UNEVEN)
   ) {
-    const obs = `Word gaps vary between tight and wide across the line (${flagged.length} uneven ${flagged.length === 1 ? "gap" : "gaps"}).`;
+    const obs =
+      tightGaps.length > 0 && wideGaps.length > 0
+        ? `Word gaps vary between tight and wide across the line (${flagged.length} uneven ${flagged.length === 1 ? "gap" : "gaps"}).`
+        : wordStd !== null
+          ? `Word spacing varies noticeably across the line (std ${wordStd.toFixed(1)}×).`
+          : null;
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -1055,16 +1081,26 @@ function resolveFormationTip(
   ctx: WritingTipContext,
   effectiveBand: ScoreBand | null
 ): ResolvedWritingTip {
-  const { audience, overlay, targetText, seed } = ctx;
+  const { audience, overlay, measurement, targetText, seed } = ctx;
   const annotations: FormationAnnotation[] = isArray<FormationAnnotation>(
     overlay?.letter_formation?.annotations
   )
     ? overlay.letter_formation.annotations
     : [];
   const flagged = annotations.filter((a) => a && a.severity === "needs_attention");
+  const weakLetters = extractWeakZoneLetters(annotations);
+  const casingFlag = annotations.find(
+    (a) => typeof a?.casing_note === "string" && a.casing_note.trim().length > 0
+  );
+  const formationMean = finiteNumber(measurement?.letter_formation_mean);
 
   const isUnscoredOnTarget =
-    effectiveBand === null && annotations.length > 0 && flagged.length === 0;
+    effectiveBand === null &&
+    annotations.length > 0 &&
+    flagged.length === 0 &&
+    weakLetters.length === 0 &&
+    !casingFlag &&
+    (formationMean === null || formationMean >= 75);
 
   if (effectiveBand === "excellent" || isUnscoredOnTarget) {
     const tip = pickVariant(
@@ -1091,7 +1127,6 @@ function resolveFormationTip(
     };
   }
 
-  const weakLetters = extractWeakZoneLetters(annotations);
   if (weakLetters.length > 0) {
     const list = formatLetterList(weakLetters);
     const primaryCue = CURSIVE_LETTER_CUES[weakLetters[0]]?.[audience];
@@ -1112,9 +1147,6 @@ function resolveFormationTip(
     };
   }
 
-  const casingFlag = annotations.find(
-    (a) => typeof a?.casing_note === "string" && a.casing_note.trim().length > 0
-  );
   if (casingFlag) {
     const obs = casingFlag.casing_note!.trim();
     const tip = pickVariant(
@@ -1200,7 +1232,7 @@ function resolveFormationTip(
 export function resolveWritingTip(ctx: WritingTipContext): ResolvedWritingTip | null {
   if (ctx.notApplicable) return null;
 
-  const effectiveBand = ctx.band ?? deriveBandFromScore(ctx.score);
+  const effectiveBand = normalizeScoreBand(ctx.band) ?? deriveBandFromScore(ctx.score);
 
   switch (ctx.criterion) {
     case "baseline_alignment":
