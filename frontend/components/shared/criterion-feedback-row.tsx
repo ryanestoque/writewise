@@ -69,7 +69,9 @@ export function CriterionFeedbackRow({
         ? DIAGNOSTIC_NOTES[criterionKey][band]
         : isNotApplicable && criterionKey === "spacing"
           ? "Not evaluated on a single-word sample because there are no spaces between words."
-          : null;
+          : isNotApplicable && criterionKey === "slant"
+            ? "Not evaluated because not enough clear vertical letter stems were detected to measure slant reliably."
+            : null;
   const hasDetails = Boolean(notApplicableNote || diagnosticNote || homePracticeTip);
   const isExpanded = Boolean(showDiagnosticNote && hasDetails);
   const hasSubtitle = Boolean(highlightBadge || subtitleMeta);

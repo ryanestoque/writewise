@@ -1,5 +1,6 @@
 """CV Pipeline §6: Feature Extraction Orchestration."""
 
+import math
 from typing import List
 
 import numpy as np
@@ -121,8 +122,9 @@ def extract_features(
     # §6.2 Spacing aggregates
     word_spacing_metric, letter_spacing_metric = compute_spacing_metrics(segmentation.lines)
 
-    # Aggregate summaries
-    minimum_slant_words = max(min(2, total_words), (total_words + 1) // 2)
+    # Aggregate summaries: require >=25% of words (and >=2 words on multi-word sheets)
+    # so sentences containing many short/curved stemless words still receive a slant score.
+    minimum_slant_words = max(min(2, total_words), math.ceil(total_words * 0.25))
     slant_summary = MetricSummary(None, None)
     if len(all_slants) >= minimum_slant_words:
         slant_summary = calc_stats(all_slants)

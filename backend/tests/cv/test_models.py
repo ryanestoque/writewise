@@ -105,7 +105,8 @@ def test_extract_features_end_to_end():
 
 
 def _extract_slant_crops(crops):
-    frame = np.zeros((300, 1000), dtype=np.uint8)
+    width = max(1000, len(crops) * 400 + 300)
+    frame = np.zeros((300, width), dtype=np.uint8)
     deskew = DeskewResult(
         gray=255 - frame,
         denoised=255 - frame,
@@ -146,6 +147,35 @@ def test_sparse_word_evidence_does_not_grade_the_whole_worksheet():
     assert measurement.aggregate.slant.std is None
 
 
+def test_multiword_sentence_with_stemless_words_still_grades_slant():
+    """Sentences with stemless words grade slant once >=25% (and >=2) words qualify."""
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    cv2.line(crop, (100, 20), (79, 100), 255, 5)
+    blank = np.zeros_like(crop)
+
+    # 4 measurable words out of 12 (33%): enough to evaluate worksheet slant
+    measurement = _extract_slant_crops([crop] * 4 + [blank] * 8)
+
+    assert measurement.slant_analysis.measured_words == 4
+    assert measurement.slant_analysis.total_words == 12
+    assert measurement.aggregate.slant.mean is not None
+    assert abs(measurement.aggregate.slant.mean - 15) <= 2
+
+
+def test_long_worksheet_below_quarter_word_coverage_stays_null():
+    """Fewer than 25% of words on a long worksheet remains insufficient for worksheet slant."""
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    cv2.line(crop, (100, 20), (79, 100), 255, 5)
+    blank = np.zeros_like(crop)
+
+    # 2 measurable words out of 12 (16.7% < 25%): still too sparse
+    measurement = _extract_slant_crops([crop] * 2 + [blank] * 10)
+
+    assert measurement.slant_analysis.measured_words == 2
+    assert measurement.aggregate.slant.mean is None
+    assert measurement.aggregate.slant.std is None
+
+
 def test_supported_single_word_reports_visible_mixed_stem_directions():
     crop = np.zeros((130, 220), dtype=np.uint8)
     cv2.line(crop, (30, 20), (72, 100), 255, 5)
@@ -164,7 +194,7 @@ def test_no_stem_evidence_persists_null_and_method_version():
     assert measurement.aggregate.slant.mean is None
     assert measurement.aggregate.slant.std is None
     raw = measurement.to_dict()
-    assert raw["slant_analysis"]["method"] == "lsd_paired_stems_v3"
+    assert raw["slant_analysis"]["method"] == "lsd_paired_stems_v4"
     assert raw["slant_analysis"]["measured_words"] == 0
     assert raw["slant_analysis"]["within_word_std_deg"] is None
     json.dumps(raw, allow_nan=False)

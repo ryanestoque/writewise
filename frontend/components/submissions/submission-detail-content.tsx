@@ -847,6 +847,30 @@ export function SubmissionDetailContent({
     submission.manual_score,
   ]);
 
+  const slantNotApplicableReason = useMemo(() => {
+    const isSlantUnavailable =
+      (hasCalibratedScores && measurement?.slant_score == null) ||
+      (measurement && measurement.slant_mean == null && measurement.raw_output != null);
+    if (!isSlantUnavailable) return null;
+
+    const raw = measurement?.raw_output as Record<string, unknown> | undefined;
+    const slantAnalysis = raw?.slant_analysis as
+      | { measured_words?: unknown; total_words?: unknown }
+      | undefined;
+    const measured =
+      typeof slantAnalysis?.measured_words === "number" ? slantAnalysis.measured_words : null;
+    const total =
+      typeof slantAnalysis?.total_words === "number" ? slantAnalysis.total_words : null;
+
+    if (measured === 0) {
+      return "Slant was not scored because no clear vertical letter stems were detected for reliable angle measurement.";
+    }
+    if (measured !== null && total !== null && total > 0) {
+      return `Slant was not scored because only ${measured} of ${total} words had clear vertical stems for reliable angle measurement.`;
+    }
+    return "Slant was not scored because not enough clear vertical letter stems were detected for reliable angle measurement.";
+  }, [hasCalibratedScores, measurement]);
+
   const activeCriterionInfo = selectedCriterion
     ? CRITERIA_GUIDE[selectedCriterion]
     : null;
@@ -1293,6 +1317,12 @@ export function SubmissionDetailContent({
                             {spacingNotApplicableReason}
                           </p>
                         )}
+                        {(selectedCriterion === "Slant" || selectedCriterion === "Slant Angle") &&
+                          slantNotApplicableReason && (
+                            <p className="text-muted-foreground font-medium leading-relaxed">
+                              {slantNotApplicableReason}
+                            </p>
+                          )}
                         <p className="leading-relaxed">{activeCriterionInfo.rubricGoal}</p>
                         <p className="text-primary leading-relaxed">
                           <strong>Tip:</strong> {activeCriterionInfo.coachingTip}
@@ -1491,7 +1521,9 @@ export function SubmissionDetailContent({
                                         notApplicableNote={
                                           c.name === "Spacing" && isCriterionNA
                                             ? spacingNotApplicableReason
-                                            : null
+                                            : c.name === "Slant Angle" && isCriterionNA
+                                              ? slantNotApplicableReason
+                                              : null
                                         }
                                         diagnosticNoteOverride={guide?.rubricGoal ?? null}
                                         tipLabel="Coaching tip:"

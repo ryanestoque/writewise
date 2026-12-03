@@ -209,3 +209,31 @@ def test_rule_suppression_preserves_crossing_stem_orientation():
     assert result.angle_deg is not None
     assert abs(result.angle_deg - 15) <= 2
     assert result.std_deg <= 2
+
+
+def test_tapered_paired_stem_is_measured():
+    """Slight pen-pressure taper (~10 deg edge angle diff) still pairs as a valid stem."""
+    crop = np.zeros((150, 200), dtype=np.uint8)
+    # 15 deg forward stem tapering from 4px wide at top to 14px wide at bottom (~10 deg diff)
+    poly = np.array([(98, 25), (102, 25), (88, 95), (74, 95)], dtype=np.int32)
+    cv2.fillConvexPoly(crop, poly, 255)
+
+    result = analyze_word_slant(crop, unit_height=100, ink_is_light=True)
+
+    assert result.angle_deg is not None
+    assert abs(result.angle_deg - 15) <= 4
+    assert result.segment_count == 1
+
+
+def test_moderate_core_stem_with_paired_edges_is_measured():
+    """Smaller cursive stems (~45% of guideline unit) with parallel edges still support slant."""
+    crop = np.zeros((130, 180), dtype=np.uint8)
+    height = 45
+    dx = round(height * np.tan(np.radians(12.0)))
+    cv2.line(crop, (80 + dx, 35), (80, 35 + height), 255, 5)
+
+    result = analyze_word_slant(crop, unit_height=100, ink_is_light=True)
+
+    assert result.angle_deg is not None
+    assert abs(result.angle_deg - 12) <= 3
+    assert result.segment_count == 1

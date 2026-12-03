@@ -11,11 +11,12 @@ import numpy as np
 from app.cv.features.utils import get_ink_mask
 from app.cv.tracing import suppress_guidelines_preserving_strokes
 
-SLANT_METHOD = "lsd_paired_stems_v3"
+SLANT_METHOD = "lsd_paired_stems_v4"
 _UNIT_PIXELS = 64.0
-_MIN_STEM_HEIGHT = 0.50 * _UNIT_PIXELS
+_MIN_EDGE_HEIGHT = 0.40 * _UNIT_PIXELS
+_MIN_PAIR_OVERLAP = 0.35 * _UNIT_PIXELS
 _MAX_STEM_WIDTH = 0.32 * _UNIT_PIXELS
-_MAX_EDGE_ANGLE_DIFFERENCE_DEG = 8.0
+_MAX_EDGE_ANGLE_DIFFERENCE_DEG = 12.0
 _DIAGONAL_LEAN_DEG = 25.0
 _MIN_DIAGONAL_STEM_HEIGHT = 0.65 * _UNIT_PIXELS
 _STEEP_LEAN_DEG = 35.0
@@ -63,7 +64,7 @@ def _pair_stem_edges(
     top = max(left.top_y, right.top_y)
     bottom = min(left.bottom_y, right.bottom_y)
     height = bottom - top
-    if height < _MIN_STEM_HEIGHT:
+    if height < _MIN_PAIR_OVERLAP:
         return None
     if abs(left.angle_deg - right.angle_deg) > _MAX_EDGE_ANGLE_DIFFERENCE_DEG:
         return None
@@ -182,7 +183,7 @@ def analyze_word_slant(
         if y2 < y1:
             x1, x2, y1, y2 = x2, x1, y2, y1
         vertical_span = y2 - y1
-        if vertical_span < _MIN_STEM_HEIGHT:
+        if vertical_span < _MIN_EDGE_HEIGHT:
             continue
         angle = _lean_deg(x1 - x2, vertical_span, reference_perpendicular_deg)
         if abs(angle) <= 45:
