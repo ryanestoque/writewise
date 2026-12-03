@@ -223,6 +223,7 @@ export function SubmissionDetailContent({
   const currentWork = activityWorkStates?.find((row) => row.student_id === submission.student_id);
   const isSubmissionActive = currentWork?.active_submission_id === submission.id;
   const isSubmissionCompleted = submission.status === "completed";
+  const isSubmissionRejected = submission.status === "rejected";
   const canReleaseSubmission = Boolean(
     isSubmissionCompleted &&
       isSubmissionActive &&
@@ -1182,10 +1183,11 @@ export function SubmissionDetailContent({
               isLoading={isImageLoading}
               isError={isImageError}
               priority={variant === "page"}
+              headerLabel=""
               collapsibleImageTools
               flatFrame={true}
               diagnosticToolbar={
-                diagnosticOverlay ? (
+                isSubmissionRejected ? undefined : diagnosticOverlay ? (
                   <CalmOverlayToolbar
                     overlay={diagnosticOverlay}
                     activeCriterion={activeOverlayCriterion}
@@ -1259,9 +1261,9 @@ export function SubmissionDetailContent({
               {/* Target text & recognized text card */}
               <Card size="sm" className="shrink-0 py-2 shadow-2xs">
                 <CardContent className="flex flex-col gap-2 px-3 text-xs text-muted-foreground">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-baseline gap-2 min-w-0">
                     <span className="font-semibold text-foreground shrink-0">Target text:</span>
-                    <span className="font-medium text-foreground truncate">
+                    <span className="font-medium text-foreground leading-relaxed break-words">
                       {resolvedTargetText ? `"${resolvedTargetText}"` : "Cursive Penmanship Practice"}
                     </span>
                   </div>
@@ -1300,7 +1302,7 @@ export function SubmissionDetailContent({
                       { id: "comments", label: "Comments" },
                     ]
                   : [
-                      { id: "rubric", label: "Assessment" },
+                      { id: "rubric", label: isSubmissionRejected ? "Status" : "Assessment" },
                       { id: "comments", label: "Comments" },
                     ];
                 const effectiveTab: "rubric" | "metrics" | "comments" =

@@ -1,14 +1,20 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { Submission } from "@/lib/hooks/use-submissions";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 import {
   AlertCircle,
   Camera,
+  ChevronDown,
 } from "lucide-react";
 
 export interface RejectionDetail {
@@ -20,81 +26,81 @@ export interface RejectionDetail {
 export const DEFAULT_REJECTION_INFO: RejectionDetail = {
   title: "Worksheet Photo Needs Re-capture",
   description:
-    "The quality verification check could not extract clear cursive strokes from this image.",
+    "The quality check could not read clear cursive strokes from this photo.",
   advice:
-    "Retake the worksheet photo flat from directly above under even, bright lighting.",
+    "Retake the photo flat from directly above in bright, even lighting.",
 };
 
 export const REJECTION_GUIDE: Record<string, RejectionDetail> = {
   QUALITY_GATE_BLUR: {
     title: "Blurry or Out-of-Focus Photo",
     description:
-      "The photo is too blurry to extract cursive letter strokes and baseline coordinates accurately.",
+      "The photo is too blurry to measure cursive strokes and baseline lines accurately.",
     advice:
-      "Hold the camera steady, tap the screen to focus on the handwriting, and retake in clear light.",
+      "Hold the camera steady, tap the handwriting to focus, and retake in clear light.",
   },
   QUALITY_GATE_BRIGHTNESS: {
     title: "Lighting Too Dark or Overexposed",
     description:
-      "The photo is too dark, or its bright areas do not show enough writing detail.",
+      "The photo is too dark or washed out to show enough writing detail.",
     advice:
-      "Position the worksheet in bright, indirect natural or classroom light without overhead flash glare.",
+      "Move the worksheet into bright, indirect light without overhead flash glare.",
   },
   QUALITY_GATE_CONTRAST: {
     title: "Low Contrast in Worksheet Photo",
     description:
-      "The photo does not separate the writing clearly enough from the paper background.",
+      "The writing does not stand out clearly enough from the paper background.",
     advice:
-      "Retake the original worksheet in even, indirect light, reduce glare, and tap the handwriting to focus.",
+      "Retake in even, indirect light, reduce glare, and tap the handwriting to focus.",
   },
   QUALITY_GATE_RESOLUTION: {
     title: "Image Resolution Too Low",
     description:
-      "The captured photo does not meet the minimum 1500px resolution needed for detailed stroke evaluation.",
+      "The photo is below the minimum 1500px resolution needed for stroke evaluation.",
     advice:
-      "Move the camera closer to fill the frame with the worksheet page before taking the photo.",
+      "Move the camera closer so the worksheet fills the frame before capturing.",
   },
   QUALITY_GATE_NO_GUIDELINES: {
     title: "No 3-Line Guidelines Found",
     description:
-      "WriteWise requires standard 3-line penmanship paper (topline, midline, baseline) to measure letter size consistency and baseline alignment.",
+      "WriteWise needs standard 3-line penmanship paper (topline, midline, baseline) to measure size and baseline alignment.",
     advice:
-      "Please have the student write the assigned activity on standard 3-line penmanship paper before uploading.",
+      "Have the student write the activity on standard 3-line penmanship paper before uploading.",
   },
   QUALITY_GATE_OFF_GUIDELINES: {
     title: "Handwriting Outside Guidelines",
     description:
-      "Handwriting was detected on the page, but it was written in the margins, header, or outside the 3-line guide rulings.",
+      "Handwriting was found in the margins, header, or outside the 3-line ruling.",
     advice:
-      "Ensure the student writes directly between the designated 3-line penmanship guidelines rather than in the margins or white space.",
+      "Make sure the student writes directly between the 3-line penmanship guidelines.",
   },
   QUALITY_GATE_SCRIPT_NOT_CURSIVE: {
     title: "Printed Handwriting Detected",
     description:
-      "The worksheet appears to be written in printed (manuscript) handwriting. WriteWise specifically evaluates continuous cursive penmanship.",
+      "This worksheet appears to be written in print. WriteWise evaluates connected cursive penmanship.",
     advice:
-      "Ask the student to write the activity using connected cursive strokes and proper entry/exit loops before re-uploading.",
+      "Ask the student to rewrite the sentence using connected cursive strokes before re-uploading.",
   },
   SEGMENTATION_COUNT_MISMATCH: {
     title: "Word Count Mismatch",
     description:
-      "The number of cursive words detected on the paper does not match the assigned target text.",
+      "The number of cursive words detected on the page does not match the target text.",
     advice:
-      "Check that the student wrote the complete sentence without skipping words or adding extra lines.",
+      "Check that the full sentence is written and clearly visible without shadows or cropped edges.",
   },
   PIPELINE_ERROR: {
     title: "Diagnostic Processing Issue",
     description:
-      "An unexpected processing issue occurred while segmenting cursive strokes.",
+      "An unexpected issue occurred while segmenting the cursive strokes.",
     advice:
-      "Please retake the photo with the worksheet flat and all four corners clearly visible.",
+      "Retake the photo with the worksheet flat and all four corners clearly visible.",
   },
   QUALITY_GATE_LIGHTING: {
     title: "Lighting Too Dark or Glare Present",
     description:
       "Heavy shadows or strong glare obscured the 3-line penmanship guidelines.",
     advice:
-      "Position the worksheet in bright, indirect light without direct flash glare.",
+      "Move the worksheet into bright, indirect light without direct flash glare.",
   },
   QUALITY_GATE_SKEW: {
     title: "Worksheet Captured at an Angle",
@@ -108,21 +114,21 @@ export const REJECTION_GUIDE: Record<string, RejectionDetail> = {
     description:
       "Fingers, shadows, or folded edges covered the penmanship ruling lines.",
     advice:
-      "Ensure all four corners and all written text remain completely unobstructed.",
+      "Keep all four corners and every written word completely unobstructed.",
   },
   QUALITY_GATE_NO_TEXT: {
     title: "No Handwriting Strokes Detected",
     description:
-      "The system could not detect student handwriting marks on the ruling lines.",
+      "No student handwriting marks were detected on the ruling lines.",
     advice:
       "Verify the student used a dark pencil or pen and that the writing area is in frame.",
   },
   TARGET_TEXT_MISMATCH: {
     title: "Worksheet Text Doesn't Match Target Text",
     description:
-      "The transcribed cursive handwriting on the page does not match the assigned target text.",
+      "The handwriting on the page does not match the assigned target text.",
     advice:
-      "Check that the student wrote the assigned target text, and ensure strokes are clear and connected.",
+      "Check that the student wrote the assigned sentence and that strokes are clear and connected.",
   },
 };
 
@@ -135,27 +141,25 @@ export function SubmissionRejectionCard({
   submission,
   onReupload,
 }: SubmissionRejectionCardProps) {
+  const [tipsOpen, setTipsOpen] = useState(false);
+
   const rejectionInfo = useMemo(() => {
     const baseInfo = submission.rejection_code
       ? REJECTION_GUIDE[submission.rejection_code] ?? {
           title: "Worksheet Photo Needs Re-capture",
-          description: `The quality verification check encountered an issue (${submission.rejection_code.replace(/_/g, " ").toLowerCase()}).`,
+          description: `The quality check encountered an issue (${submission.rejection_code.replace(/_/g, " ").toLowerCase()}).`,
           advice:
-            "Please verify that the worksheet is flat, well-lit, in focus, and written with a clear pen or pencil.",
+            "Make sure the worksheet is flat, well-lit, in focus, and written clearly.",
         }
       : DEFAULT_REJECTION_INFO;
 
     const isParentUpload = submission.uploader_role === "parent";
-    const actionLabel = isParentUpload
-      ? "Parent Upload Follow-up"
-      : "Teacher Action";
     const actionAdvice = isParentUpload
-      ? `This worksheet was uploaded by the student's parent. ${baseInfo.advice} You can take a new photo in class now or advise the parent to re-scan.`
+      ? `Uploaded by parent. ${baseInfo.advice} Take a new photo in class or ask the parent to re-upload.`
       : baseInfo.advice;
 
     return {
       ...baseInfo,
-      actionLabel,
       actionAdvice,
     };
   }, [submission.rejection_code, submission.uploader_role]);
@@ -207,8 +211,21 @@ export function SubmissionRejectionCard({
     return null;
   }, [submission.rejection_details]);
 
+  const hasWordCounts =
+    typeof structuredDetails?.detectedWords === "number" &&
+    typeof structuredDetails?.expectedWords === "number";
+
+  const hasTextComparison =
+    typeof structuredDetails?.detectedText === "string" ||
+    typeof structuredDetails?.expectedText === "string";
+
+  // Prefer the specific backend detail over the generic fallback description to avoid saying the same thing twice
+  const summaryLine = hasWordCounts
+    ? null
+    : detailMessage ?? rejectionInfo.description;
+
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-3">
       <Alert
         variant="destructive"
         role="region"
@@ -225,149 +242,109 @@ export function SubmissionRejectionCard({
           </h3>
         </AlertTitle>
 
-        <AlertDescription className="flex flex-col gap-2 text-foreground/90 text-xs sm:text-sm leading-relaxed font-sans [&>p:not(:last-child)]:mb-0">
-          <p>{rejectionInfo.description}</p>
-          {detailMessage && detailMessage !== rejectionInfo.description && (
-            <p className="font-sans text-xs text-muted-foreground bg-background/60 p-2 rounded-md border border-destructive/20">
-              {detailMessage}
+        <AlertDescription className="flex flex-col gap-2.5 text-foreground/90 text-xs sm:text-sm leading-relaxed font-sans [&>p:not(:last-child)]:mb-0">
+          {hasWordCounts ? (
+            <p className="font-sans tabular-nums">
+              Detected <strong className="font-semibold text-foreground">{structuredDetails.detectedWords}</strong> of{" "}
+              <strong className="font-semibold text-foreground">{structuredDetails.expectedWords}</strong> expected words.
             </p>
+          ) : (
+            <p className="font-sans tabular-nums">{summaryLine}</p>
           )}
 
-          {structuredDetails && (
-            <div className="flex flex-col gap-1.5 pt-0.5">
-              {typeof structuredDetails.detectedWords === "number" &&
-                typeof structuredDetails.expectedWords === "number" && (
-                  <Badge
-                    variant="outline"
-                    className="h-auto gap-2 px-2.5 py-1 text-xs font-sans tabular-nums text-muted-foreground bg-background/60 border-destructive/20"
-                  >
-                    <span>
-                      Detected: <strong className="text-foreground">{structuredDetails.detectedWords}</strong> words
-                    </span>
-                    <span className="text-muted-foreground/60">•</span>
-                    <span>
-                      Expected: <strong className="text-foreground">{structuredDetails.expectedWords}</strong> words
-                    </span>
-                  </Badge>
-                )}
-
-              {(typeof structuredDetails.detectedText === "string" ||
-                typeof structuredDetails.expectedText === "string") && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
-                  {typeof structuredDetails.detectedText === "string" && (
-                    <div className="p-2 rounded-lg bg-background/60 border border-destructive/20 flex flex-col gap-0.5">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                        Recognized Text
-                      </span>
-                      <p className="font-sans text-xs text-foreground font-medium break-words">
-                        &quot;{structuredDetails.detectedText || "<no text recognized>"}&quot;
-                      </p>
-                    </div>
-                  )}
-                  {typeof structuredDetails.expectedText === "string" && (
-                    <div className="p-2 rounded-lg bg-background/60 border border-destructive/20 flex flex-col gap-0.5">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">
-                        Assigned Target Text
-                      </span>
-                      <p className="font-sans text-xs text-foreground font-medium break-words">
-                        &quot;{structuredDetails.expectedText}&quot;
-                      </p>
-                    </div>
-                  )}
+          {hasTextComparison && (
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-xs">
+              {typeof structuredDetails?.detectedText === "string" && (
+                <div className="rounded-lg bg-background/75 px-3 py-2 flex flex-col gap-0.5">
+                  <dt className="text-[11px] font-medium text-foreground/70">
+                    Recognized text
+                  </dt>
+                  <dd className="font-sans text-xs text-foreground font-medium break-words">
+                    &quot;{structuredDetails.detectedText || "<no text recognized>"}&quot;
+                  </dd>
                 </div>
               )}
-            </div>
+              {typeof structuredDetails?.expectedText === "string" && (
+                <div className="rounded-lg bg-background/75 px-3 py-2 flex flex-col gap-0.5">
+                  <dt className="text-[11px] font-medium text-foreground/70">
+                    Target text
+                  </dt>
+                  <dd className="font-sans text-xs text-foreground font-medium break-words">
+                    &quot;{structuredDetails.expectedText}&quot;
+                  </dd>
+                </div>
+              )}
+            </dl>
           )}
         </AlertDescription>
 
-        <Card
-          size="sm"
-          className="col-span-full mt-2.5 gap-1.5 py-3 border-destructive/20 bg-background/95 shadow-2xs"
-        >
-          <CardHeader className="px-3">
-            <CardTitle as="h4" className="text-xs font-semibold text-foreground">
-              {rejectionInfo.actionLabel}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-3">
-            <p
-              id="rejection-advice"
-              className="text-xs text-foreground/80 leading-relaxed"
-            >
-              {rejectionInfo.actionAdvice}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="col-span-full mt-3 flex flex-col gap-3">
+          <Separator className="bg-destructive/15" />
 
-        <Button
-          type="button"
-          onClick={onReupload}
-          aria-describedby="rejection-advice"
-          aria-label={`Take and re-upload new worksheet photo for ${submission.student?.full_name ?? "student"}`}
-          className="col-span-full mt-2.5 w-full min-h-11 h-11 text-xs sm:text-sm font-semibold rounded-lg shadow-xs"
-        >
-          <Camera data-icon="inline-start" aria-hidden="true" />
-          Take &amp; Re-upload New Photo
-        </Button>
+          <p
+            id="rejection-advice"
+            className="text-xs sm:text-sm text-foreground/85 leading-relaxed font-sans"
+          >
+            {rejectionInfo.actionAdvice}
+          </p>
+
+          <Button
+            type="button"
+            onClick={onReupload}
+            aria-describedby="rejection-advice"
+            aria-label={`Take and re-upload new worksheet photo for ${submission.student?.full_name ?? "student"}`}
+            className="w-full min-h-11 h-11 text-xs sm:text-sm font-semibold rounded-lg shadow-xs"
+          >
+            <Camera data-icon="inline-start" aria-hidden="true" />
+            Take &amp; Re-upload New Photo
+          </Button>
+        </div>
       </Alert>
 
-      {/* Photo Quality Guidelines for Reliable Scoring */}
-      <Card size="sm" className="gap-3 py-3.5 sm:py-4 bg-muted/30 shadow-none">
-        <CardHeader className="px-3.5 sm:px-4">
-          <CardTitle as="h4" className="text-xs font-semibold text-foreground">
-            Photo Quality Guidelines for Reliable Scoring
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-3.5 sm:px-4">
-          <ol className="flex flex-col gap-2.5 text-xs text-muted-foreground">
-            <li className="flex items-start gap-2.5">
-              <Badge
-                variant="secondary"
-                className="size-5 px-0 justify-center shrink-0 mt-0.5 tabular-nums text-[11px] font-semibold"
-              >
-                1
-              </Badge>
-              <span className="leading-relaxed">
-                <strong className="text-foreground font-medium">
-                  Bright, Indirect Lighting:
-                </strong>{" "}
-                Avoid heavy phone shadows and direct overhead fluorescent glare on
-                the paper.
-              </span>
+      {/* Progressive disclosure for general photo capture guidelines */}
+      <Collapsible
+        open={tipsOpen}
+        onOpenChange={setTipsOpen}
+        className="rounded-xl border border-border/70 bg-muted/25 overflow-hidden"
+      >
+        <CollapsibleTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="flex w-full min-h-11 sm:min-h-10 items-center justify-between rounded-none px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            />
+          }
+        >
+          <span>Photo quality tips</span>
+          <ChevronDown
+            data-icon="inline-end"
+            className={cn(
+              "opacity-70 transition-transform duration-150",
+              tipsOpen && "rotate-180"
+            )}
+            aria-hidden="true"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <Separator className="bg-border/60" />
+          <ul className="flex flex-col gap-2 px-3.5 py-3 text-xs text-muted-foreground leading-relaxed">
+            <li>
+              <strong className="text-foreground font-medium">Lighting:</strong>{" "}
+              Use bright, indirect light and avoid phone shadows or overhead glare.
             </li>
-            <li className="flex items-start gap-2.5">
-              <Badge
-                variant="secondary"
-                className="size-5 px-0 justify-center shrink-0 mt-0.5 tabular-nums text-[11px] font-semibold"
-              >
-                2
-              </Badge>
-              <span className="leading-relaxed">
-                <strong className="text-foreground font-medium">
-                  Flat Top-Down Framing:
-                </strong>{" "}
-                Hold the camera parallel directly above the page so 3-line
-                penmanship ruling remains straight.
-              </span>
+            <li>
+              <strong className="text-foreground font-medium">Framing:</strong>{" "}
+              Hold the camera flat above the page so 3-line ruling stays straight.
             </li>
-            <li className="flex items-start gap-2.5">
-              <Badge
-                variant="secondary"
-                className="size-5 px-0 justify-center shrink-0 mt-0.5 tabular-nums text-[11px] font-semibold"
-              >
-                3
-              </Badge>
-              <span className="leading-relaxed">
-                <strong className="text-foreground font-medium">
-                  Tap to Focus:
-                </strong>{" "}
-                Ensure pencil strokes and midlines are crisp and sharp before
-                pressing capture.
-              </span>
+            <li>
+              <strong className="text-foreground font-medium">Focus:</strong>{" "}
+              Tap the handwriting to focus before capturing.
             </li>
-          </ol>
-        </CardContent>
-      </Card>
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

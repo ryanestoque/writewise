@@ -790,12 +790,61 @@ export function WorksheetImageInspector({
           </Card>
         )
       ) : showImageTools ? (
-        /* Standalone Inspector Action Controls */
-        <Card size="sm" className="w-full rounded-xl border-border/80 bg-muted/50 py-0 shadow-2xs shrink-0">
-          <CardContent className="w-full flex items-center justify-between gap-1 p-1 text-xs">
-            {imageToolsControls}
-          </CardContent>
-        </Card>
+        collapsibleImageTools ? (
+          <Card
+            size="sm"
+            className={cn(
+              "w-full rounded-xl border-border/70 bg-muted/35 py-0 overflow-hidden shrink-0",
+              !flatFrame ? "shadow-2xs" : "shadow-none"
+            )}
+          >
+            <Collapsible open={imageToolsExpanded} onOpenChange={setImageToolsExpanded}>
+              <div className="w-full flex items-center justify-between gap-2 px-2 py-1 text-xs">
+                <CollapsibleTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                    />
+                  }
+                >
+                  <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+                  <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
+                  {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
+                    <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-semibold tabular-nums">
+                      {[
+                        isHighContrast ? "Contrast" : null,
+                        isLoupeActive ? "Magnify" : null,
+                        zoomScale > 1 ? `${Math.round(zoomScale * 100)}%` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Badge>
+                  )}
+                  <ChevronDown
+                    data-icon="inline-end"
+                    className={cn("opacity-70 transition-transform duration-150", imageToolsExpanded && "rotate-180")}
+                    aria-hidden="true"
+                  />
+                </CollapsibleTrigger>
+              </div>
+              <CollapsibleContent>
+                <div className="w-full flex items-center justify-between gap-1 p-1 sm:p-1.5 text-xs border-t border-border/60">
+                  {imageToolsControls}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          </Card>
+        ) : (
+          /* Standalone Inspector Action Controls */
+          <Card size="sm" className="w-full rounded-xl border-border/80 bg-muted/50 py-0 shadow-2xs shrink-0">
+            <CardContent className="w-full flex items-center justify-between gap-1 p-1 text-xs">
+              {imageToolsControls}
+            </CardContent>
+          </Card>
+        )
       ) : null}
 
       {/* Interactive Image Container */}
