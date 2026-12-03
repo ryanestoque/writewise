@@ -809,7 +809,10 @@ test("baseline note-only fallback, negative deviation mean, spacing std uneven, 
     measurement: { baseline_deviation_mean: -0.18 },
   });
   assert.equal(negativeDevMean?.patternId, "baseline_high_drift");
-  assert.match(negativeDevMean?.observation ?? "", /18%/);
+  assert.equal(
+    negativeDevMean?.observation,
+    "Words show noticeable drift away from the baseline."
+  );
 
   const spacingStdOnly = resolveWritingTip({
     criterion: "spacing",
@@ -836,7 +839,7 @@ test("baseline note-only fallback, negative deviation mean, spacing std uneven, 
   assert.equal(spacingStdOnly?.patternId, "spacing_word_gaps_uneven");
   assert.equal(
     spacingStdOnly?.observation,
-    "Word spacing varies noticeably across the line (std 0.9×)."
+    "Word spacing varies noticeably across the line."
   );
 
   const irregularSlant = resolveWritingTip({
@@ -860,4 +863,77 @@ test("baseline note-only fallback, negative deviation mean, spacing std uneven, 
     }),
   });
   assert.equal(irregularSlant?.patternId, "slant_inconsistent");
+});
+
+test("observations and tips never leak numeric CV metrics or formulas", () => {
+  const numericMeasurement = {
+    slant_mean: -12.4,
+    slant_std: 11.7,
+    word_spacing_mean: 3.45,
+    word_spacing_std: 1.15,
+    letter_spacing_mean: 0.14,
+    letter_spacing_std: 0.22,
+    baseline_deviation_mean: 0.24,
+    baseline_deviation_std: 0.09,
+    size_consistency_mean: 1.42,
+    size_consistency_std: 0.41,
+    letter_formation_mean: 54.3,
+    letter_formation_std: 12.1,
+  };
+
+  const criteria = [
+    "letter_formation",
+    "size_consistency",
+    "spacing",
+    "slant",
+    "baseline_alignment",
+  ];
+  const bands = ["needs_improvement", "developing", "satisfactory", "excellent"];
+  const audiences = ["teacher", "parent"];
+
+  const forbiddenPattern = /[×±°%]|\b(?:std|avg)\b|\d+\.\d+/i;
+
+  for (const criterion of criteria) {
+    for (const audience of audiences) {
+      for (const band of bands) {
+        const res = resolveWritingTip({
+          criterion,
+          audience,
+          band,
+          measurement: numericMeasurement,
+          targetText: "friendly frog",
+          seed: `${criterion}-${band}`,
+        });
+        assert.ok(res);
+        assert.doesNotMatch(res.tip, forbiddenPattern);
+        if (res.observation) {
+          assert.doesNotMatch(res.observation, forbiddenPattern);
+        }
+      }
+    }
+  }
+
+  // Also verify upright slant, wide letter spacing, and small size never emit CV metrics
+  for (const measurement of [
+    { slant_mean: 1.5 },
+    { slant_mean: 33.2 },
+    { slant_mean: 12.0, slant_std: 10.5 },
+    { word_spacing_mean: 0.85 },
+    { word_spacing_mean: 2.0, letter_spacing_mean: 0.78 },
+    { size_consistency_mean: 0.62 },
+  ]) {
+    for (const criterion of ["slant", "spacing", "size_consistency"]) {
+      const res = resolveWritingTip({
+        criterion,
+        audience: "teacher",
+        band: "developing",
+        measurement,
+      });
+      assert.ok(res);
+      assert.doesNotMatch(res.tip, forbiddenPattern);
+      if (res.observation) {
+        assert.doesNotMatch(res.observation, forbiddenPattern);
+      }
+    }
+  }
 });

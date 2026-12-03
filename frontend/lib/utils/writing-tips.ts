@@ -423,13 +423,10 @@ function resolveBaselineTip(
   }
 
   if (flaggedCount > 0 || (absDevMean !== null && absDevMean > BASELINE_DRIFT_THRESHOLD)) {
-    const pct = absDevMean !== null ? Math.round(absDevMean * 100) : null;
     const obs =
-      pct !== null
-        ? `Average baseline drift is ${pct}% of midline height.`
-        : flaggedCount > 0
-          ? `${flaggedCount} ${flaggedCount === 1 ? "word drifts" : "words drift"} from the baseline.`
-          : null;
+      flaggedCount > 0
+        ? `${flaggedCount} ${flaggedCount === 1 ? "word drifts" : "words drift"} from the baseline.`
+        : "Words show noticeable drift away from the baseline.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -554,10 +551,8 @@ function resolveSpacingTip(
   ) {
     const obs =
       tightGaps.length > 0 && wideGaps.length > 0
-        ? `Word gaps vary between tight and wide across the line (${flagged.length} uneven ${flagged.length === 1 ? "gap" : "gaps"}).`
-        : wordStd !== null
-          ? `Word spacing varies noticeably across the line (std ${wordStd.toFixed(1)}×).`
-          : null;
+        ? "Word gaps vary between tight and wide across the line."
+        : "Word spacing varies noticeably across the line.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -575,11 +570,10 @@ function resolveSpacingTip(
   }
 
   if (tightGaps.length > 0 || (wordMean !== null && wordMean < WORD_GAP_MIN_RATIO)) {
-    const ratioLabel = wordMean !== null ? `${wordMean.toFixed(1)}× midline height` : null;
     const obs =
       tightGaps.length > 0
-        ? `${tightGaps.length} word ${tightGaps.length === 1 ? "gap is" : "gaps are"} crowded${ratioLabel ? ` (avg ${ratioLabel})` : ""}.`
-        : `Word spacing averages ${ratioLabel}, below the target range.`;
+        ? `${tightGaps.length} word ${tightGaps.length === 1 ? "gap is" : "gaps are"} crowded.`
+        : "Words are spaced closer together than usual.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -597,11 +591,10 @@ function resolveSpacingTip(
   }
 
   if (wideGaps.length > 0 || (wordMean !== null && wordMean > WORD_GAP_MAX_RATIO)) {
-    const ratioLabel = wordMean !== null ? `${wordMean.toFixed(1)}× midline height` : null;
     const obs =
       wideGaps.length > 0
-        ? `${wideGaps.length} word ${wideGaps.length === 1 ? "gap is" : "gaps are"} noticeably wide${ratioLabel ? ` (avg ${ratioLabel})` : ""}.`
-        : `Word spacing averages ${ratioLabel}, wider than target.`;
+        ? `${wideGaps.length} word ${wideGaps.length === 1 ? "gap is" : "gaps are"} noticeably wide.`
+        : "Spaces between words are wider than usual.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -619,7 +612,7 @@ function resolveSpacingTip(
   }
 
   if (letterMean !== null && letterMean < LETTER_GAP_MIN_RATIO) {
-    const obs = `Inter-letter connectors average ${letterMean.toFixed(2)}× midline height (slightly cramped).`;
+    const obs = "Letters inside words are spaced slightly close together.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -637,7 +630,7 @@ function resolveSpacingTip(
   }
 
   if (letterMean !== null && letterMean > LETTER_GAP_MAX_RATIO) {
-    const obs = `Inter-letter connectors average ${letterMean.toFixed(2)}× midline height (stretched).`;
+    const obs = "Connecting strokes between letters stretch slightly wide.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -754,9 +747,9 @@ function resolveSizeTip(
     (sizeStd !== null && sizeStd >= SIZE_STD_MIXED)
   ) {
     const obs =
-      sizeStd !== null
-        ? `Letter height varies noticeably across words (±${sizeStd.toFixed(2)}× midline height).`
-        : "Some words overshoot the dotted midline while others fall short.";
+      tallWords.length > 0 && smallWords.length > 0
+        ? "Some words overshoot the dotted midline while others fall short."
+        : "Letter height varies noticeably across words.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -774,11 +767,10 @@ function resolveSizeTip(
   }
 
   if (tallWords.length > 0 || (sizeMean !== null && sizeMean > SIZE_RATIO_MAX)) {
-    const ratioLabel = sizeMean !== null ? `${sizeMean.toFixed(2)}×` : null;
     const obs =
       tallWords.length > 0
-        ? `${tallWords.length} ${tallWords.length === 1 ? "word exceeds" : "words exceed"} the dotted midline${ratioLabel ? ` (avg ${ratioLabel})` : ""}.`
-        : `Short letter bodies average ${ratioLabel} of midline height.`;
+        ? `${tallWords.length} ${tallWords.length === 1 ? "word exceeds" : "words exceed"} the dotted midline.`
+        : "Short letter bodies extend above the dotted midline.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -796,11 +788,10 @@ function resolveSizeTip(
   }
 
   if (smallWords.length > 0 || (sizeMean !== null && sizeMean < SIZE_RATIO_MIN)) {
-    const ratioLabel = sizeMean !== null ? `${sizeMean.toFixed(2)}×` : null;
     const obs =
       smallWords.length > 0
-        ? `${smallWords.length} ${smallWords.length === 1 ? "word falls" : "words fall"} short of the dotted midline${ratioLabel ? ` (avg ${ratioLabel})` : ""}.`
-        : `Letter bodies average ${ratioLabel} of midline height.`;
+        ? `${smallWords.length} ${smallWords.length === 1 ? "word falls" : "words fall"} short of the dotted midline.`
+        : "Letter bodies fall short of the dotted midline.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -918,15 +909,14 @@ function resolveSlantTip(
   );
 
   if (backwardWords.length > 0 || (slantMean !== null && slantMean < SLANT_MIN_DEG)) {
-    const degLabel = slantMean !== null ? `${slantMean.toFixed(1)}°` : null;
     const obs =
       backwardWords.length > 0
-        ? `${backwardWords.length} ${backwardWords.length === 1 ? "word leans" : "words lean"} backward${degLabel ? ` (avg ${degLabel})` : ""}.`
-        : `Stems lean backward at ${degLabel}.`;
+        ? `${backwardWords.length} ${backwardWords.length === 1 ? "word leans" : "words lean"} backward.`
+        : "Letter stems lean backward.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Rotate the worksheet ~20–30° on the desk (counterclockwise for right-handers, clockwise for left-handers) and cue pulling downstrokes straight toward the body.",
+            "Rotate the worksheet slightly on the desk (counterclockwise for right-handers, clockwise for left-handers) and cue pulling downstrokes straight toward the body.",
             "Check desk posture and paper tilt — angling the page slightly forward helps eliminate backhand pull without forcing the wrist.",
           ]
         : [
@@ -940,15 +930,14 @@ function resolveSlantTip(
   }
 
   if (steepWords.length > 0 || (slantMean !== null && slantMean > SLANT_MAX_DEG)) {
-    const degLabel = slantMean !== null ? `${slantMean.toFixed(1)}°` : null;
     const obs =
       steepWords.length > 0
-        ? `${steepWords.length} ${steepWords.length === 1 ? "word leans" : "words lean"} steeply forward${degLabel ? ` (avg ${degLabel})` : ""}.`
-        : `Stems lean steeply forward at ${degLabel}.`;
+        ? `${steepWords.length} ${steepWords.length === 1 ? "word leans" : "words lean"} steeply forward.`
+        : "Letter stems lean steeply forward.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Reduce the paper tilt slightly and cue taller, more relaxed downstrokes aimed toward the ~10–15° cursive target.",
+            "Reduce the paper tilt slightly and cue taller, more relaxed downstrokes aimed toward a gentle forward lean.",
             "Slow writing speed briefly so downstrokes stay open and upright instead of collapsing sharply to the right.",
           ]
         : [
@@ -965,7 +954,7 @@ function resolveSlantTip(
     const obs =
       inconsistentWords.length > 0
         ? `Stem angles shift within or across ${inconsistentWords.length} ${inconsistentWords.length === 1 ? "word" : "words"}.`
-        : `Slant varies across the page (±${slantStd?.toFixed(1)}°).`;
+        : "Slant shifts noticeably across the page.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
@@ -983,12 +972,12 @@ function resolveSlantTip(
   }
 
   if (slantMean !== null && slantMean >= SLANT_MIN_DEG && slantMean < SLANT_UPRIGHT_MAX_DEG) {
-    const obs = `Stems are nearly upright (${slantMean.toFixed(1)}°).`;
+    const obs = "Letter stems stand nearly upright.";
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Stems are nearly vertical — introduce a gentle paper tilt (~20°) to unlock a comfortable, flowing forward cursive slant.",
-            "Model pulling downstrokes at a light forward angle (6°–15°) to make continuous letter joins feel smoother.",
+            "Stems are nearly vertical — introduce a gentle paper tilt to unlock a comfortable, flowing forward cursive slant.",
+            "Model pulling downstrokes at a light forward angle to make continuous letter joins feel smoother.",
           ]
         : [
             "Letters are standing almost straight up. Tilting the paper just a little on the table makes cursive connections smoother and gentler on the wrist.",
