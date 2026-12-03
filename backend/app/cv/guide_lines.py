@@ -117,7 +117,10 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
 
     # Find peaks (rows with many guideline ink pixels)
     peak_threshold = max(50, int(w * 0.05))
-    min_line_spacing = max(25, int(h * 0.020))
+    # Fixed pixel floor rather than a fraction of image height so distant or
+    # lower-resolution captures with compact rulings (<2% of frame height) are
+    # still detected before scale normalization.
+    min_line_spacing = 12
     max_total_span = int(h * 0.35)
     margin_guard = max(15, int(h * 0.02))
 
@@ -134,7 +137,8 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
             if len(nonzeros) > 0 and np.ptp(nonzeros) >= min_span:
                 filtered_row_proj[y] = float(row_proj[y])
 
-    peaks = []
+    peaks: List[int] = []
+    peak_strengths: List[float] = []
     in_peak = False
     peak_start = 0
     for y, val in enumerate(filtered_row_proj):
@@ -146,25 +150,47 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
             if in_peak:
                 in_peak = False
                 peak_center = (peak_start + y - 1) // 2
+                strength = float(np.max(filtered_row_proj[peak_start:y]))
                 if peaks and (peak_center - peaks[-1]) < min_line_spacing:
-                    if filtered_row_proj[peak_center] > filtered_row_proj[peaks[-1]]:
+                    if strength > peak_strengths[-1]:
                         peaks[-1] = peak_center
+                        peak_strengths[-1] = strength
                 else:
                     peaks.append(peak_center)
+                    peak_strengths.append(strength)
     if in_peak:
         peak_center = (peak_start + len(filtered_row_proj) - 1) // 2
+        strength = float(np.max(filtered_row_proj[peak_start:]))
         if peaks and (peak_center - peaks[-1]) < min_line_spacing:
-            if filtered_row_proj[peak_center] > filtered_row_proj[peaks[-1]]:
+            if strength > peak_strengths[-1]:
                 peaks[-1] = peak_center
+                peak_strengths[-1] = strength
         else:
             peaks.append(peak_center)
+            peak_strengths.append(strength)
 
-    peaks = [p for p in peaks if margin_guard <= p <= (h - margin_guard)]
+    kept_peaks = [
+        (p, s) for p, s in zip(peaks, peak_strengths) if margin_guard <= p <= (h - margin_guard)
+    ]
+    peaks = [p for p, _ in kept_peaks]
+    peak_strengths = [s for _, s in kept_peaks]
 
     # Group and validate rulings (topline, midline, baseline)
     # A standard worksheet has a repeating 3-line ruling.
-    # Geometry validation ensures border noise, shadows, or absurd spacing (<20px / 5px)
+    # Geometry validation ensures border noise, shadows, or absurd spacing (<12px)
     # are never accepted as handwriting guidelines.
+    def _is_valid_triple(t: int, m: int, b: int) -> bool:
+        sp1 = m - t
+        sp2 = b - m
+        return (
+            sp1 >= min_line_spacing
+            and sp2 >= min_line_spacing
+            and (b - t) <= max_total_span
+            and (0.55 <= (sp1 / sp2) <= 1.8)
+            and t >= margin_guard
+            and b <= (h - margin_guard)
+        )
+
     def _group_rulings(start_offset: int) -> tuple[List[int], List[int], List[int]]:
         r_top, r_mid, r_base = [], [], []
         if len(peaks) < 3:
@@ -172,41 +198,52 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
         i = start_offset
         while i <= len(peaks) - 3:
             t = peaks[i]
-            m = peaks[i + 1]
-            b = peaks[i + 2]
+            m_idx = i + 1
+            b_idx = i + 2
 
-            sp1 = m - t
-            sp2 = b - m
-
+            # A wide horizontal cursive stroke or ligature row can create a weak
+            # secondary peak inside the core zone just above the real baseline.
+            # If skipping a weaker peak yields a stronger baseline that is also
+            # closer to symmetric ruling spacing (sp1 ~= sp2), prefer the true baseline.
             if (
-                sp1 >= min_line_spacing
-                and sp2 >= min_line_spacing
-                and (b - t) <= max_total_span
-                and (0.55 <= (sp1 / sp2) <= 1.8)
-                and t >= margin_guard
-                and b <= (h - margin_guard)
+                b_idx + 1 < len(peaks)
+                and _is_valid_triple(t, peaks[m_idx], peaks[b_idx + 1])
+                and peak_strengths[b_idx] < 0.65 * peak_strengths[b_idx + 1]
+                and (
+                    not _is_valid_triple(t, peaks[m_idx], peaks[b_idx])
+                    or abs((peaks[b_idx + 1] - peaks[m_idx]) - (peaks[m_idx] - t))
+                    < abs((peaks[b_idx] - peaks[m_idx]) - (peaks[m_idx] - t))
+                )
             ):
+                b_idx += 1
+
+            m = peaks[m_idx]
+            b = peaks[b_idx]
+
+            if _is_valid_triple(t, m, b):
+                sp1 = m - t
+                sp2 = b - m
                 r_top.append(t)
                 r_mid.append(m)
                 r_base.append(b)
 
                 avg_sp = (sp1 + sp2) / 2.0
-                # Determine if next row is continuous (shared baseline i+=2) or distinct (i+=3).
+                # Determine if next row is continuous (shared baseline) or distinct.
                 # On distinct 3-line paper, an inter-row gap separates row N's baseline and
                 # row N+1's topline.
-                # On continuous paper, peak i+2 is shared (base of row N is top of row N+1).
-                advance = 3
-                if i + 4 < len(peaks):
-                    c_sp1 = peaks[i + 3] - peaks[i + 2]
-                    c_sp2 = peaks[i + 4] - peaks[i + 3]
+                # On continuous paper, peak b_idx is shared (base of row N is top of row N+1).
+                next_i = b_idx + 1
+                if b_idx + 2 < len(peaks):
+                    c_sp1 = peaks[b_idx + 1] - peaks[b_idx]
+                    c_sp2 = peaks[b_idx + 2] - peaks[b_idx + 1]
                     # Continuous grid requires the next ruling spacings to continue uniformly
                     if (
                         abs(c_sp1 - avg_sp) <= 0.20 * avg_sp
                         and abs(c_sp2 - avg_sp) <= 0.20 * avg_sp
                     ):
-                        advance = 2
+                        next_i = b_idx
 
-                i += advance
+                i = next_i
                 continue
             i += 1
         return r_top, r_mid, r_base

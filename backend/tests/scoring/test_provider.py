@@ -220,6 +220,53 @@ class TestCalibratedScoreProvider:
         assert scores.composite_score is not None
         assert scores.composite_score < 70.0
 
+    def test_natural_baseline_tolerance_scores_excellent(self):
+        provider = CalibratedScoreProvider()
+        within_tolerance = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.1),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.05, std=0.04),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        scores = provider.compute_scores(within_tolerance, ml_result=80.0)
+        assert scores.baseline_alignment_score == 100.0
+
+    def test_moderate_baseline_deviation_does_not_collapse_to_zero(self):
+        provider = CalibratedScoreProvider()
+        moderate_drift = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.1),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.14, std=0.05),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        scores = provider.compute_scores(moderate_drift, ml_result=80.0)
+        assert scores.baseline_alignment_score is not None
+        assert scores.baseline_alignment_score >= 65.0
+
+    def test_inconsistent_baseline_std_penalized_even_at_target_mean(self):
+        provider = CalibratedScoreProvider()
+        consistent = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.1),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.05, std=0.02),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        erratic = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.1),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.05, std=0.22),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        consistent_scores = provider.compute_scores(consistent, ml_result=80.0)
+        erratic_scores = provider.compute_scores(erratic, ml_result=80.0)
+        assert consistent_scores.baseline_alignment_score == 100.0
+        assert erratic_scores.baseline_alignment_score is not None
+        assert erratic_scores.baseline_alignment_score < 80.0
+
     def test_upright_consistent_cursive_does_not_collapse_to_zero(self):
         provider = CalibratedScoreProvider()
         upright_aggregate = AggregateMetrics(

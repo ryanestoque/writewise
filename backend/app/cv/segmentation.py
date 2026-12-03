@@ -397,19 +397,28 @@ def segment_lines_and_words(
             if y_min_line < proj_mask.shape[0] and y_max_line > 0:
                 proj_mask[y_min_line:y_max_line, :] = 0
 
-        # Suppress wide horizontal ruling remnants that survive row slicing
-        h_len = max(35, int(unit_height * 0.40))
+        # Suppress wide, thin horizontal ruling remnants that survive row slicing,
+        # without erasing tall letter bodies or wide strokes.
+        h_len = max(35, int(unit_height * 0.65))
         h_lines = cv2.morphologyEx(
             proj_mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (h_len, 1))
         )
         if np.any(h_lines):
-            dilate_v = max(4, int(unit_height * 0.08))
-            if dilate_v % 2 == 0:
-                dilate_v += 1
-            h_lines_dil = cv2.dilate(
-                h_lines, cv2.getStructuringElement(cv2.MORPH_RECT, (1, dilate_v))
+            max_ruling_h = max(5, int(unit_height * 0.20))
+            tall_ink = cv2.morphologyEx(
+                proj_mask,
+                cv2.MORPH_OPEN,
+                cv2.getStructuringElement(cv2.MORPH_RECT, (1, max_ruling_h)),
             )
-            proj_mask[h_lines_dil > 0] = 0
+            thin_h_lines = cv2.bitwise_and(h_lines, cv2.bitwise_not(tall_ink))
+            if np.any(thin_h_lines):
+                dilate_v = max(4, int(unit_height * 0.08))
+                if dilate_v % 2 == 0:
+                    dilate_v += 1
+                h_lines_dil = cv2.dilate(
+                    thin_h_lines, cv2.getStructuringElement(cv2.MORPH_RECT, (1, dilate_v))
+                )
+                proj_mask[h_lines_dil > 0] = 0
 
         # Clean small speckle noise (paper grain / shadow dust)
         k_speck = max(1, int(0.02 * unit_height))
@@ -581,6 +590,22 @@ def segment_lines_and_words(
             if core_y2 > core_y1:
                 core_ink = np.sum(word_ink[core_y1:core_y2, :] > 0)
                 if core_ink < max(12, int(0.03 * (unit_height**2))):
+                    return None
+
+            # 6b. Reject descender tails or upper-zone overhangs entering from above midline
+            # without substantive body ink reaching the lower core zone of this ruling line.
+            upper_y1 = max(0, top_y - band_top - int(0.05 * unit_height))
+            upper_y2 = max(upper_y1, mid_y - band_top - int(0.05 * unit_height))
+            lower_y1 = max(0, mid_y - band_top + int(0.35 * unit_height))
+            lower_y2 = min(proj_mask.shape[0], base_y - band_top + int(0.10 * unit_height))
+            if upper_y2 > upper_y1 and lower_y2 > lower_y1:
+                upper_ink = int(np.sum(word_ink[upper_y1:upper_y2, :] > 0))
+                lower_core_ink = int(np.sum(word_ink[lower_y1:lower_y2, :] > 0))
+                min_upper_ink = max(12, int(0.03 * (unit_height**2)))
+                min_lower_ink = max(8, int(0.015 * (unit_height**2)))
+                if upper_ink >= min_upper_ink and (
+                    lower_core_ink < min_lower_ink or lower_core_ink < 0.15 * upper_ink
+                ):
                     return None
 
             # Safe boundary clamping

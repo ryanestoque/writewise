@@ -661,3 +661,68 @@ def test_filtered_middle_artifact_measures_true_word_to_word_gap():
     assert len(line.words) == 2
     assert len(line.word_gaps) == 1
     assert 205 <= line.raw_word_gaps[0] <= 220
+
+
+def test_continuous_ruling_rejects_descenders_grazing_next_midline():
+    """Descenders from row i reaching slightly past row i+1's midline must not spawn
+    a phantom word on skipped continuous row i+1, while real floating words on row i+1
+    are still detected.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 1400, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Continuous 3-line rulings (unit_height = 80):
+    # Row 0 (written): top=200, mid=280, base=360
+    # Row 1 (skipped): top=360, mid=440, base=520
+    toplines = [200, 360]
+    midlines = [280, 440]
+    baselines = [360, 520]
+
+    # Word 'puppy' on Row 0: bodies in [280..360], 3 thick descender loops reaching y=452
+    # (12px past Row 1's midline y=440, leaving Row 1's lower core [468..528] empty).
+    for x in range(180, 460, 12):
+        cv2.line(binary, (x, 285), (x + 6, 358), 255, thickness=4)
+    cv2.line(binary, (180, 340), (460, 340), 255, thickness=4)
+    for desc_x in (290, 350, 415):
+        cv2.ellipse(binary, (desc_x, 404), (10, 48), 0, 0, 360, 255, 4)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+        deskew_angle=0.0,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=1, validate_script=False)
+    assert result.total_word_count == 1
+    assert len(result.lines[0].words) == 1
+    assert result.lines[1].words == []
+
+    # Now add a real word floating ~25% above baseline on Row 1 (y=444..500, x=600..820)
+    for x in range(600, 820, 12):
+        cv2.line(binary, (x, 444), (x + 6, 500), 255, thickness=4)
+    cv2.line(binary, (600, 488), (820, 488), 255, thickness=4)
+
+    deskew_with_row1 = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+        deskew_angle=0.0,
+    )
+    result2 = segment_lines_and_words(
+        deskew_with_row1, expected_word_count=2, validate_script=False
+    )
+    assert result2.total_word_count == 2
+    assert len(result2.lines[0].words) == 1
+    assert len(result2.lines[1].words) == 1

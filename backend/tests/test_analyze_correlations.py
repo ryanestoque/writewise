@@ -256,7 +256,10 @@ def test_derive_calibration_constants(mock_paired_records):
     assert "WORD_GAP_STD_TOLERANCE" in constants
     assert "WORD_GAP_STD_PENALTY_FACTOR" in constants
     assert "WORD_SPACING_WEIGHT" in constants
+    assert "BASELINE_DEV_TOLERANCE" in constants
     assert "BASELINE_DEV_PENALTY_FACTOR" in constants
+    assert "BASELINE_DEV_STD_TOLERANCE" in constants
+    assert "BASELINE_DEV_STD_PENALTY_FACTOR" in constants
     assert "SIZE_RATIO_TARGET" in constants
     assert "SIZE_DEV_PENALTY_FACTOR" in constants
 
@@ -268,8 +271,29 @@ def test_derive_calibration_constants(mock_paired_records):
     assert constants["WORD_GAP_TARGET_MAX_RATIO"] >= constants["WORD_GAP_TARGET_RATIO"]
     assert 60.0 <= constants["WORD_GAP_TIGHT_PENALTY_FACTOR"] <= 160.0
     assert 50.0 <= constants["WORD_GAP_STD_PENALTY_FACTOR"] <= 140.0
+    # Baseline penalty stays bounded so moderate deviations do not collapse to 0%
+    assert 150.0 <= constants["BASELINE_DEV_PENALTY_FACTOR"] <= 350.0
+    assert 80.0 <= constants["BASELINE_DEV_STD_PENALTY_FACTOR"] <= 250.0
     # Size ratio target in fixture is ~1.0
     assert 0.9 <= constants["SIZE_RATIO_TARGET"] <= 1.1
+
+
+def test_derive_calibration_constants_bounds_baseline_penalty_on_tight_bands():
+    """Tight separation between Excellent and Needs Improvement must not produce an 800x cliff."""
+    records = [
+        {
+            "baseline_deviation_mean": 0.06,
+            "baseline_deviation_std": 0.05,
+            "manual_baseline_alignment_band": "Excellent",
+        },
+        {
+            "baseline_deviation_mean": 0.09,
+            "baseline_deviation_std": 0.07,
+            "manual_baseline_alignment_band": "Needs Improvement",
+        },
+    ]
+    constants = derive_calibration_constants(records)
+    assert 150.0 <= constants["BASELINE_DEV_PENALTY_FACTOR"] <= 350.0
 
 
 def test_format_correlation_table():

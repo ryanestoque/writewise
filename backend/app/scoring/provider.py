@@ -41,7 +41,10 @@ WORD_SPACING_WEIGHT = 0.85  # Word gaps dominate cursive spacing; intra-word gap
 LETTER_GAP_TARGET_RATIO = 0.12  # Ideal letter spacing relative to midline height
 LETTER_GAP_PENALTY_FACTOR = 100.0
 
-BASELINE_DEV_PENALTY_FACTOR = 800.0  # Deviation relative to guideline height
+BASELINE_DEV_TOLERANCE = 0.05  # Natural ink-thickness / discretization tolerance (~5% unit height)
+BASELINE_DEV_PENALTY_FACTOR = 300.0  # Excess deviation penalty relative to guideline height
+BASELINE_DEV_STD_TOLERANCE = 0.05  # Natural inter-word baseline variation allowed without penalty
+BASELINE_DEV_STD_PENALTY_FACTOR = 150.0  # Consistency penalty above tolerance (pts/ratio)
 
 SIZE_RATIO_TARGET = 1.0  # Lowercase body height matches midline-to-baseline unit height
 SIZE_DEV_PENALTY_FACTOR = 120.0
@@ -288,11 +291,24 @@ class CalibratedScoreProvider(ScoreProvider):
             else:
                 spacing_score = word_score
 
-        # 3. Baseline alignment score: penalty for vertical deviation from detected baseline
+        # 3. Baseline alignment score: tolerance plateau plus excess mean and consistency penalties
         baseline_dev_mean = self._extract_metric(
             aggregate, "baseline_deviation", "mean", default=0.0
         )
-        baseline_score = _clamp(100.0 - abs(baseline_dev_mean) * BASELINE_DEV_PENALTY_FACTOR)
+        baseline_dev_std = self._extract_metric(
+            aggregate, "baseline_deviation", "std", default=0.0
+        )
+        baseline_dev_excess = max(0.0, abs(baseline_dev_mean) - BASELINE_DEV_TOLERANCE)
+        baseline_std_excess = (
+            max(0.0, baseline_dev_std - BASELINE_DEV_STD_TOLERANCE)
+            if math.isfinite(baseline_dev_std)
+            else 0.0
+        )
+        baseline_score = _clamp(
+            100.0
+            - baseline_dev_excess * BASELINE_DEV_PENALTY_FACTOR
+            - baseline_std_excess * BASELINE_DEV_STD_PENALTY_FACTOR
+        )
 
         # 4. Size consistency score: penalty for mean deviation from guideline height (1.0)
         # plus inter-word consistency penalty so mixed small/tall words cannot cancel out.

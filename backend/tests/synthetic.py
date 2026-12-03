@@ -202,6 +202,69 @@ def make_segmented_worksheet(
     return buf.tobytes()
 
 
+def make_scaled_segmented_worksheet(
+    scale: float,
+    width: int = 2400,
+    height: int = 3000,
+    num_lines: int = 2,
+    words_per_line: int = 3,
+    letters_per_word: int = 4,
+) -> bytes:
+    """Same cursive-like worksheet as ``make_segmented_worksheet``, with every
+    writing dimension multiplied by ``scale`` on a fixed-resolution page.
+
+    Simulates the worksheet occupying more or less of the frame (camera
+    distance / lens / sensor), which changes the guideline unit height in
+    pixels while the photo resolution stays the same. ``scale=1.0`` gives a
+    60 px midline-to-baseline unit.
+    """
+    img = np.full((height, width), _SHARP_BG, dtype=np.uint8)
+
+    def s(v: float) -> int:
+        return max(1, int(round(v * scale)))
+
+    line_spacing = s(60)
+    row_gap = s(400)
+    start_y = s(400)
+    letter_width = s(17)
+    letter_gap = s(12)
+    word_gap = s(70)
+    rule_thickness = s(2)
+    ligature_thickness = s(3)
+
+    for line_idx in range(num_lines):
+        top_y = start_y + line_idx * row_gap
+        mid_y = top_y + line_spacing
+        base_y = mid_y + line_spacing
+        for gy in (top_y, mid_y, base_y):
+            cv2.line(img, (s(100), gy), (width - s(100), gy), _SHARP_INK, rule_thickness)
+
+        current_x = s(250)
+        for _ in range(words_per_line):
+            for letter_idx in range(letters_per_word):
+                cv2.rectangle(
+                    img,
+                    (current_x, top_y + s(8)),
+                    (current_x + letter_width, base_y - s(2)),
+                    _SHARP_INK,
+                    thickness=-1,
+                )
+                current_x += letter_width
+                if letter_idx < letters_per_word - 1:
+                    cv2.line(
+                        img,
+                        (current_x - s(4), base_y - s(15)),
+                        (current_x + letter_gap + s(4), base_y - s(15)),
+                        _SHARP_INK,
+                        thickness=ligature_thickness,
+                    )
+                    current_x += letter_gap
+            current_x += word_gap
+
+    _, buf = cv2.imencode(".jpg", img)
+    return buf.tobytes()
+
+
 def make_printed_worksheet(
     width: int = 2000,
     height: int = 2600,

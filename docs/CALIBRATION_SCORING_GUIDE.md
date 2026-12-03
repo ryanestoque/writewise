@@ -85,7 +85,7 @@ The calibration constants are derived as follows:
 | **Slant** | `slant_mean`, `slant_std` | `SLANT_TARGET_DEG` = Median of *Excellent* band; `SLANT_STD_TOLERANCE_DEG` = `2.0°` | Mean-angle penalty bounded to `[1.0, 3.5]` pts/deg + consistency penalty on `max(0, slant_std - tolerance)` |
 | **Word Spacing** | `word_spacing_mean`, `word_spacing_std` | Target plateau `[WORD_GAP_TARGET_RATIO, WORD_GAP_TARGET_MAX_RATIO]` (`1.5–2.0×`); `WORD_GAP_STD_TOLERANCE = 0.25` | Asymmetric tight (`120.0`) vs wide (`50.0`) mean penalty + consistency penalty (`100.0`) on `max(0, word_spacing_std - tolerance)` |
 | **Letter Spacing** | `letter_spacing_mean` | `LETTER_GAP_TARGET_RATIO` = Median of *Excellent* band | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ across rubric bands |
-| **Baseline Alignment**| `baseline_deviation_mean` | Ideal baseline deviation = $0.0$ | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ relative to guideline height |
+| **Baseline Alignment**| `baseline_deviation_mean`, `baseline_deviation_std` | `BASELINE_DEV_TOLERANCE` (median of *Excellent* band, bounded `[0.03, 0.06]`); `BASELINE_DEV_STD_TOLERANCE = 0.05` | Bounded excess-mean penalty (`[150.0, 350.0]`) + consistency penalty (`[80.0, 250.0]`) on `max(0, dev_std - tolerance)` |
 | **Size Consistency** | `size_consistency_mean` | `SIZE_RATIO_TARGET` = Median of *Excellent* band (ideal $\approx 1.0$) | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ from target ratio |
 
 *(Note: Score drop between Excellent [~87.5] and Needs Improvement [~12.5] is 75.0 points.)*
@@ -114,10 +114,15 @@ WORD_SPACING_WEIGHT = 0.85
 LETTER_GAP_TARGET_RATIO = 0.12  # Ideal letter spacing relative to midline height
 LETTER_GAP_PENALTY_FACTOR = 100.0
 
-BASELINE_DEV_PENALTY_FACTOR = 800.0  # Deviation relative to guideline height
+BASELINE_DEV_TOLERANCE = 0.05  # Natural ink-thickness / discretization tolerance (~5% unit height)
+BASELINE_DEV_PENALTY_FACTOR = 300.0  # Excess deviation penalty relative to guideline height
+BASELINE_DEV_STD_TOLERANCE = 0.05  # Natural inter-word baseline variation allowed
+BASELINE_DEV_STD_PENALTY_FACTOR = 150.0
 
-SIZE_RATIO_TARGET = 1.14  # Proportion matching expected 3-line guideline height
+SIZE_RATIO_TARGET = 1.0  # Lowercase body height matches midline-to-baseline unit height
 SIZE_DEV_PENALTY_FACTOR = 120.0
+SIZE_STD_TOLERANCE = 0.06
+SIZE_STD_PENALTY_FACTOR = 150.0
 ```
 
 ### Criterion Scoring Formulas
@@ -135,8 +140,10 @@ In `CalibratedScoreProvider.compute_scores(...)`:
    $$\text{letter\_score} = \text{clamp}(100.0 - |\text{letter\_spacing} - \text{LETTER\_GAP\_TARGET}| \times \text{LETTER\_PENALTY})$$
    $$\text{spacing\_score} = \text{clamp}(0.85 \times \text{word\_score} + 0.15 \times \text{letter\_score})$$
 
-3. **Baseline Alignment Score:**
-   $$\text{score} = \text{clamp}(100.0 - |\text{baseline\_dev\_mean}| \times \text{BASELINE\_DEV\_PENALTY\_FACTOR})$$
+3. **Baseline Alignment Score (Tolerance Plateau + Inter-Word Consistency):**
+   $$\text{dev\_excess} = \max(0.0,\; |\text{baseline\_dev\_mean}| - \text{BASELINE\_DEV\_TOLERANCE})$$
+   $$\text{std\_excess} = \max(0.0,\; \text{baseline\_dev\_std} - \text{BASELINE\_DEV\_STD\_TOLERANCE})$$
+   $$\text{score} = \text{clamp}(100.0 - \text{dev\_excess} \times \text{BASELINE\_DEV\_PENALTY\_FACTOR} - \text{std\_excess} \times \text{BASELINE\_DEV\_STD\_PENALTY\_FACTOR})$$
 
 4. **Size Consistency Score:**
    $$\text{dev} = |\text{size\_mean} - \text{SIZE\_RATIO\_TARGET}|$$

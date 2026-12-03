@@ -171,3 +171,22 @@ def test_baseline_ignores_broken_rule_under_floating_ink():
 
     assert measured_y == 149
     assert deviation == 0.19
+
+
+def test_baseline_tracks_local_bowed_printed_rule():
+    """Slight paper bow shifts the local printed line below the page-wide median baseline_y."""
+    binary = np.zeros((240, 360), dtype=np.uint8)
+    local_rule_y = 160
+    global_baseline_y = 156
+    # Word rests cleanly on the bowed printed rule at y=160
+    for x in (90, 110, 130, 150):
+        cv2.ellipse(binary, (x, local_rule_y - 16), (11, 16), 0, 0, 360, 255, 2)
+    # Printed rule is locally at y=160 (4px below global median 156)
+    cv2.line(binary, (15, local_rule_y), (345, local_rule_y), 255, 3)
+
+    deviation, measured_y = measure_word_baseline(
+        binary, (78, 127, 86, 35), global_baseline_y, 36.0
+    )
+
+    assert abs(measured_y - local_rule_y) <= 1
+    assert deviation <= 0.03

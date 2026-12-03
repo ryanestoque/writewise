@@ -94,11 +94,12 @@ Deskew is **not** part of this stage — it depends on guide-line detection (§4
 
 ---
 
-## 4. Guide-Line Detection & Deskew
+## 4. Guide-Line Detection, Scale Normalization & Deskew
 
-1. **Detect** baseline, midline, and topline as near-horizontal line segments via `cv2.HoughLinesP` on the thresholded image.
-2. **Deskew** — use the detected guide-line angle (not handwriting-derived slant) to rotate the whole image level via `cv2.warpAffine`. This corrects worksheet photo rotation only. It must not be confused with — or accidentally correct away — the actual handwriting slant, which is a feature we're measuring, not noise to remove.
-3. Post-deskew, the guide lines are horizontal and their y-positions become the reference geometry for everything downstream: line boundaries (§5.1), baseline deviation (§6.3), and size-consistency normalization (§6.4, §6.5).
+1. **First-pass detect & deskew** — detect baseline, midline, and topline as near-horizontal line segments via `cv2.HoughLinesP` on the thresholded image, using a fixed `12px` minimum line spacing so compact rulings on distant or lower-resolution captures are not dropped. Rotate the image level via `cv2.warpAffine` using only the guide-line angle (not handwriting slant). When grouping 3-line triples, weak interior horizontal peaks (e.g., wide cursive strokes or ligatures) are skipped if the next peak is stronger and yields better ruling symmetry.
+2. **Scale normalization (§3a)** — compute the median midline-to-baseline height (`unit_height`) across detected rulings and resize the source color image toward a canonical **100px** unit height (clamped to `0.33×–3.0×`, skipped within `±10%` of 100px, and capped at a **5200px** working long side so upscaling never blows up memory). If the first pass detects zero rulings (for example, `~1px` guidelines erased by the 3×3 median filter), the pipeline retries detection once on an upscaled copy (up to `2×`, within the 5200px cap) before falling through to `QUALITY_GATE_NO_GUIDELINES`. Downscaling uses `INTER_AREA`; upscaling uses `INTER_CUBIC`. Pass 2 re-runs preprocessing (`preprocess_array`) and guide-line detection/deskew on the resized image, falling back to pass 1 if guidelines are lost.
+3. **Storage consistency** — whenever the image is resized or deskewed (`>= 0.1°`), `CVPipelineResult.normalized_image_bytes` carries the EXIF-free re-encoded JPEG so stored submission images match bounding boxes and guide-line overlays 1:1.
+4. Post-deskew, the guide lines are horizontal and their y-positions become the reference geometry for everything downstream: line boundaries (§5.1), baseline deviation (§6.3), and size-consistency normalization (§6.4, §6.5). In §5.2 projection masking, horizontal ruling-remnant removal is restricted to thin horizontal structures (`>= max(35px, 0.65 × unit_height)` wide and excluding tall stroke pixels `>= max(5px, 0.20 × unit_height)` tall) so thick letter stems are preserved at canonical scale.
 
 ---
 

@@ -32,6 +32,7 @@ def measure_word_baseline(
         rule_span += 1
     rule_top = max(y, baseline_y - max(4, round(0.20 * unit_height)))
     rule_bottom = min(bottom, search_bottom)
+    effective_baseline_y = baseline_y
     if rule_top < rule_bottom:
         context_left = max(0, x - rule_span)
         context = binary_image[rule_top:rule_bottom, context_left : x + width + rule_span]
@@ -46,7 +47,21 @@ def measure_word_baseline(
         left = labels[:, :word_left]
         right = labels[:, word_right:]
         outside_labels = np.union1d(left, right)
-        rule = np.isin(labels[:, word_left:word_right], outside_labels[outside_labels > 0])
+        valid_outside = outside_labels[outside_labels > 0]
+        if len(valid_outside) > 0:
+            outside_mask = np.isin(labels, valid_outside)
+            outside_mask[:, word_left:word_right] = False
+            max_bow_px = max(4, round(0.18 * unit_height))
+            rel_min = max(0, (baseline_y - max_bow_px) - rule_top)
+            rel_max = min(outside_mask.shape[0], (baseline_y + max_bow_px) - rule_top + 1)
+            if rel_max > rel_min:
+                local_ys, _ = np.where(outside_mask[rel_min:rel_max, :])
+                if len(local_ys) > 0:
+                    effective_baseline_y = (
+                        rule_top + rel_min + int(round(float(np.median(local_ys))))
+                    )
+
+        rule = np.isin(labels[:, word_left:word_right], valid_outside)
         # A rule visible on both sides can break into short fragments inside the word.
         rule |= (np.any(left > 0, axis=1) & np.any(right > 0, axis=1))[:, None]
 
@@ -54,14 +69,21 @@ def measure_word_baseline(
         band = crop[band_start : rule_bottom - y]
         ink_above = crop[band_start - 1] > 0 if band_start else np.zeros(width, dtype=bool)
         for row_y, (ink_row, rule_row) in enumerate(zip(band, rule), start=rule_top):
-            # Preserve contiguous stroke contact down to the printed baseline.
-            if row_y <= baseline_y:
-                ink_row[rule_row & ~ink_above] = 0
+            # Preserve 8-connected stroke contact down to the printed baseline so diagonal
+            # curves (o, a, e, u) entering the ruling are not severed at its upper edge.
+            if row_y <= effective_baseline_y:
+                conn_above = ink_above.copy()
+                if width > 1:
+                    conn_above[1:] |= ink_above[:-1]
+                    conn_above[:-1] |= ink_above[1:]
+                ink_row[rule_row & ~conn_above] = 0
             else:
                 ink_row[rule_row] = 0
             ink_above = ink_row > 0
 
-    return compute_baseline_deviation(word_bbox, baseline_y, unit_height, crop, ink_is_light=True)
+    return compute_baseline_deviation(
+        word_bbox, effective_baseline_y, unit_height, crop, ink_is_light=True
+    )
 
 
 def compute_baseline_deviation(

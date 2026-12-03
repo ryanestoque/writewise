@@ -61,7 +61,10 @@ DEFAULT_CALIBRATION = {
     "WORD_SPACING_WEIGHT": 0.85,
     "LETTER_GAP_TARGET_RATIO": 0.12,
     "LETTER_GAP_PENALTY_FACTOR": 100.0,
-    "BASELINE_DEV_PENALTY_FACTOR": 350.0,
+    "BASELINE_DEV_TOLERANCE": 0.05,
+    "BASELINE_DEV_PENALTY_FACTOR": 300.0,
+    "BASELINE_DEV_STD_TOLERANCE": 0.05,
+    "BASELINE_DEV_STD_PENALTY_FACTOR": 150.0,
     "SIZE_RATIO_TARGET": 1.0,
     "SIZE_DEV_PENALTY_FACTOR": 120.0,
 }
@@ -360,17 +363,36 @@ def derive_calibration_constants(records: List[Dict[str, Any]]) -> Dict[str, Any
     if letter_stats["Excellent"]["count"] > 0 and letter_stats["Excellent"]["median"] is not None:
         constants["LETTER_GAP_TARGET_RATIO"] = round(letter_stats["Excellent"]["median"], 2)
 
-    # 3. Baseline Alignment
+    # 3. Baseline Alignment (natural tolerance plateau + bounded mean & consistency penalties)
     base_stats = compute_band_distribution(
         records, "baseline_deviation_mean", "manual_baseline_alignment_band"
     )
     exc_base = base_stats["Excellent"]["median"]
     ni_base = base_stats["Needs Improvement"]["median"]
+    if exc_base is not None:
+        constants["BASELINE_DEV_TOLERANCE"] = round(max(0.03, min(0.06, exc_base)), 2)
     if exc_base is not None and ni_base is not None:
-        delta_base = ni_base - exc_base
+        tol = constants["BASELINE_DEV_TOLERANCE"]
+        delta_base = max(0.0, ni_base - tol) - max(0.0, exc_base - tol)
         if delta_base > 0.01:
-            penalty = 75.0 / delta_base
-            constants["BASELINE_DEV_PENALTY_FACTOR"] = round(max(50.0, min(800.0, penalty)), 1)
+            penalty = 45.0 / delta_base
+            constants["BASELINE_DEV_PENALTY_FACTOR"] = round(max(150.0, min(350.0, penalty)), 1)
+
+    base_std_stats = compute_band_distribution(
+        records, "baseline_deviation_std", "manual_baseline_alignment_band"
+    )
+    exc_base_std = base_std_stats["Excellent"]["median"]
+    ni_base_std = base_std_stats["Needs Improvement"]["median"]
+    if exc_base_std is not None:
+        constants["BASELINE_DEV_STD_TOLERANCE"] = round(max(0.03, min(0.06, exc_base_std)), 2)
+    if exc_base_std is not None and ni_base_std is not None:
+        std_tol = constants["BASELINE_DEV_STD_TOLERANCE"]
+        delta_std = max(0.0, ni_base_std - std_tol) - max(0.0, exc_base_std - std_tol)
+        if delta_std > 0.01:
+            std_penalty = 30.0 / delta_std
+            constants["BASELINE_DEV_STD_PENALTY_FACTOR"] = round(
+                max(80.0, min(250.0, std_penalty)), 1
+            )
 
     # 4. Size Consistency
     size_stats = compute_band_distribution(
@@ -536,7 +558,13 @@ def generate_markdown_report(analysis_results: Dict[str, Any], output_path: Path
             f"LETTER_GAP_TARGET_RATIO = {constants.get('LETTER_GAP_TARGET_RATIO', 0.12)}",
             f"LETTER_GAP_PENALTY_FACTOR = {constants.get('LETTER_GAP_PENALTY_FACTOR', 100.0)}",
             "",
-            f"BASELINE_DEV_PENALTY_FACTOR = {constants.get('BASELINE_DEV_PENALTY_FACTOR', 350.0)}",
+            f"BASELINE_DEV_TOLERANCE = {constants.get('BASELINE_DEV_TOLERANCE', 0.05)}",
+            f"BASELINE_DEV_PENALTY_FACTOR = {constants.get('BASELINE_DEV_PENALTY_FACTOR', 300.0)}",
+            f"BASELINE_DEV_STD_TOLERANCE = {constants.get('BASELINE_DEV_STD_TOLERANCE', 0.05)}",
+            (
+                "BASELINE_DEV_STD_PENALTY_FACTOR = "
+                f"{constants.get('BASELINE_DEV_STD_PENALTY_FACTOR', 150.0)}"
+            ),
             "",
             f"SIZE_RATIO_TARGET = {constants.get('SIZE_RATIO_TARGET', 1.0)}",
             f"SIZE_DEV_PENALTY_FACTOR = {constants.get('SIZE_DEV_PENALTY_FACTOR', 120.0)}",
@@ -697,6 +725,21 @@ def run_analysis(
             "expected_sign": -1,  # Lower deviation = higher score -> negative correlation
         },
         {
+            "criterion": "Baseline Alignment (Consistency)",
+            "metric": "baseline_deviation_std",
+            "x_extractor": lambda r: (
+                float(r["baseline_deviation_std"])
+                if r.get("baseline_deviation_std") is not None
+                else None
+            ),
+            "y_extractor": lambda r: (
+                float(r["manual_baseline_alignment_score"])
+                if r.get("manual_baseline_alignment_score") is not None
+                else None
+            ),
+            "expected_sign": -1,
+        },
+        {
             "criterion": "Size Consistency",
             "metric": "size_consistency_mean",
             "x_extractor": lambda r: (
@@ -773,6 +816,9 @@ def run_analysis(
         ),
         "Baseline Alignment (baseline_deviation_mean)": compute_band_distribution(
             records, "baseline_deviation_mean", "manual_baseline_alignment_band"
+        ),
+        "Baseline Consistency (baseline_deviation_std)": compute_band_distribution(
+            records, "baseline_deviation_std", "manual_baseline_alignment_band"
         ),
         "Size Consistency (size_consistency_mean)": compute_band_distribution(
             records, "size_consistency_mean", "manual_size_consistency_band"

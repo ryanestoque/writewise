@@ -223,3 +223,20 @@ def test_quality_gate_passing_image_also_preprocesses():
     run_quality_gate(image_bytes)
     result = preprocess(image_bytes)
     assert result.binary.shape == result.gray.shape
+
+
+def test_preprocess_array_matches_preprocess_bytes():
+    """preprocess_array must produce identical outputs to preprocess(bytes)."""
+    from app.cv.preprocessing import preprocess_array
+
+    image_bytes = make_sharp_worksheet()
+    decoded = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+
+    from_bytes = preprocess(image_bytes)
+    from_array = preprocess_array(decoded)
+
+    assert np.array_equal(from_bytes.binary, from_array.binary)
+    assert from_bytes.otsu_threshold == from_array.otsu_threshold
+
+    with pytest.raises(ValueError, match="empty"):
+        preprocess_array(np.array([], dtype=np.uint8))

@@ -48,13 +48,13 @@ class PreprocessResult:
 _MEDIAN_KSIZE = 3
 
 
-def preprocess(image_bytes: bytes) -> PreprocessResult:
-    """Run CV_PIPELINE §3 preprocessing on raw image bytes.
+def preprocess_array(image: np.ndarray) -> PreprocessResult:
+    """Run CV_PIPELINE §3 preprocessing on an already-decoded BGR or grayscale array.
 
     Parameters
     ----------
-    image_bytes : bytes
-        Raw JPEG/PNG bytes (same format the quality gate accepts).
+    image : np.ndarray
+        Decoded image array (HxWx3 BGR or HxW uint8 grayscale).
 
     Returns
     -------
@@ -65,16 +65,18 @@ def preprocess(image_bytes: bytes) -> PreprocessResult:
     Raises
     ------
     ValueError
-        If *image_bytes* cannot be decoded into a valid image.
+        If *image* is empty or None.
     """
-    # Decode
-    array = np.frombuffer(image_bytes, dtype=np.uint8)
-    image = cv2.imdecode(array, cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError("Could not decode image bytes.")
+    if image is None or image.size == 0:
+        raise ValueError("Image array is empty.")
 
     # 1. Grayscale
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    if image.ndim == 3:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        color: Optional[np.ndarray] = image
+    else:
+        gray = image
+        color = None
 
     # 2. Denoise — median blur, edge-preserving
     denoised = cv2.medianBlur(gray, _MEDIAN_KSIZE)
@@ -103,5 +105,33 @@ def preprocess(image_bytes: bytes) -> PreprocessResult:
         denoised=denoised,
         binary=binary,
         otsu_threshold=float(otsu_thresh),
-        color=image,
+        color=color,
     )
+
+
+def preprocess(image_bytes: bytes) -> PreprocessResult:
+    """Run CV_PIPELINE §3 preprocessing on raw image bytes.
+
+    Parameters
+    ----------
+    image_bytes : bytes
+        Raw JPEG/PNG bytes (same format the quality gate accepts).
+
+    Returns
+    -------
+    PreprocessResult
+        Grayscale, denoised, and binarized images plus the Otsu
+        threshold value.
+
+    Raises
+    ------
+    ValueError
+        If *image_bytes* cannot be decoded into a valid image.
+    """
+    # Decode
+    array = np.frombuffer(image_bytes, dtype=np.uint8)
+    image = cv2.imdecode(array, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("Could not decode image bytes.")
+
+    return preprocess_array(image)
