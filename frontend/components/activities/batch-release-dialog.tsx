@@ -90,7 +90,7 @@ export const BatchReleaseDialog = memo(function BatchReleaseDialog({
             </div>
           </div>
           <AlertDialogDescription className="text-sm text-foreground/80 leading-relaxed pt-1">
-            Releasing will make the calibrated cursive scores, letter formation evaluations, and visual feedback overlays immediately visible to parents of these students.
+            Releasing makes these cursive assessments and visual feedback overlays immediately visible to parents. WriteWise is an assistive tool—review results alongside your professional judgment before sharing.
           </AlertDialogDescription>
         </AlertDialogHeader>
 

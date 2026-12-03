@@ -62,6 +62,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
 import { CriterionFeedbackRow } from "@/components/shared/criterion-feedback-row";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import {
   computeStrengthAndFocus,
   getBandFromScore,
@@ -1503,6 +1504,8 @@ export function SubmissionDetailContent({
                                   })}
                                 </CardContent>
                               </Card>
+
+                              <AssistiveNotice audience="teacher" variant="inline" className="px-0.5" />
                             </div>
                           ) : (
                             <div className="flex flex-col gap-4">

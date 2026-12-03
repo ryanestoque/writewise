@@ -364,6 +364,15 @@ The public `/` route introduces cursive assessment to teachers and parents befor
 - **Motion and accessibility:** The hero accent "stroke by stroke." writes itself once on first observation using sequential centerline masks over the original Learning Curve letterforms, including crossbars and the final dot; it has no underline. Screen readers retain the real heading text, and reduced-motion/no-JavaScript views show the full static phrase. One orchestrated entrance: slips settle in, the growth thread inks from Week 1 to Week 8, and the nodes appear. The feedback note crossfades when the selection changes. Main entrance motion is gated behind `prefers-reduced-motion: no-preference`; CTA and Back to Top movement are also disabled when reduced motion is requested. Back to Top transfers focus to the hero heading and is inert and hidden from assistive technology while visually hidden. The page also has a skip link, themed focus outlines (white on teal), themed text selection, and decorative SVGs that are `aria-hidden`.
 - **Demo implementation:** The static example supplies its known 620×430 dimensions to the inspector and overlay so neither eagerly probes the worksheet before its lazy image loads. SVG annotation hit geometry maintains a 44 CSS-pixel minimum, with upward scale rounding. Text-bearing spacing pills use opaque backgrounds for contrast. The growth strip, assessment badges, and criteria legend share the global diagnostic-band colour tokens.
 
+### 8.6 Assistive-Tool Disclosure
+
+WriteWise discloses that it is an assistive diagnostic tool—not a replacement for teacher judgment—through a single shared component (`frontend/components/shared/assistive-notice.tsx`) and shared portal footer (`frontend/components/shared/portal-footer.tsx`), rather than persistent warning banners:
+
+- **Point of decision (`variant="inline"`):** Quiet muted caption (`text-xs text-muted-foreground leading-relaxed`, no alert box or decorative icon) directly below calibrated `Skill breakdown` cards in teacher submission review (`SubmissionDetailContent`), inside the gradebook assessment card (`WorkGradeSheet`), in the batch release confirmation (`BatchReleaseDialog`), and below parent feedback breakdowns (`LatestSubmissionCard`, `WorksheetViewDialog`). Links to `/terms#assessment` via `"How assessments work"`.
+- **Reference (`variant="rubric"`):** Concise explanatory footer inside the shared `RubricReferenceDialog` (role-adapted for teachers vs. parents) and inside the calibrated `ScoreSourceIndicator` tooltip.
+- **Ambient footers (`variant="footer"`):** Single muted line inside `PortalFooter` (shared by both Teacher and Parent portal layouts) and the public landing page footer baseline (`frontend/app/page.tsx`).
+- **Full scope anchor:** `/terms#assessment` remains the canonical clinical and academic scope statement.
+
 ---
 
 ## 9. Accessibility

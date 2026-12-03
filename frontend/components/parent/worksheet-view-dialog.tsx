@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { WorksheetImageInspector } from "@/components/shared/worksheet-image-inspector";
 import { GuideLineOverlay, type GuideLines } from "@/components/shared/guide-line-overlay";
 import {
@@ -469,6 +470,7 @@ export function WorksheetViewDialog({
                             );
                           })}
                         </Card>
+                        <AssistiveNotice audience="parent" variant="inline" className="px-0.5 pt-1" />
                       </div>
                     )}
                   </div>

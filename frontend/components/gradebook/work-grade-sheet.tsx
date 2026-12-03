@@ -50,6 +50,7 @@ import { WorkGradeDetails } from "./work-grade-details";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SubmissionCommentPicker } from "@/components/comments/submission-comment-picker";
 import { BandBadge } from "@/components/shared/band-badge";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { getBandFromScore, PARENT_BAND_EXPLANATIONS } from "@/lib/utils/scoring";
 
 export function WorkGradeSheet({
@@ -359,6 +360,14 @@ export function WorkGradeSheet({
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       {developmentalNote}
                     </p>
+                  )}
+                  {compositeScore !== null && (
+                    <AssistiveNotice
+                      audience="teacher"
+                      variant="inline"
+                      showLink={false}
+                      className="pt-1 border-t border-border/50"
+                    />
                   )}
                 </CardContent>
               </Card>
