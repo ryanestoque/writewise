@@ -584,3 +584,80 @@ def test_straight_tall_strokes_inside_page_are_not_words(x_shift: int):
 
     assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
     assert exc_info.value.detected_words == 0
+
+
+def test_filtered_trailing_artifact_does_not_create_phantom_word_gap():
+    """A trailing filtered fragment after the last valid word must not append an orphan gap."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    img_h, img_w = 600, 1200
+    top_y, mid_y, base_y = 100, 160, 220  # unit_height = 60
+    binary = np.zeros((img_h, img_w), dtype=np.uint8)
+
+    # Word 1: stems spanning x=100..206; Word 2: stems spanning x=300..406 (gap ~94px)
+    for stem_x in (100, 125, 150, 175, 200):
+        cv2.rectangle(binary, (stem_x, mid_y + 6), (stem_x + 6, base_y - 4), 255, thickness=-1)
+    for stem_x in (300, 325, 350, 375, 400):
+        cv2.rectangle(binary, (stem_x, mid_y + 6), (stem_x + 6, base_y - 4), 255, thickness=-1)
+
+    # Trailing artifact past a word-boundary gap (~74px) above the core zone (filtered out).
+    cv2.rectangle(binary, (480, top_y + 6), (492, mid_y - 12), 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y, top_y + 200],
+        midline_y=[mid_y, mid_y + 200],
+        baseline_y=[base_y, base_y + 200],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    line = result.lines[0]
+
+    assert len(line.words) == 2
+    assert len(line.word_gaps) == 1
+    assert len(line.raw_word_gaps) == 1
+    assert 88 <= line.raw_word_gaps[0] <= 98
+
+
+def test_filtered_middle_artifact_measures_true_word_to_word_gap():
+    """A filtered fragment between two words must not truncate the measured word gap."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    img_h, img_w = 600, 1200
+    top_y, mid_y, base_y = 100, 160, 220  # unit_height = 60
+    binary = np.zeros((img_h, img_w), dtype=np.uint8)
+
+    # Word 1 ends at x=206; Word 2 starts at x=420 -> true gap is ~214px (~3.5x unit_height)
+    for stem_x in (100, 125, 150, 175, 200):
+        cv2.rectangle(binary, (stem_x, mid_y + 6), (stem_x + 6, base_y - 4), 255, thickness=-1)
+    for stem_x in (420, 445, 470, 495, 520):
+        cv2.rectangle(binary, (stem_x, mid_y + 6), (stem_x + 6, base_y - 4), 255, thickness=-1)
+
+    # Non-core-zone smudge right in the middle at x=305..317 (filtered out by core-zone check)
+    cv2.rectangle(binary, (305, top_y + 6), (317, mid_y - 12), 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y, top_y + 200],
+        midline_y=[mid_y, mid_y + 200],
+        baseline_y=[base_y, base_y + 200],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    line = result.lines[0]
+
+    assert len(line.words) == 2
+    assert len(line.word_gaps) == 1
+    assert 205 <= line.raw_word_gaps[0] <= 220

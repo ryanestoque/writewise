@@ -615,8 +615,6 @@ def segment_lines_and_words(
                 if word_seg is not None:
                     line_all_intra_gaps.extend(word_seg.intra_word_gaps)
                     words_in_line.append(word_seg)
-                    line_raw_word_gaps.append(g_width)
-                    line_word_gaps.append(round(g_width / unit_height, 3))
 
                 # Start next word
                 current_word_runs = [ink_runs[g_idx + 1]]
@@ -631,6 +629,15 @@ def segment_lines_and_words(
             if word_seg is not None:
                 line_all_intra_gaps.extend(word_seg.intra_word_gaps)
                 words_in_line.append(word_seg)
+
+        # Compute word-to-word gaps strictly between consecutive surviving words so
+        # filtered trailing or interior artifacts never leave orphan/truncated gaps.
+        for idx in range(len(words_in_line) - 1):
+            w1_bbox = words_in_line[idx].bbox
+            w2_bbox = words_in_line[idx + 1].bbox
+            raw_gap = max(0, w2_bbox[0] - (w1_bbox[0] + w1_bbox[2]))
+            line_raw_word_gaps.append(raw_gap)
+            line_word_gaps.append(round(raw_gap / unit_height, 3))
 
         line_segments.append(
             LineSegment(

@@ -232,3 +232,18 @@ def test_single_word_sets_spacing_not_applicable_reason():
 def test_multi_word_has_no_spacing_not_applicable_reason():
     overlay = generate_diagnostic_overlay(make_sample_raw_output())
     assert overlay["spacing"]["not_applicable_reason"] is None
+
+
+def test_orphan_word_gaps_beyond_word_pairs_are_ignored():
+    """Orphan trailing gaps in historical raw_output must not render (0, 0) phantom alerts."""
+    raw_output = make_sample_raw_output()
+    # Two words have only 1 real inter-word gap; second gap is an orphan trailing gap.
+    raw_output["lines"][0]["word_gaps"] = [1.6, 0.8]
+
+    overlay = generate_diagnostic_overlay(raw_output)
+    annotations = overlay["spacing"]["annotations"]
+
+    assert len(annotations) == 1
+    assert annotations[0]["gap_ratio"] == 1.6
+    assert annotations[0]["severity"] == "normal"
+    assert annotations[0]["x1"] > 0 and annotations[0]["y"] > 0

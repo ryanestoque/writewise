@@ -161,9 +161,7 @@ class TestCalibratedScoreProvider:
             ),
         ],
     )
-    def test_single_word_unmeasurable_spacing_is_none_and_composite_averages_four(
-        self, aggregate
-    ):
+    def test_single_word_unmeasurable_spacing_is_none_and_composite_averages_four(self, aggregate):
         scores = CalibratedScoreProvider().compute_scores(aggregate, ml_result=80.0)
         assert scores.spacing_score is None
         assert scores.composite_score is not None
@@ -188,7 +186,7 @@ class TestCalibratedScoreProvider:
             size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.05),
         )
         scores = CalibratedScoreProvider().compute_scores(aggregate, ml_result=80.0)
-        assert scores.spacing_score == 65.0
+        assert scores.spacing_score == 80.0
 
     def test_ideal_measurements_produce_high_scores(self, sample_aggregate, sample_ml_result):
         provider = CalibratedScoreProvider()
@@ -269,6 +267,76 @@ class TestCalibratedScoreProvider:
         scores = provider.compute_scores(chaotic_backward, ml_result=80.0)
         assert scores.slant_score is not None
         assert scores.slant_score < 25.0
+
+    def test_inconsistent_word_spacing_std_penalized_even_at_target_mean(self):
+        provider = CalibratedScoreProvider()
+        consistent = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.20),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        erratic = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=WORD_GAP_TARGET_RATIO, std=0.55),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        consistent_scores = provider.compute_scores(consistent, ml_result=80.0)
+        erratic_scores = provider.compute_scores(erratic, ml_result=80.0)
+        assert consistent_scores.spacing_score == 100.0
+        assert erratic_scores.spacing_score is not None
+        assert erratic_scores.spacing_score < 75.0
+
+    def test_tight_word_spacing_scores_below_excellent_with_normal_cursive_letter_gaps(self):
+        provider = CalibratedScoreProvider()
+        crowded = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=1.10, std=0.15),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        severe_crowding = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=0.70, std=0.05),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        crowded_scores = provider.compute_scores(crowded, ml_result=80.0)
+        severe_scores = provider.compute_scores(severe_crowding, ml_result=80.0)
+        assert crowded_scores.spacing_score is not None
+        assert crowded_scores.spacing_score < 75.0
+        assert severe_scores.spacing_score is not None
+        assert severe_scores.spacing_score < 25.0
+
+    def test_comfortable_finger_space_plateau_scores_excellent(self):
+        provider = CalibratedScoreProvider()
+        comfortable = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=1.80, std=0.20),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        scores = provider.compute_scores(comfortable, ml_result=80.0)
+        assert scores.spacing_score == 100.0
+
+    def test_very_wide_word_spacing_scores_below_excellent(self):
+        provider = CalibratedScoreProvider()
+        too_wide = AggregateMetrics(
+            slant=MetricSummary(mean=SLANT_TARGET_DEG, std=1.0),
+            word_spacing=MetricSummary(mean=3.10, std=0.20),
+            letter_spacing=MetricSummary(mean=LETTER_GAP_TARGET_RATIO, std=0.02),
+            baseline_deviation=MetricSummary(mean=0.0, std=0.01),
+            size_consistency=MetricSummary(mean=SIZE_RATIO_TARGET, std=0.02),
+        )
+        scores = provider.compute_scores(too_wide, ml_result=80.0)
+        assert scores.spacing_score is not None
+        assert scores.spacing_score < 75.0
 
     def test_letter_formation_identity_passthrough_and_clamping(self, sample_aggregate):
         provider = CalibratedScoreProvider()

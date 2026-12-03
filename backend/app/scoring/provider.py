@@ -30,8 +30,13 @@ SLANT_PENALTY_FACTOR = 2.5  # Mean-angle deviation penalty (pts/deg)
 SLANT_STD_TOLERANCE_DEG = 2.0  # Natural inter-word slant variation allowed without penalty
 SLANT_STD_PENALTY_FACTOR = 4.0  # Consistency penalty above tolerance (pts/deg)
 
-WORD_GAP_TARGET_RATIO = 1.4  # Ideal word spacing relative to midline height
-WORD_GAP_PENALTY_FACTOR = 35.0
+WORD_GAP_TARGET_RATIO = 1.5  # Lower edge of ideal word spacing (~1.5–2.0× midline height)
+WORD_GAP_TARGET_MAX_RATIO = 2.0  # Upper edge of ideal finger-space plateau
+WORD_GAP_TIGHT_PENALTY_FACTOR = 120.0  # Crowding penalty below target (pts/ratio)
+WORD_GAP_PENALTY_FACTOR = 50.0  # Wide-gap penalty above plateau (pts/ratio)
+WORD_GAP_STD_TOLERANCE = 0.25  # Natural inter-word gap variation allowed without penalty
+WORD_GAP_STD_PENALTY_FACTOR = 100.0  # Consistency penalty above tolerance (pts/ratio)
+WORD_SPACING_WEIGHT = 0.85  # Word gaps dominate cursive spacing; intra-word gaps are secondary
 
 LETTER_GAP_TARGET_RATIO = 0.12  # Ideal letter spacing relative to midline height
 LETTER_GAP_PENALTY_FACTOR = 100.0
@@ -242,22 +247,42 @@ class CalibratedScoreProvider(ScoreProvider):
             slant_std_penalty = slant_std_excess * SLANT_STD_PENALTY_FACTOR
             slant_score = _clamp(100.0 - slant_mean_penalty - slant_std_penalty)
 
-        # 2. Spacing score: requires inter-word gaps; single-word samples are N/A (None)
+        # 2. Spacing score: requires inter-word gaps; single-word samples are N/A (None).
+        # Uses an asymmetric target plateau [1.5×, 2.0×] plus an inter-word consistency
+        # penalty so mixed tight/wide gaps cannot cancel out in the mean.
         word_spacing_mean = self._extract_metric(
             aggregate, "word_spacing", "mean", default=math.nan
         )
+        word_spacing_std = self._extract_metric(aggregate, "word_spacing", "std", default=0.0)
         letter_spacing_mean = self._extract_metric(
             aggregate, "letter_spacing", "mean", default=math.nan
         )
         if not math.isfinite(word_spacing_mean):
             spacing_score = None
         else:
-            word_gap_dev = abs(word_spacing_mean - WORD_GAP_TARGET_RATIO)
-            word_score = _clamp(100.0 - word_gap_dev * WORD_GAP_PENALTY_FACTOR)
+            if word_spacing_mean < WORD_GAP_TARGET_RATIO:
+                word_mean_penalty = (
+                    WORD_GAP_TARGET_RATIO - word_spacing_mean
+                ) * WORD_GAP_TIGHT_PENALTY_FACTOR
+            elif word_spacing_mean > WORD_GAP_TARGET_MAX_RATIO:
+                word_mean_penalty = (
+                    word_spacing_mean - WORD_GAP_TARGET_MAX_RATIO
+                ) * WORD_GAP_PENALTY_FACTOR
+            else:
+                word_mean_penalty = 0.0
+            word_std_excess = (
+                max(0.0, word_spacing_std - WORD_GAP_STD_TOLERANCE)
+                if math.isfinite(word_spacing_std)
+                else 0.0
+            )
+            word_std_penalty = word_std_excess * WORD_GAP_STD_PENALTY_FACTOR
+            word_score = _clamp(100.0 - word_mean_penalty - word_std_penalty)
             if math.isfinite(letter_spacing_mean):
                 letter_gap_dev = abs(letter_spacing_mean - LETTER_GAP_TARGET_RATIO)
                 letter_score = _clamp(100.0 - letter_gap_dev * LETTER_GAP_PENALTY_FACTOR)
-                spacing_score = _clamp(0.6 * word_score + 0.4 * letter_score)
+                spacing_score = _clamp(
+                    WORD_SPACING_WEIGHT * word_score + (1.0 - WORD_SPACING_WEIGHT) * letter_score
+                )
             else:
                 spacing_score = word_score
 

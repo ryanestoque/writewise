@@ -196,14 +196,13 @@ def generate_diagnostic_overlay(raw_output: dict[str, Any]) -> dict[str, Any]:
 
             # Spacing between consecutive words
             for gap_idx, gap_ratio in enumerate(word_gaps):
-                if gap_idx + 1 < len(words):
-                    w1_bbox = words[gap_idx].get("bbox", [0, 0, 0, 0])
-                    w2_bbox = words[gap_idx + 1].get("bbox", [0, 0, 0, 0])
-                    x1 = w1_bbox[0] + w1_bbox[2]
-                    x2 = w2_bbox[0]
-                    y = w1_bbox[1] + w1_bbox[3] // 2
-                else:
-                    x1, x2, y = 0, 0, 0
+                if gap_idx + 1 >= len(words):
+                    continue
+                w1_bbox = words[gap_idx].get("bbox", [0, 0, 0, 0])
+                w2_bbox = words[gap_idx + 1].get("bbox", [0, 0, 0, 0])
+                x1 = w1_bbox[0] + w1_bbox[2]
+                x2 = w2_bbox[0]
+                y = w1_bbox[1] + w1_bbox[3] // 2
 
                 sp_sev, sp_note = evaluate_word_gap(gap_ratio)
                 if sp_sev == "needs_attention":

@@ -52,9 +52,14 @@ DEFAULT_CALIBRATION = {
     "SLANT_PENALTY_FACTOR": 2.5,
     "SLANT_STD_TOLERANCE_DEG": 2.0,
     "SLANT_STD_PENALTY_FACTOR": 4.0,
-    "WORD_GAP_TARGET_RATIO": 2.0,
-    "WORD_GAP_PENALTY_FACTOR": 35.0,
-    "LETTER_GAP_TARGET_RATIO": 0.4,
+    "WORD_GAP_TARGET_RATIO": 1.5,
+    "WORD_GAP_TARGET_MAX_RATIO": 2.0,
+    "WORD_GAP_TIGHT_PENALTY_FACTOR": 120.0,
+    "WORD_GAP_PENALTY_FACTOR": 50.0,
+    "WORD_GAP_STD_TOLERANCE": 0.25,
+    "WORD_GAP_STD_PENALTY_FACTOR": 100.0,
+    "WORD_SPACING_WEIGHT": 0.85,
+    "LETTER_GAP_TARGET_RATIO": 0.12,
     "LETTER_GAP_PENALTY_FACTOR": 100.0,
     "BASELINE_DEV_PENALTY_FACTOR": 350.0,
     "SIZE_RATIO_TARGET": 1.0,
@@ -324,10 +329,32 @@ def derive_calibration_constants(records: List[Dict[str, Any]]) -> Dict[str, Any
             std_penalty = 40.0 / delta_std
             constants["SLANT_STD_PENALTY_FACTOR"] = round(max(2.0, min(6.0, std_penalty)), 2)
 
-    # 2. Spacing (Word & Letter)
+    # 2. Spacing (Word mean plateau + tight/consistency penalties, plus secondary letter gap)
     word_stats = compute_band_distribution(records, "word_spacing_mean", "manual_spacing_band")
     if word_stats["Excellent"]["count"] > 0 and word_stats["Excellent"]["median"] is not None:
-        constants["WORD_GAP_TARGET_RATIO"] = round(word_stats["Excellent"]["median"], 2)
+        exc_word_med = word_stats["Excellent"]["median"]
+        exc_word_q75 = word_stats["Excellent"]["q75"]
+        constants["WORD_GAP_TARGET_RATIO"] = round(max(1.5, exc_word_med), 2)
+        upper_plateau = max(constants["WORD_GAP_TARGET_RATIO"], exc_word_q75 or 2.0)
+        constants["WORD_GAP_TARGET_MAX_RATIO"] = round(min(2.5, max(2.0, upper_plateau)), 2)
+
+    ni_word = word_stats["Needs Improvement"]["median"]
+    if ni_word is not None and ni_word < constants["WORD_GAP_TARGET_RATIO"]:
+        delta_tight = constants["WORD_GAP_TARGET_RATIO"] - ni_word
+        if delta_tight > 0.05:
+            tight_penalty = 55.0 / delta_tight
+            constants["WORD_GAP_TIGHT_PENALTY_FACTOR"] = round(
+                max(60.0, min(160.0, tight_penalty)), 1
+            )
+
+    word_std_stats = compute_band_distribution(records, "word_spacing_std", "manual_spacing_band")
+    exc_word_std = word_std_stats["Excellent"]["median"]
+    ni_word_std = word_std_stats["Needs Improvement"]["median"]
+    if exc_word_std is not None and ni_word_std is not None:
+        delta_word_std = ni_word_std - exc_word_std
+        if delta_word_std > 0.05:
+            std_penalty = 40.0 / delta_word_std
+            constants["WORD_GAP_STD_PENALTY_FACTOR"] = round(max(50.0, min(140.0, std_penalty)), 1)
 
     letter_stats = compute_band_distribution(records, "letter_spacing_mean", "manual_spacing_band")
     if letter_stats["Excellent"]["count"] > 0 and letter_stats["Excellent"]["median"] is not None:
@@ -495,10 +522,18 @@ def generate_markdown_report(analysis_results: Dict[str, Any], output_path: Path
             f"SLANT_STD_TOLERANCE_DEG = {constants.get('SLANT_STD_TOLERANCE_DEG', 2.0)}",
             f"SLANT_STD_PENALTY_FACTOR = {constants.get('SLANT_STD_PENALTY_FACTOR', 4.0)}",
             "",
-            f"WORD_GAP_TARGET_RATIO = {constants.get('WORD_GAP_TARGET_RATIO', 2.0)}",
-            f"WORD_GAP_PENALTY_FACTOR = {constants.get('WORD_GAP_PENALTY_FACTOR', 35.0)}",
+            f"WORD_GAP_TARGET_RATIO = {constants.get('WORD_GAP_TARGET_RATIO', 1.5)}",
+            f"WORD_GAP_TARGET_MAX_RATIO = {constants.get('WORD_GAP_TARGET_MAX_RATIO', 2.0)}",
+            (
+                "WORD_GAP_TIGHT_PENALTY_FACTOR = "
+                f"{constants.get('WORD_GAP_TIGHT_PENALTY_FACTOR', 120.0)}"
+            ),
+            f"WORD_GAP_PENALTY_FACTOR = {constants.get('WORD_GAP_PENALTY_FACTOR', 50.0)}",
+            f"WORD_GAP_STD_TOLERANCE = {constants.get('WORD_GAP_STD_TOLERANCE', 0.25)}",
+            f"WORD_GAP_STD_PENALTY_FACTOR = {constants.get('WORD_GAP_STD_PENALTY_FACTOR', 100.0)}",
+            f"WORD_SPACING_WEIGHT = {constants.get('WORD_SPACING_WEIGHT', 0.85)}",
             "",
-            f"LETTER_GAP_TARGET_RATIO = {constants.get('LETTER_GAP_TARGET_RATIO', 0.4)}",
+            f"LETTER_GAP_TARGET_RATIO = {constants.get('LETTER_GAP_TARGET_RATIO', 0.12)}",
             f"LETTER_GAP_PENALTY_FACTOR = {constants.get('LETTER_GAP_PENALTY_FACTOR', 100.0)}",
             "",
             f"BASELINE_DEV_PENALTY_FACTOR = {constants.get('BASELINE_DEV_PENALTY_FACTOR', 350.0)}",
@@ -619,6 +654,19 @@ def run_analysis(
             "expected_sign": 1,
         },
         {
+            "criterion": "Word Spacing (Consistency)",
+            "metric": "word_spacing_std",
+            "x_extractor": lambda r: (
+                float(r["word_spacing_std"]) if r.get("word_spacing_std") is not None else None
+            ),
+            "y_extractor": lambda r: (
+                float(r["manual_spacing_score"])
+                if r.get("manual_spacing_score") is not None
+                else None
+            ),
+            "expected_sign": -1,
+        },
+        {
             "criterion": "Letter Spacing",
             "metric": "letter_spacing_mean",
             "x_extractor": lambda r: (
@@ -716,6 +764,9 @@ def run_analysis(
         ),
         "Word Spacing (word_spacing_mean)": compute_band_distribution(
             records, "word_spacing_mean", "manual_spacing_band"
+        ),
+        "Word Spacing Consistency (word_spacing_std)": compute_band_distribution(
+            records, "word_spacing_std", "manual_spacing_band"
         ),
         "Letter Spacing (letter_spacing_mean)": compute_band_distribution(
             records, "letter_spacing_mean", "manual_spacing_band"

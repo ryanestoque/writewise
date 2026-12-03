@@ -250,7 +250,12 @@ def test_derive_calibration_constants(mock_paired_records):
     assert "SLANT_STD_TOLERANCE_DEG" in constants
     assert "SLANT_STD_PENALTY_FACTOR" in constants
     assert "WORD_GAP_TARGET_RATIO" in constants
+    assert "WORD_GAP_TARGET_MAX_RATIO" in constants
+    assert "WORD_GAP_TIGHT_PENALTY_FACTOR" in constants
     assert "WORD_GAP_PENALTY_FACTOR" in constants
+    assert "WORD_GAP_STD_TOLERANCE" in constants
+    assert "WORD_GAP_STD_PENALTY_FACTOR" in constants
+    assert "WORD_SPACING_WEIGHT" in constants
     assert "BASELINE_DEV_PENALTY_FACTOR" in constants
     assert "SIZE_RATIO_TARGET" in constants
     assert "SIZE_DEV_PENALTY_FACTOR" in constants
@@ -259,6 +264,10 @@ def test_derive_calibration_constants(mock_paired_records):
     assert 11.0 <= constants["SLANT_TARGET_DEG"] <= 15.0
     # Mean-angle penalty must stay bounded so upright cursive does not collapse to 0%
     assert 1.0 <= constants["SLANT_PENALTY_FACTOR"] <= 3.5
+    # Spacing plateau upper bound is at least lower target, with bounded tight/std penalties
+    assert constants["WORD_GAP_TARGET_MAX_RATIO"] >= constants["WORD_GAP_TARGET_RATIO"]
+    assert 60.0 <= constants["WORD_GAP_TIGHT_PENALTY_FACTOR"] <= 160.0
+    assert 50.0 <= constants["WORD_GAP_STD_PENALTY_FACTOR"] <= 140.0
     # Size ratio target in fixture is ~1.0
     assert 0.9 <= constants["SIZE_RATIO_TARGET"] <= 1.1
 

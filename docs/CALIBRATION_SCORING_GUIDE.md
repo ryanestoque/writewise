@@ -83,7 +83,7 @@ The calibration constants are derived as follows:
 | Criterion | Metric Key | Empirical Target Derivation | Empirical Penalty Derivation |
 | :--- | :--- | :--- | :--- |
 | **Slant** | `slant_mean`, `slant_std` | `SLANT_TARGET_DEG` = Median of *Excellent* band; `SLANT_STD_TOLERANCE_DEG` = `2.0°` | Mean-angle penalty bounded to `[1.0, 3.5]` pts/deg + consistency penalty on `max(0, slant_std - tolerance)` |
-| **Word Spacing** | `word_spacing_mean` | `WORD_GAP_TARGET_RATIO` = Median of *Excellent* band | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ across rubric bands |
+| **Word Spacing** | `word_spacing_mean`, `word_spacing_std` | Target plateau `[WORD_GAP_TARGET_RATIO, WORD_GAP_TARGET_MAX_RATIO]` (`1.5–2.0×`); `WORD_GAP_STD_TOLERANCE = 0.25` | Asymmetric tight (`120.0`) vs wide (`50.0`) mean penalty + consistency penalty (`100.0`) on `max(0, word_spacing_std - tolerance)` |
 | **Letter Spacing** | `letter_spacing_mean` | `LETTER_GAP_TARGET_RATIO` = Median of *Excellent* band | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ across rubric bands |
 | **Baseline Alignment**| `baseline_deviation_mean` | Ideal baseline deviation = $0.0$ | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ relative to guideline height |
 | **Size Consistency** | `size_consistency_mean` | `SIZE_RATIO_TARGET` = Median of *Excellent* band (ideal $\approx 1.0$) | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ from target ratio |
@@ -103,8 +103,13 @@ SLANT_PENALTY_FACTOR = 2.5
 SLANT_STD_TOLERANCE_DEG = 2.0  # Natural word-to-word slant variation allowed
 SLANT_STD_PENALTY_FACTOR = 4.0
 
-WORD_GAP_TARGET_RATIO = 1.4  # Ideal word spacing relative to midline height
-WORD_GAP_PENALTY_FACTOR = 35.0
+WORD_GAP_TARGET_RATIO = 1.5  # Lower edge of ideal word spacing (~1.5–2.0× midline height)
+WORD_GAP_TARGET_MAX_RATIO = 2.0  # Upper edge of ideal finger-space plateau
+WORD_GAP_TIGHT_PENALTY_FACTOR = 120.0
+WORD_GAP_PENALTY_FACTOR = 50.0
+WORD_GAP_STD_TOLERANCE = 0.25  # Natural inter-word gap variation allowed
+WORD_GAP_STD_PENALTY_FACTOR = 100.0
+WORD_SPACING_WEIGHT = 0.85
 
 LETTER_GAP_TARGET_RATIO = 0.12  # Ideal letter spacing relative to midline height
 LETTER_GAP_PENALTY_FACTOR = 100.0
@@ -123,10 +128,12 @@ In `CalibratedScoreProvider.compute_scores(...)`:
    $$\text{std\_penalty} = \max(0.0,\; \text{slant\_std} - \text{SLANT\_STD\_TOLERANCE\_DEG}) \times \text{SLANT\_STD\_PENALTY\_FACTOR}$$
    $$\text{score} = \text{clamp}(100.0 - \text{mean\_penalty} - \text{std\_penalty})$$
 
-2. **Spacing Score (Blended Word & Letter Spacing):**
-   $$\text{word\_score} = \text{clamp}(100.0 - |\text{word\_spacing} - \text{WORD\_GAP\_TARGET}| \times \text{WORD\_PENALTY})$$
+2. **Spacing Score (Asymmetric Word Plateau + Inter-Word Consistency + Secondary Letter Gap):**
+   $$\text{word\_mean\_penalty} = \begin{cases} (\text{WORD\_GAP\_TARGET\_RATIO} - \bar{w}) \times \text{WORD\_GAP\_TIGHT\_PENALTY\_FACTOR} & \bar{w} < 1.5 \\ (\bar{w} - \text{WORD\_GAP\_TARGET\_MAX\_RATIO}) \times \text{WORD\_GAP\_PENALTY\_FACTOR} & \bar{w} > 2.0 \\ 0 & 1.5 \le \bar{w} \le 2.0 \end{cases}$$
+   $$\text{word\_std\_penalty} = \max(0.0,\; s_w - \text{WORD\_GAP\_STD\_TOLERANCE}) \times \text{WORD\_GAP\_STD\_PENALTY\_FACTOR}$$
+   $$\text{word\_score} = \text{clamp}(100.0 - \text{word\_mean\_penalty} - \text{word\_std\_penalty})$$
    $$\text{letter\_score} = \text{clamp}(100.0 - |\text{letter\_spacing} - \text{LETTER\_GAP\_TARGET}| \times \text{LETTER\_PENALTY})$$
-   $$\text{spacing\_score} = \text{clamp}(0.6 \times \text{word\_score} + 0.4 \times \text{letter\_score})$$
+   $$\text{spacing\_score} = \text{clamp}(0.85 \times \text{word\_score} + 0.15 \times \text{letter\_score})$$
 
 3. **Baseline Alignment Score:**
    $$\text{score} = \text{clamp}(100.0 - |\text{baseline\_dev\_mean}| \times \text{BASELINE\_DEV\_PENALTY\_FACTOR})$$
