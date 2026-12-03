@@ -448,6 +448,7 @@ export function LatestSubmissionCard({
           bands={latest.bands}
           guideLines={latest.guideLines}
           overlay={latest.overlay}
+          measurement={latest.measurement}
           onPracticeNow={showPracticeLink ? navigateToTakeHome : undefined}
         />
       )}

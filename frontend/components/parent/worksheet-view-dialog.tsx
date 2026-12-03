@@ -42,13 +42,17 @@ import { normalizeActivityPrompt } from "@/lib/utils/formatters";
 import { cn } from "@/lib/utils";
 import {
   PARENT_CRITERIA_LIST,
-  PARENT_CRITERIA_METADATA,
   computeStrengthAndFocus,
   getBandMeta,
   getBandFromScore,
   type ScoreBand,
   type CriterionKey,
 } from "@/lib/utils/scoring";
+import {
+  getWritingTipLabel,
+  resolveWritingTip,
+  type WritingTipMeasurementInput,
+} from "@/lib/utils/writing-tips";
 import {
   MoreHorizontal,
   PenLine,
@@ -100,6 +104,7 @@ interface WorksheetViewDialogProps {
   };
   guideLines?: GuideLines | null;
   overlay?: DiagnosticOverlayData | null;
+  measurement?: WritingTipMeasurementInput | null;
   returnNote?: string | null;
   onPracticeNow?: () => void;
 }
@@ -119,6 +124,7 @@ export function WorksheetViewDialog({
   bands,
   guideLines,
   overlay,
+  measurement,
   submissionId,
   canDelete = false,
   returnNote,
@@ -172,6 +178,8 @@ export function WorksheetViewDialog({
   const resolvedOverlay = overlay !== undefined ? overlay : lazyDiagnostics?.overlay ?? null;
   const resolvedGuideLines =
     guideLines !== undefined ? guideLines : lazyDiagnostics?.guideLines ?? null;
+  const resolvedMeasurement =
+    measurement !== undefined ? measurement : lazyDiagnostics?.measurement ?? null;
 
   const handleCriterionSelect = (criterionKey: CriterionKey) => {
     const key = criterionKey as CriterionFilter;
@@ -443,8 +451,20 @@ export function WorksheetViewDialog({
                             const score = scores[criterion.key];
                             const band = bands[criterion.key];
                             const isRowActive = activeCriterion === criterion.key;
-                            const criterionMeta = PARENT_CRITERIA_METADATA[criterion.key];
-                            const homeTip = isFocus ? practiceFocus?.meta.homeTip : criterionMeta?.homeTip;
+                            const isCriterionNA = score == null && band == null;
+                            const resolvedTip = isRowActive
+                              ? resolveWritingTip({
+                                  criterion: criterion.key,
+                                  audience: "parent",
+                                  band,
+                                  score,
+                                  overlay: resolvedOverlay,
+                                  measurement: resolvedMeasurement,
+                                  targetText,
+                                  notApplicable: isCriterionNA,
+                                  seed: submissionId ?? null,
+                                })
+                              : null;
 
                             return (
                               <CriterionFeedbackRow
@@ -453,11 +473,15 @@ export function WorksheetViewDialog({
                                 label={criterion.label}
                                 score={score}
                                 band={band}
+                                notApplicable={isCriterionNA}
                                 highlightBadge={highlightBadge}
                                 isActive={isRowActive}
                                 showDiagnosticNote={isRowActive}
                                 showPositionBar={false}
-                                homePracticeTip={isRowActive ? homeTip : null}
+                                homePracticeTip={resolvedTip?.tip ?? null}
+                                tipLabel={
+                                  resolvedTip ? getWritingTipLabel(resolvedTip.tone) : "Writing tip:"
+                                }
                                 onInspect={() => {
                                   if (isRowActive) {
                                     setCriterionOverride("all");

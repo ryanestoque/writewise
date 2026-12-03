@@ -95,6 +95,7 @@ import {
   PARENT_CRITERIA_METADATA,
   type CriterionKey,
 } from "@/lib/utils/scoring";
+import { resolveWritingTip } from "@/lib/utils/writing-tips";
 import { cn } from "@/lib/utils";
 
 interface TakeHomeActivitiesProps {
@@ -107,6 +108,7 @@ interface TakeHomeActivitiesProps {
   onViewScoredHistory?: (work: { activityId: string; submissionId: string | null }) => void;
   gridClassName?: string;
   practiceFocusKey?: CriterionKey | null;
+  practiceFocusTip?: string | null;
 }
 
 export function TakeHomeActivities({
@@ -119,6 +121,7 @@ export function TakeHomeActivities({
   onViewScoredHistory,
   gridClassName = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4",
   practiceFocusKey,
+  practiceFocusTip,
 }: TakeHomeActivitiesProps) {
   const awaitingReviewHeadingId = useId();
   const completedPracticeHeadingId = useId();
@@ -278,20 +281,29 @@ export function TakeHomeActivities({
   const isPastSheetsOpen =
     pastSheetsToggled ?? (toDoActivities.length === 0 && awaitingReviewActivities.length === 0);
   const focusMeta = practiceFocusKey ? PARENT_CRITERIA_METADATA[practiceFocusKey] : null;
+  const resolvedFocusTip =
+    practiceFocusTip ??
+    (practiceFocusKey
+      ? resolveWritingTip({
+          criterion: practiceFocusKey,
+          audience: "parent",
+          seed: childId ?? null,
+        })?.tip ?? focusMeta?.homeTip ?? null
+      : null);
 
   return (
     <div className="flex flex-col gap-4">
       {recovery}
 
       {/* Compact Practice Focus Strip */}
-      {focusMeta && toDoActivities.length > 0 && (
+      {focusMeta && resolvedFocusTip && toDoActivities.length > 0 && (
         <Alert
           role="note"
           className="border-primary/20 bg-primary/5 px-4 py-3 text-xs sm:text-sm"
         >
           <AlertDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             <span className="font-semibold text-foreground">Focus · {focusMeta.label}:</span>{" "}
-            {focusMeta.homeTip}
+            {resolvedFocusTip}
           </AlertDescription>
         </Alert>
       )}
