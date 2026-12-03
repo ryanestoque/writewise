@@ -1093,73 +1093,78 @@ export function SubmissionDetailContent({
           visible={open && isSubmissionCompleted && Boolean(submission.released_at)}
         />
 
-        {/* Mobile Sticky Preview Bar (< lg screens, both modal and page views) */}
-        {isScrolledPastInspector && (
-          <Card
-            size="sm"
-            className={cn(
-              "sticky top-0 z-20 lg:hidden py-0 bg-card/95 backdrop-blur-md shadow-warm-sm animate-in fade-in slide-in-from-top-2 duration-150 motion-reduce:animate-none",
-              variant === "page" && "top-14"
-            )}
-          >
-            <CardContent className="flex items-center justify-between gap-3 py-2 px-3 sm:px-4">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="size-7 rounded-md bg-muted overflow-hidden border border-border shrink-0">
-                  {imageUrl ? (
-                    <Image
-                      src={imageUrl}
-                      alt={`Worksheet preview for ${submission.student?.full_name ?? "student"}`}
-                      width={28}
-                      height={28}
-                      unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("data:")}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <FileText className="size-full p-1 text-muted-foreground" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="min-w-0 flex items-center gap-1.5">
-                  <span className="text-xs font-semibold text-foreground truncate">
-                    {submission.student?.full_name ?? "Student"}
-                  </span>
-                  {submission.status === "rejected" ? (
-                    <Badge
-                      variant="destructive"
-                      className="text-xs px-2 py-0.5 shrink-0 font-semibold"
-                    >
-                      Photo Rejected
-                    </Badge>
-                  ) : selectedCriterion ? (
-                    <Badge
-                      variant="secondary"
-                      className="text-xs px-1.5 py-0 truncate"
-                    >
-                      {selectedCriterion}
-                    </Badge>
-                  ) : null}
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
+        {/* Mobile Sticky Preview Bar (< lg screens, both modal and page views) in a zero-height wrapper so toggling never shifts layout */}
+        <div className="relative">
+          {isScrolledPastInspector && (
+            <div
+              className={cn(
+                "sticky z-20 lg:hidden h-0 overflow-visible pointer-events-none",
+                variant === "page" ? "top-14" : "top-0"
+              )}
+            >
+              <Card
                 size="sm"
-                onClick={() => {
-                  if (variant === "modal") {
-                    scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-                  } else {
-                    worksheetColumnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }
-                }}
-                className="min-h-11 h-11 sm:h-9 px-3 text-xs rounded-lg shrink-0 font-medium"
+                className="pointer-events-auto py-0 bg-card shadow-warm-sm animate-in fade-in slide-in-from-top-2 duration-150 motion-reduce:animate-none"
               >
-                <Eye data-icon="inline-start" aria-hidden="true" />
-                <span>View Image</span>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+                <CardContent className="flex items-center justify-between gap-3 py-2 px-3 sm:px-4">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="size-7 rounded-md bg-muted overflow-hidden border border-border shrink-0">
+                      {imageUrl ? (
+                        <Image
+                          src={imageUrl}
+                          alt={`Worksheet preview for ${submission.student?.full_name ?? "student"}`}
+                          width={28}
+                          height={28}
+                          unoptimized={imageUrl.startsWith("blob:") || imageUrl.startsWith("data:")}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <FileText className="size-full p-1 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-foreground truncate">
+                        {submission.student?.full_name ?? "Student"}
+                      </span>
+                      {submission.status === "rejected" ? (
+                        <Badge
+                          variant="destructive"
+                          className="text-xs px-2 py-0.5 shrink-0 font-semibold"
+                        >
+                          Photo Rejected
+                        </Badge>
+                      ) : selectedCriterion ? (
+                        <Badge
+                          variant="secondary"
+                          className="text-xs px-1.5 py-0 truncate"
+                        >
+                          {selectedCriterion}
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (variant === "modal") {
+                        scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                      } else {
+                        worksheetColumnRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }
+                    }}
+                    className="min-h-11 h-11 sm:h-9 px-3 text-xs rounded-lg shrink-0 font-medium"
+                  >
+                    <Eye data-icon="inline-start" aria-hidden="true" />
+                    <span>View Image</span>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:items-start">
           {/* Left: Worksheet Image Preview with Interactive Stroke Inspector */}
           <div
             ref={worksheetColumnRef}
@@ -1227,8 +1232,8 @@ export function SubmissionDetailContent({
                 className="flex-1 flex flex-col min-h-0"
                 aspectRatioClass={
                   variant === "page"
-                    ? "max-h-[min(760px,calc(100dvh-10rem))] min-h-[300px] sm:min-h-[340px] lg:min-h-[460px]"
-                    : "max-h-[min(540px,calc(100dvh-14rem))] min-h-[260px] sm:min-h-[280px] lg:flex-1"
+                    ? "max-h-[min(760px,calc(100svh-10rem))] min-h-[300px] sm:min-h-[340px] lg:min-h-[460px]"
+                    : "max-h-[min(540px,calc(100svh-14rem))] min-h-[260px] sm:min-h-[280px] lg:flex-1"
                 }
               >
                 {diagnosticOverlay ? (
@@ -1800,6 +1805,7 @@ export function SubmissionDetailContent({
               })()}
             </div>
           </div>
+        </div>
         </div>
       {/* Footer (Modal Only) */}
       {variant === "modal" ? (

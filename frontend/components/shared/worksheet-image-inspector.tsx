@@ -186,7 +186,7 @@ export function WorksheetImageInspector({
         }`,
         maxWidth:
           imgRatio < 1
-            ? `min(100%, calc(min(640px, calc(100dvh - 12rem)) * ${imgRatio}))`
+            ? `min(100%, calc(min(640px, calc(100svh - 12rem)) * ${imgRatio}))`
             : "100%",
       }
     : undefined;
@@ -847,7 +847,7 @@ export function WorksheetImageInspector({
           !flatFrame && "shadow-warm",
           isLoupeActive || zoomScale > 1 ? "touch-none" : "touch-pan-y",
           "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          aspectRatioClass ?? "max-h-[min(640px,calc(100dvh-12rem))] min-h-[280px] sm:min-h-[320px]",
+          aspectRatioClass ?? "max-h-[min(640px,calc(100svh-12rem))] min-h-[280px] sm:min-h-[320px]",
           isLoupeActive
             ? "cursor-crosshair"
             : zoomScale > 1
@@ -862,12 +862,16 @@ export function WorksheetImageInspector({
         ) : imageUrl && !hasImageError && !isError ? (
           <div
             className="absolute inset-0 size-full min-w-0 min-h-0 flex items-center justify-center p-2 motion-reduce:!transition-none"
-            style={{
-              transform: `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomScale})`,
-              transformOrigin: "center center",
-              willChange: isDragging ? "transform" : "auto",
-              transition: isDragging ? "none" : "transform 150ms ease-out",
-            }}
+            style={
+              zoomScale !== 1 || panOffset.x !== 0 || panOffset.y !== 0
+                ? {
+                    transform: `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomScale})`,
+                    transformOrigin: "center center",
+                    willChange: isDragging ? "transform" : "auto",
+                    transition: isDragging ? "none" : "transform 150ms ease-out",
+                  }
+                : undefined
+            }
           >
             {/* Relative wrapper: positioning context for child overlays (e.g. guide-line SVG) */}
             <div className="relative size-full min-w-0 min-h-0">

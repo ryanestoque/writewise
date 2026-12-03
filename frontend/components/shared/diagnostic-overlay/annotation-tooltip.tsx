@@ -341,7 +341,7 @@ function TooltipCard({
         size="sm"
         style={{ maxWidth: `${cardWidth}px`, width: `${cardWidth}px` }}
         className={cn(
-          "gap-0 py-0 rounded-xl shadow-warm backdrop-blur-md transition-colors relative bg-popover/95 text-popover-foreground",
+          "gap-0 py-0 rounded-xl shadow-warm sm:backdrop-blur-md transition-colors relative bg-popover sm:bg-popover/95 text-popover-foreground",
           isPinned ? "pointer-events-auto select-text" : "pointer-events-none select-none",
           isAttention
             ? "border-band-1/45 ring-2 ring-band-1/10"

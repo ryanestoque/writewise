@@ -214,8 +214,6 @@ export const DiagnosticOverlay = memo(function DiagnosticOverlay({
     }
 
     window.addEventListener("resize", scheduleMeasure, { passive: true });
-    const visualViewport = window.visualViewport;
-    visualViewport?.addEventListener("resize", scheduleMeasure, { passive: true });
 
     return () => {
       if (rafId !== null) {
@@ -223,7 +221,6 @@ export const DiagnosticOverlay = memo(function DiagnosticOverlay({
       }
       observer.disconnect();
       window.removeEventListener("resize", scheduleMeasure);
-      visualViewport?.removeEventListener("resize", scheduleMeasure);
     };
   }, [visible, overlay, naturalSize, measureLayout, inspectorContext.viewportRef]);
 

@@ -312,7 +312,7 @@ export function WorksheetViewDialog({
                 collapsibleImageTools={true}
                 flatFrame={true}
                 keyboardScope="focused"
-                aspectRatioClass="max-h-[min(640px,calc(100dvh-14rem))] min-h-[220px]"
+                aspectRatioClass="max-h-[min(640px,calc(100svh-14rem))] min-h-[220px]"
                   diagnosticToolbar={
                     resolvedOverlay ? (
                       <CalmOverlayToolbar
