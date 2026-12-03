@@ -48,6 +48,13 @@ import {
 } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   type StudentScoreSummary,
   useStudentScoreHistory,
@@ -286,35 +293,61 @@ export function StudentDrillDownDrawer({
 
               <div className="flex items-center gap-2 shrink-0">
                 {studentPosition && studentPosition.total > 1 && (onPreviousStudent || onNextStudent) && (
-                  <div className="flex items-center gap-1" aria-label="Step between students">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      onClick={onPreviousStudent}
-                      disabled={!onPreviousStudent}
-                      title="Previous student (Alt + Left)"
-                      aria-label="Previous student"
-                      className="size-10 sm:size-9 cursor-pointer touch-manipulation"
-                    >
-                      <ChevronLeft aria-hidden="true" />
-                    </Button>
-                    <span className="text-xs font-medium text-muted-foreground tabular-nums px-1">
-                      {studentPosition.current}/{studentPosition.total}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      onClick={onNextStudent}
-                      disabled={!onNextStudent}
-                      title="Next student (Alt + Right)"
-                      aria-label="Next student"
-                      className="size-10 sm:size-9 cursor-pointer touch-manipulation"
-                    >
-                      <ChevronRight aria-hidden="true" />
-                    </Button>
-                  </div>
+                  <TooltipProvider delay={200}>
+                    <div className="flex items-center gap-1" aria-label="Step between students">
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              onClick={onPreviousStudent}
+                              disabled={!onPreviousStudent}
+                              aria-label="Previous student"
+                              className="size-10 sm:size-9 cursor-pointer touch-manipulation"
+                            />
+                          }
+                        >
+                          <ChevronLeft aria-hidden="true" />
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="hidden sm:inline-flex">
+                          <span>Previous student</span>
+                          <KbdGroup>
+                            <Kbd>Alt</Kbd>
+                            <Kbd>←</Kbd>
+                          </KbdGroup>
+                        </TooltipContent>
+                      </Tooltip>
+                      <span className="text-xs font-medium text-muted-foreground tabular-nums px-1">
+                        {studentPosition.current}/{studentPosition.total}
+                      </span>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              onClick={onNextStudent}
+                              disabled={!onNextStudent}
+                              aria-label="Next student"
+                              className="size-10 sm:size-9 cursor-pointer touch-manipulation"
+                            />
+                          }
+                        >
+                          <ChevronRight aria-hidden="true" />
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="hidden sm:inline-flex">
+                          <span>Next student</span>
+                          <KbdGroup>
+                            <Kbd>Alt</Kbd>
+                            <Kbd>→</Kbd>
+                          </KbdGroup>
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </TooltipProvider>
                 )}
 
                 <SheetClose
@@ -628,23 +661,39 @@ export function StudentDrillDownDrawer({
                               <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-full">
                                 {criterion.shortName}
                               </span>
-                              {score !== null && (
-                                <BandBadge score={score} band={band} size="sm" showDot className="sm:hidden" />
+                              {(isCriterionNA || score !== null || band !== null) && (
+                                <BandBadge
+                                  score={isCriterionNA ? null : score}
+                                  band={isCriterionNA ? null : band}
+                                  notApplicable={isCriterionNA}
+                                  size="sm"
+                                  showDot
+                                  className="sm:hidden"
+                                />
                               )}
                             </div>
-                            {score !== null && (
+                            {(isCriterionNA || score !== null || band !== null) && (
                               <div className="flex items-center gap-2 shrink-0">
-                                <span className="font-sans text-xs font-bold tabular-nums text-foreground">
-                                  {score.toFixed(1)}%
-                                </span>
-                                <BandBadge score={score} band={band} size="sm" showDot className="hidden sm:inline-flex" />
+                                {!isCriterionNA && score !== null && (
+                                  <span className="font-sans text-xs font-bold tabular-nums text-foreground">
+                                    {score.toFixed(1)}%
+                                  </span>
+                                )}
+                                <BandBadge
+                                  score={isCriterionNA ? null : score}
+                                  band={isCriterionNA ? null : band}
+                                  notApplicable={isCriterionNA}
+                                  size="sm"
+                                  showDot
+                                  className="hidden sm:inline-flex"
+                                />
                               </div>
                             )}
                           </div>
                         </AccordionTrigger>
 
                         <AccordionContent className="px-3.5 sm:px-4 pb-4 flex flex-col gap-2.5 border-0">
-                          <BandPositionBar score={score} showLabel={false} height="sm" />
+                          <BandPositionBar score={isCriterionNA ? null : score} showLabel={false} height="sm" />
                           {diagnosticNote && (
                             <p className="text-xs text-muted-foreground leading-relaxed">
                               {diagnosticNote}
