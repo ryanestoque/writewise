@@ -43,8 +43,10 @@ LETTER_GAP_PENALTY_FACTOR = 100.0
 
 BASELINE_DEV_PENALTY_FACTOR = 800.0  # Deviation relative to guideline height
 
-SIZE_RATIO_TARGET = 1.14  # Proportion matching expected 3-line guideline height
+SIZE_RATIO_TARGET = 1.0  # Lowercase body height matches midline-to-baseline unit height
 SIZE_DEV_PENALTY_FACTOR = 120.0
+SIZE_STD_TOLERANCE = 0.06  # Natural inter-word size variation allowed without penalty
+SIZE_STD_PENALTY_FACTOR = 150.0  # Consistency penalty above tolerance (pts/ratio)
 
 
 def _clamp(val: float, min_val: float = 0.0, max_val: float = 100.0) -> float:
@@ -292,10 +294,17 @@ class CalibratedScoreProvider(ScoreProvider):
         )
         baseline_score = _clamp(100.0 - abs(baseline_dev_mean) * BASELINE_DEV_PENALTY_FACTOR)
 
-        # 4. Size consistency score: penalty for deviation from guideline height proportion (1.0)
+        # 4. Size consistency score: penalty for mean deviation from guideline height (1.0)
+        # plus inter-word consistency penalty so mixed small/tall words cannot cancel out.
         size_mean = self._extract_metric(aggregate, "size_consistency", "mean", default=1.0)
+        size_std = self._extract_metric(aggregate, "size_consistency", "std", default=0.0)
         size_dev = abs(size_mean - SIZE_RATIO_TARGET)
-        size_score = _clamp(100.0 - size_dev * SIZE_DEV_PENALTY_FACTOR)
+        size_std_excess = (
+            max(0.0, size_std - SIZE_STD_TOLERANCE) if math.isfinite(size_std) else 0.0
+        )
+        size_score = _clamp(
+            100.0 - size_dev * SIZE_DEV_PENALTY_FACTOR - size_std_excess * SIZE_STD_PENALTY_FACTOR
+        )
 
         # 5. Letter formation score: identity passthrough from CNN output (ML_PIPELINE §6.4–§6.5)
         raw_formation = self._extract_letter_formation(aggregate, ml_result)

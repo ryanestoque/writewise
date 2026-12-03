@@ -72,3 +72,42 @@ def test_size_ratio_with_pipeline_inverted_crop():
         unit_height=40.0,
     )
     assert ratio == 0.50
+
+
+def test_size_ratio_ascender_does_not_mask_small_core_letters():
+    """An isolated ascender stem must not inflate small lowercase body height."""
+    # Guideline: midline=460, baseline=500 (unit=40).
+    # Word bbox starts at y=420 (topline) with height 80.
+    # Narrow ascender at x=10..13 spans full height;
+    # wide lowercase body at x=16..56 is 22px (0.55x).
+    crop = np.full((80, 64), 255, dtype=np.uint8)
+    crop[0:80, 10:14] = 0  # ascender stem
+    crop[58:80, 16:56] = 0  # short lowercase body (22px tall)
+    bbox = (100, 420, 64, 80)
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=bbox,
+        midline_y=460,
+        baseline_y=500,
+        unit_height=40.0,
+    )
+    assert 0.50 <= ratio <= 0.65
+
+
+def test_size_ratio_detects_oversized_lowercase_bodies():
+    """Lowercase bodies extending above the midline should exceed SIZE_RATIO_MAX (1.25)."""
+    # Guideline: midline=460, baseline=500 (unit=40).
+    # Word bbox starts at y=440 (20px above midline) with height 60 (1.50x unit_height).
+    crop = np.full((60, 60), 255, dtype=np.uint8)
+    crop[4:60, 10:50] = 0  # 56px tall -> 1.40x
+    bbox = (100, 440, 60, 60)
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=bbox,
+        midline_y=460,
+        baseline_y=500,
+        unit_height=40.0,
+    )
+    assert ratio > 1.25

@@ -45,7 +45,7 @@ def compute_size_ratio(
 
     # Identify ink pixels
     ink_mask = get_ink_mask(binary_crop)
-    ink_ys, _ = np.where(ink_mask)
+    ink_ys, ink_xs = np.where(ink_mask)
 
     if len(ink_ys) == 0:
         return round(float(min(bbox_h, norm_unit) / norm_unit), 2)
@@ -54,16 +54,40 @@ def compute_size_ratio(
     midline_local = midline_y - bbox_y
     baseline_local = baseline_y - bbox_y
 
-    # Core zone band with 10% margin
-    zone_margin = int(0.10 * norm_unit)
-    core_top = midline_local - zone_margin
-    core_bottom = baseline_local + zone_margin
+    # Core zone band with asymmetric margin so oversized lowercase bodies
+    # (above midline) are measured rather than clipped, while still excluding
+    # far ascender tops and deep descender loops.
+    top_margin = int(0.45 * norm_unit)
+    bottom_margin = int(0.25 * norm_unit)
+    core_top = midline_local - top_margin
+    core_bottom = baseline_local + bottom_margin
 
     # Filter ink pixels falling within the core zone
-    core_ink_ys = ink_ys[(ink_ys >= core_top) & (ink_ys <= core_bottom)]
+    mask_zone = (ink_ys >= core_top) & (ink_ys <= core_bottom)
+    zone_ys = ink_ys[mask_zone]
+    zone_xs = ink_xs[mask_zone]
 
-    if len(core_ink_ys) > 0:
-        core_height = float(np.max(core_ink_ys) - np.min(core_ink_ys) + 1)
+    if len(zone_ys) > 0:
+        # Measure ink vertical span per x-column so isolated ascender/descender
+        # stems do not mask the dominant lowercase body height across the word.
+        order = np.argsort(zone_xs)
+        sorted_xs = zone_xs[order]
+        sorted_ys = zone_ys[order]
+        split_idx = np.flatnonzero(np.diff(sorted_xs)) + 1
+        col_groups = np.split(sorted_ys, split_idx)
+        col_heights = np.array(
+            [float(np.max(col) - np.min(col) + 1) for col in col_groups],
+            dtype=np.float64,
+        )
+
+        # Exclude thin single-stroke ligatures/connectors between letters when
+        # substantive letter-body columns are present.
+        min_body_height = max(4.0, 0.20 * norm_unit)
+        body_heights = col_heights[col_heights >= min_body_height]
+        if len(body_heights) > 0:
+            core_height = float(np.median(body_heights))
+        else:
+            core_height = float(np.median(col_heights))
     else:
         core_height = float(min(bbox_h, norm_unit))
 
