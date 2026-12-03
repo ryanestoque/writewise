@@ -64,6 +64,7 @@ export function NotificationWorkDestination({
           bands={item.bands}
           guideLines={item.guideLines}
           overlay={item.overlay}
+          measurement={item.measurement}
           returnNote={item.returnNote}
         />
       );

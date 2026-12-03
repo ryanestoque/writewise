@@ -3,6 +3,7 @@ import { createClient } from "../supabase/client";
 import { getBandFromScore, computeCompositeFromCriteria, type ScoreBand } from "../utils/scoring";
 import type { GuideLines } from "@/components/shared/guide-line-overlay";
 import type { DiagnosticOverlayData } from "@/components/shared/diagnostic-overlay";
+import type { WritingTipMeasurementInput } from "../utils/writing-tips";
 
 export interface StudentScoreSummary {
   studentId: string;
@@ -345,6 +346,7 @@ export interface StudentScoreHistoryItem {
   };
   guideLines?: GuideLines | null;
   overlay?: DiagnosticOverlayData | null;
+  measurement?: WritingTipMeasurementInput | null;
   canDelete?: boolean;
 }
 

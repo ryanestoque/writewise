@@ -406,6 +406,18 @@ export function useChildScoreHistory(childId: string | null,
             slant_score,
             baseline_alignment_score,
             composite_score,
+            slant_mean,
+            slant_std,
+            word_spacing_mean,
+            word_spacing_std,
+            letter_spacing_mean,
+            letter_spacing_std,
+            baseline_deviation_mean,
+            baseline_deviation_std,
+            size_consistency_mean,
+            size_consistency_std,
+            letter_formation_mean,
+            letter_formation_std,
             raw_output,
             overlay
           `
@@ -544,6 +556,9 @@ export function useChildScoreHistory(childId: string | null,
           },
           guideLines: target ? extractGuideLines(rawMeasurement) : undefined,
           overlay: target ? extractDiagnosticOverlay(rawMeasurement) : undefined,
+          measurement: target
+            ? extractWritingTipMeasurement(rawMeasurement as Record<string, unknown> | null)
+            : undefined,
           canDelete: row.uploader_role === "parent" && !rawManual,
         });
       }

@@ -451,7 +451,11 @@ export function WorksheetViewDialog({
                             const score = scores[criterion.key];
                             const band = bands[criterion.key];
                             const isRowActive = activeCriterion === criterion.key;
-                            const isCriterionNA = score == null && band == null;
+                            const isCriterionNA =
+                              (score == null && band == null) ||
+                              (criterion.key === "spacing" &&
+                                Boolean(resolvedOverlay?.spacing?.not_applicable_reason) &&
+                                (resolvedOverlay?.spacing?.annotations?.length ?? 0) === 0);
                             const resolvedTip = isRowActive
                               ? resolveWritingTip({
                                   criterion: criterion.key,
@@ -474,6 +478,11 @@ export function WorksheetViewDialog({
                                 score={score}
                                 band={band}
                                 notApplicable={isCriterionNA}
+                                notApplicableNote={
+                                  criterion.key === "spacing" && isCriterionNA
+                                    ? resolvedOverlay?.spacing?.not_applicable_reason ?? null
+                                    : null
+                                }
                                 highlightBadge={highlightBadge}
                                 isActive={isRowActive}
                                 showDiagnosticNote={isRowActive}

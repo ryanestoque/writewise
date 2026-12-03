@@ -282,14 +282,15 @@ export function TakeHomeActivities({
     pastSheetsToggled ?? (toDoActivities.length === 0 && awaitingReviewActivities.length === 0);
   const focusMeta = practiceFocusKey ? PARENT_CRITERIA_METADATA[practiceFocusKey] : null;
   const resolvedFocusTip =
-    practiceFocusTip ??
-    (practiceFocusKey
-      ? resolveWritingTip({
-          criterion: practiceFocusKey,
-          audience: "parent",
-          seed: childId ?? null,
-        })?.tip ?? focusMeta?.homeTip ?? null
-      : null);
+    practiceFocusTip !== undefined
+      ? practiceFocusTip
+      : (practiceFocusKey
+          ? resolveWritingTip({
+              criterion: practiceFocusKey,
+              audience: "parent",
+              seed: childId ?? null,
+            })?.tip ?? focusMeta?.homeTip ?? null
+          : null);
 
   return (
     <div className="flex flex-col gap-4">
