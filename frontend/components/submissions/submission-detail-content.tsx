@@ -654,7 +654,7 @@ export function SubmissionDetailContent({
           setActiveOverlayCriterion(mapped);
         }
         setCriterionAnnouncement(
-          `${criterionName} selected. Diagnostic guide and coaching tips updated.`
+          `${criterionName} selected. Diagnostic guide and writing tips updated.`
         );
       } else {
         setActiveOverlayCriterion("all");
@@ -1332,7 +1332,7 @@ export function SubmissionDetailContent({
                           )}
                         <p className="leading-relaxed">{activeCriterionInfo.rubricGoal}</p>
                         <p className="text-primary leading-relaxed">
-                          <strong>Tip:</strong> {activeCriterionInfo.coachingTip}
+                          <strong>Writing tip:</strong> {activeCriterionInfo.coachingTip}
                         </p>
                       </AlertDescription>
                     </Alert>
@@ -1533,7 +1533,6 @@ export function SubmissionDetailContent({
                                               : null
                                         }
                                         diagnosticNoteOverride={guide?.rubricGoal ?? null}
-                                        tipLabel="Coaching tip:"
                                         homePracticeTip={guide?.coachingTip ?? null}
                                         onInspect={() => {
                                           handleSelectCriterion(isSelected ? null : c.name);
@@ -1683,7 +1682,6 @@ export function SubmissionDetailContent({
                                               isSpacingNA ? spacingNotApplicableReason : null
                                             }
                                             diagnosticNoteOverride={guide?.rubricGoal ?? null}
-                                            tipLabel="Coaching tip:"
                                             homePracticeTip={guide?.coachingTip ?? null}
                                             onInspect={() => {
                                               handleSelectCriterion(

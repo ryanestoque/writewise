@@ -188,7 +188,7 @@ export default async function Home() {
               <div className={styles.signupRole} data-reveal="signup-card" data-index="1">
                 <h3>For parents</h3>
                 <p>
-                  Follow your child&rsquo;s handwriting milestones, read encouraging coaching tips,
+                  Follow your child&rsquo;s handwriting milestones, read encouraging writing tips,
                   and upload take-home practice worksheets from your phone.
                 </p>
                 <Link href="/signup?role=parent" className={styles.ctaOutlineLight}>

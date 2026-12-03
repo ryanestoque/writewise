@@ -56,7 +56,7 @@ export function CriterionFeedbackRow({
   diagnosticNoteOverride,
   notApplicableNote,
   homePracticeTip,
-  tipLabel = "Home tip:",
+  tipLabel = "Writing tip:",
   isActive = false,
 }: CriterionFeedbackRowProps) {
   const meta = PARENT_CRITERIA_METADATA[criterionKey];

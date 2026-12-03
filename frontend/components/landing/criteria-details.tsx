@@ -111,7 +111,7 @@ export function CriteriaDetails() {
               <p className={styles.ledgerBody}>{body}</p>
             </div>
             <blockquote className={styles.ledgerNote}>
-              <span className={styles.srOnly}>Sample coaching tip: </span>
+              <span className={styles.srOnly}>Sample writing tip: </span>
               &ldquo;{note}&rdquo;
             </blockquote>
           </li>

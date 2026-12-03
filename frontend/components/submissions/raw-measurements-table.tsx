@@ -502,12 +502,12 @@ export function RawMeasurementsTable({
                 </CardContent>
               </Card>
 
-              {/* Inline Mobile & Tablet Coaching Tip when selected (lg:hidden) */}
+              {/* Inline Mobile & Tablet Writing Tip when selected (lg:hidden) */}
               {isSelected && activeCriterionInfo && (
                 <Alert
                   id={inlineId}
                   role="region"
-                  aria-label={`${c.name} coaching tip`}
+                  aria-label={`${c.name} writing tip`}
                   className="lg:hidden rounded-lg bg-primary/5 border-primary/25 p-2.5 text-xs animate-in fade-in-50 duration-150 motion-reduce:animate-none text-left"
                 >
                   <AlertDescription className="flex flex-col gap-1 text-xs text-left [&>p:not(:last-child)]:mb-0">
@@ -516,7 +516,7 @@ export function RawMeasurementsTable({
                       {activeCriterionInfo.rubricGoal}
                     </p>
                     <p className="text-primary leading-snug">
-                      <strong>Tip:</strong> {activeCriterionInfo.coachingTip}
+                      <strong>Writing tip:</strong> {activeCriterionInfo.coachingTip}
                     </p>
                   </AlertDescription>
                 </Alert>

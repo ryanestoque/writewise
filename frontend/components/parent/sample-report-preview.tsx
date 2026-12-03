@@ -309,7 +309,7 @@ export function SampleReportPreview({
                 </div>
               </div>
 
-              {/* Right Column: Example Feedback & Home Tip (flat, border-divided — no nested cards) */}
+              {/* Right Column: Example Feedback & Writing Tip (flat, border-divided — no nested cards) */}
               <TabsContent
                 value={activeCriterion}
                 className="lg:col-span-5 flex flex-col gap-5"
@@ -366,7 +366,7 @@ export function SampleReportPreview({
                   </p>
 
                   <p className="text-sm leading-relaxed text-foreground">
-                    <strong className="font-semibold text-primary">Home tip:</strong>{" "}
+                    <strong className="font-semibold text-primary">Writing tip:</strong>{" "}
                     {currentMeta.homeTip}
                   </p>
                 </div>
