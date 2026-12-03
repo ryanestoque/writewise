@@ -6,6 +6,7 @@ import { TeacherSidebar } from "@/components/teacher-sidebar";
 import { TeacherHeader } from "@/components/teacher-header";
 import { TeacherModalsProvider } from "@/components/teacher-modals-provider";
 import { QueryProvider } from "@/components/providers";
+import { PortalFooter } from "@/components/shared/portal-footer";
 
 export default async function TeacherLayout({
   children,
@@ -62,6 +63,7 @@ export default async function TeacherLayout({
             <div className="flex flex-1 flex-col gap-6 min-w-0 w-full px-4 sm:px-6 py-6 [&:has([data-page-studio])]:py-4 sm:[&:has([data-page-studio])]:py-5">
               {children}
             </div>
+            <PortalFooter audience="teacher" />
           </SidebarInset>
         </SidebarProvider>
       </TeacherModalsProvider>

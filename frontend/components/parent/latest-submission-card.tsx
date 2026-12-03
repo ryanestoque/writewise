@@ -10,6 +10,7 @@ import type { StudentScoreHistoryItem } from "@/lib/hooks/use-dashboard";
 import { normalizeActivityPrompt } from "@/lib/utils/formatters";
 import { BandBadge } from "@/components/shared/band-badge";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { QueryRecovery } from "@/components/shared/query-recovery";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Badge } from "@/components/ui/badge";
@@ -426,6 +427,8 @@ export function LatestSubmissionCard({
           })}
         </CardContent>
       </Card>
+
+      <AssistiveNotice audience="parent" variant="inline" className="px-1" />
 
       {viewDialogMounted && (
         <WorksheetViewDialog

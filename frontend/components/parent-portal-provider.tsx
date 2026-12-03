@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useState, useMemo, useCallback, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   parseParentNotificationTarget,
@@ -10,6 +9,7 @@ import {
 } from "@/lib/notifications/data";
 import { ParentNav } from "@/components/parent-nav";
 import { StudentBadgeScope } from "@/components/badge-section";
+import { PortalFooter } from "@/components/shared/portal-footer";
 import { useLinkedChildren, type LinkedChild } from "@/lib/hooks/use-parent-data";
 
 const EMPTY_LINKED_CHILDREN: LinkedChild[] = [];
@@ -251,31 +251,7 @@ export function ParentPortalProvider({ user, children: pageChildren }: ParentPor
             {pageChildren}
           </StudentBadgeScope>
         </main>
-        <footer className="w-full border-t border-border/60 px-4 sm:px-6 py-4 text-xs text-muted-foreground print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <span>&copy; {new Date().getFullYear()} WriteWise</span>
-            <nav aria-label="Legal and support" className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <Link
-                href="/privacy"
-                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-              >
-                Privacy Policy
-              </Link>
-              <Link
-                href="/terms"
-                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-              >
-                Terms of Service
-              </Link>
-              <a
-                href="mailto:info@writewise.tech"
-                className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-              >
-                Support
-              </a>
-            </nav>
-          </div>
-        </footer>
+        <PortalFooter audience="parent" />
       </div>
 
       {/* Global Parent Modals: Upload, Cursive Guide, & How Scores Work (lazy-mounted on demand) */}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandLogo } from "@/components/brand-logo";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { GrowthStrip } from "@/components/landing/growth-strip";
 import { AssessmentPreview } from "@/components/landing/assessment-preview";
 import { BackToTop } from "@/components/landing/back-to-top";
@@ -268,7 +269,14 @@ export default async function Home() {
           {/* Baseline Bar */}
           <div className={styles.footerBottom}>
             <p className={styles.footerCopy}>
-              &copy; {new Date().getFullYear()} WriteWise (80-4).
+              &copy; {new Date().getFullYear()} WriteWise (80-4).{" "}
+              <AssistiveNotice
+                audience="public"
+                variant="footer"
+                showLink={false}
+                as="span"
+                className="text-[inherit] leading-[inherit] text-current"
+              />
             </p>
             <nav aria-label="Legal" className={styles.footerLegal}>
               <Link href="/privacy">Privacy Policy</Link>

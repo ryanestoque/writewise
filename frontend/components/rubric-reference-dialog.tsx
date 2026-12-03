@@ -18,6 +18,7 @@ import {
   ResponsiveRichOverlayTitle,
 } from "@/components/shared/responsive-rich-overlay";
 import { Separator } from "@/components/ui/separator";
+import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { ChevronsUpDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -550,6 +551,13 @@ export function RubricReferenceDialog({
                 ))}
               </div>
             </section>
+
+            <Separator />
+
+            <AssistiveNotice
+              audience={isParent ? "parent" : "teacher"}
+              variant="rubric"
+            />
           </div>
         </div>
       </ResponsiveRichOverlayContent>
