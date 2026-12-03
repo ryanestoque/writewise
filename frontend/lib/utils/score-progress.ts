@@ -25,7 +25,7 @@ export function formatScoreDifference(delta: number) {
 
 export function getScoreProgressSupportNote(delta: number): string | null {
   if (getScoreProgressDirection(delta) === "lower") {
-    return "Longer words or new sentences can dip scores briefly — steady practice builds consistency.";
+    return "Longer words or new sentences can dip scores briefly. Steady practice builds consistency.";
   }
   return null;
 }

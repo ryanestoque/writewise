@@ -732,7 +732,7 @@ function UploadFlow({
                       variant="ghost"
                       size="sm"
                       onClick={() => setStep(s.step as Step)}
-                      aria-label={`${s.label} — Step ${s.step}, completed`}
+                      aria-label={`${s.label}, Step ${s.step}, completed`}
                       className="group h-auto shrink min-w-0 justify-start gap-1.5 sm:gap-2 p-1 -m-1 hover:bg-muted/80 text-left font-normal"
                     >
                       <div

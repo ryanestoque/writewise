@@ -271,6 +271,7 @@ General writing rules:
 - Name things by what the person controls, not backend structure: "Upload a photo," not "Create submission."
 - A button's label matches the confirmation it produces: "Submit" → "Submitted."
 - Errors state what happened and how to fix it — never vague, never apologetic.
+- No em dashes (`—`) in user-facing UI copy, diagnostic notes, tooltips, or labels. Use periods, commas, or colons instead (reserve standalone `"—"` strictly for empty numeric/score cells).
 
 ### 8.2 Diagnostic Note Voice
 
@@ -281,42 +282,42 @@ Twenty template notes — five criteria × four bands:
 **Letter Formation**
 | Band | Note |
 |---|---|
-| Needs Improvement | Several letters aren't fully formed yet — tracing practice on individual letters usually helps build this up. |
-| Developing | Letter shapes are taking form but still inconsistent — regular practice should smooth this out over the next few activities. |
-| Satisfactory | Most letters are well-formed with only minor inconsistencies — steady practice will sharpen the remaining details. |
-| Excellent | Letters are consistently well-formed across the page — a strong, reliable foundation. |
+| Needs Improvement | Several letters aren't fully formed yet. Tracing practice on individual letters usually helps build this up. |
+| Developing | Letter shapes are taking form but still inconsistent. Regular practice should smooth this out over the next few activities. |
+| Satisfactory | Most letters are well-formed with only minor inconsistencies. Steady practice will sharpen the remaining details. |
+| Excellent | Letters are consistently well-formed across the page, showing a strong, reliable foundation. |
 
 **Spacing**
 | Band | Note |
 |---|---|
-| Needs Improvement | Spacing between letters and words varies a lot — practicing with spacing guides can help build a steadier rhythm. |
-| Developing | Spacing is becoming more even but still uneven in places — continued practice should even this out. |
-| Satisfactory | Spacing is mostly even and easy to read — small refinements will make it even more consistent. |
-| Excellent | Spacing is even and consistent throughout — this makes the writing easy to read at a glance. |
+| Needs Improvement | Spacing between letters and words varies a lot. Practicing with spacing guides can help build a steadier rhythm. |
+| Developing | Spacing is becoming more even but still uneven in places. Continued practice should even this out. |
+| Satisfactory | Spacing is mostly even and easy to read. Small refinements will make it even more consistent. |
+| Excellent | Spacing is even and consistent throughout, which makes the writing easy to read at a glance. |
 
 **Slant**
 | Band | Note |
 |---|---|
-| Needs Improvement | Letter slant varies noticeably across the page — slower, more deliberate strokes often help even this out. |
-| Developing | Slant is becoming more consistent but still shifts in places — this typically steadies with more practice. |
-| Satisfactory | Slant is mostly consistent with only slight variation — a good sign of developing pen control. |
-| Excellent | Slant is consistent throughout the page — a clear sign of strong pen control. |
+| Needs Improvement | Letter slant varies noticeably across the page. Slower, more deliberate strokes often help even this out. |
+| Developing | Slant is becoming more consistent but still shifts in places. This typically steadies with more practice. |
+| Satisfactory | Slant is mostly consistent with only slight variation, which is a good sign of developing pen control. |
+| Excellent | Slant is consistent throughout the page, a clear sign of strong pen control. |
 
 **Baseline Alignment**
 | Band | Note |
 |---|---|
-| Needs Improvement | Letters drift above or below the line often — practicing on lined paper with a visible baseline can help. |
-| Developing | Letters are staying closer to the baseline but still drift in places — this usually improves with continued practice. |
-| Satisfactory | Letters mostly sit on the baseline with only occasional drift — a solid sign of control. |
-| Excellent | Letters consistently sit on the baseline throughout — strong control of line placement. |
+| Needs Improvement | Letters drift above or below the line often. Practicing on lined paper with a visible baseline can help. |
+| Developing | Letters are staying closer to the baseline but still drift in places. This usually improves with continued practice. |
+| Satisfactory | Letters mostly sit on the baseline with only occasional drift, a solid sign of control. |
+| Excellent | Letters consistently sit on the baseline throughout, showing strong control of line placement. |
 
 **Size Consistency**
 | Band | Note |
 |---|---|
-| Needs Improvement | Letter sizes vary a lot across the page — practicing within guided size boxes can help even this out. |
-| Developing | Letter sizes are becoming more even but still vary in places — this typically steadies with more practice. |
-| Satisfactory | Letter sizes are mostly consistent with minor variation — small refinements will make this even steadier. |
-| Excellent | Letter sizes are consistent throughout the page — a strong, steady hand. |
+| Needs Improvement | Letter sizes vary a lot across the page. Practicing within guided size boxes can help even this out. |
+| Developing | Letter sizes are becoming more even but still vary in places. This typically steadies with more practice. |
+| Satisfactory | Letter sizes are mostly consistent with minor variation. Small refinements will make this even steadier. |
+| Excellent | Letter sizes are consistent throughout the page, showing a strong, steady hand. |
 
 ### 8.3 Empty States
 
@@ -341,7 +342,7 @@ A unified `/signup` view sharing the atmospheric handwriting background (`Handwr
   - *Password:* Minimum 10 characters with live validity indicator (`CheckIcon` + emerald token).
   - *Confirm Password:* Real-time matching feedback ("Passwords match" / "Does not match").
 - **Verification & Confirmation State (In-Card):**
-  - Success message: "Check your email — We sent a confirmation link to [email]."
+  - Success message: "Check your email: We sent a confirmation link to [email]."
   - Explanatory note: "Please click the link in your email to verify your account. Once verified, you can sign in to WriteWise."
   - Resend CTA: Cooldown timer button (60s countdown) with rate-limit protection.
   - Escape hatch: "Entered the wrong email? Use a different email."
@@ -366,7 +367,7 @@ The public `/` route introduces cursive assessment to teachers and parents befor
 
 ### 8.6 Assistive-Tool Disclosure
 
-WriteWise discloses that it is an assistive diagnostic tool—not a replacement for teacher judgment—through a single shared component (`frontend/components/shared/assistive-notice.tsx`) and shared portal footer (`frontend/components/shared/portal-footer.tsx`), rather than persistent warning banners:
+WriteWise discloses that it is an assistive diagnostic tool, not a replacement for teacher judgment, through a single shared component (`frontend/components/shared/assistive-notice.tsx`) and shared portal footer (`frontend/components/shared/portal-footer.tsx`), rather than persistent warning banners:
 
 - **Point of decision (`variant="inline"`):** Quiet muted caption (`text-xs text-muted-foreground leading-relaxed`, no alert box or decorative icon) directly below calibrated `Skill breakdown` cards in teacher submission review (`SubmissionDetailContent`), inside the gradebook assessment card (`WorkGradeSheet`), in the batch release confirmation (`BatchReleaseDialog`), and below parent feedback breakdowns (`LatestSubmissionCard`, `WorksheetViewDialog`). Links to `/terms#assessment` via `"How assessments work"`.
 - **Reference (`variant="rubric"`):** Concise explanatory footer inside the shared `RubricReferenceDialog` (role-adapted for teachers vs. parents) and inside the calibrated `ScoreSourceIndicator` tooltip.

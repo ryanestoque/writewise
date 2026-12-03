@@ -7,17 +7,17 @@ export type AssistiveNoticeVariant = "inline" | "rubric" | "footer";
 const COPY: Record<AssistiveNoticeAudience, Record<AssistiveNoticeVariant, string>> = {
   teacher: {
     inline:
-      "WriteWise is an assistive diagnostic tool—review results alongside your professional judgment.",
+      "WriteWise is an assistive diagnostic tool. Review results alongside your professional judgment.",
     rubric:
-      "WriteWise is an assistive diagnostic tool and does not replace educator judgment. Photo quality, handwriting style, and model limitations can affect automated measurements—review results in classroom context.",
-    footer: "Assistive diagnostic tool—supports, not replaces, teacher judgment.",
+      "WriteWise is an assistive diagnostic tool and does not replace educator judgment. Photo quality, handwriting style, and model limitations can affect automated measurements, so review results in classroom context.",
+    footer: "Assistive diagnostic tool: supports, not replaces, teacher judgment.",
   },
   parent: {
     inline:
-      "WriteWise is a practice aid to highlight handwriting skills—your child’s teacher guides their overall progress.",
+      "WriteWise is a practice aid to highlight handwriting skills. Your child’s teacher guides their overall progress.",
     rubric:
-      "WriteWise is a practice aid to help spot handwriting skills at home—it does not replace your child’s teacher. Photo quality and handwriting style can affect automated readings, and your child’s teacher guides their overall progress.",
-    footer: "Practice aid for cursive handwriting—your child’s teacher guides overall progress.",
+      "WriteWise is a practice aid to help spot handwriting skills at home; it does not replace your child’s teacher. Photo quality and handwriting style can affect automated readings, and your child’s teacher guides their overall progress.",
+    footer: "Practice aid for cursive handwriting. Your child’s teacher guides overall progress.",
   },
   public: {
     inline:

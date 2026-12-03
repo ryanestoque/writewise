@@ -177,7 +177,7 @@ export function ActivityReleaseGradePreview({
           <ul className="list-inside list-disc">
             {inventory.uncovered.map((student) => (
               <li key={student.id}>
-                {student.full_name} —{" "}
+                {student.full_name}:{" "}
                 {student.section_id ? "Gradebook entry unavailable" : "No section"}
               </li>
             ))}

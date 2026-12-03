@@ -224,7 +224,7 @@ def generate_diagnostic_overlay(raw_output: dict[str, Any]) -> dict[str, Any]:
         weakest = max(attention_counts, key=lambda k: attention_counts[k])
         total_attention = sum(attention_counts.values())
         spacing_not_applicable_reason = (
-            "Single-word sample — no word spacing to evaluate"
+            "Single-word sample: no word spacing to evaluate"
             if total_words > 0 and len(spacing_annotations) == 0
             else None
         )

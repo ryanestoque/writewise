@@ -91,7 +91,7 @@ def evaluate_slant(
             diff_str = round(diff, 1)
             med_str = round(line_median, 1)
             note_msg = (
-                f"Irregular slant ({angle}°) — deviates by {diff_str}° from line slant ({med_str}°)"
+                f"Irregular slant ({angle}°): deviates by {diff_str}° from line slant ({med_str}°)"
             )
             return ("needs_attention", vector, note_msg)
         return "normal", vector, f"Acceptable slant ({angle}°)"
@@ -112,10 +112,10 @@ def evaluate_letter_formation(score: float | None) -> tuple[Severity, str, str]:
         return (
             "needs_attention",
             "developing",
-            f"Developing formation ({rounded}/100) — practice stroke loops",
+            f"Developing formation ({rounded}/100): practice stroke loops",
         )
     return (
         "needs_attention",
         "needs_improvement",
-        f"Needs improvement ({rounded}/100) — guided tracing recommended",
+        f"Needs improvement ({rounded}/100): guided tracing recommended",
     )

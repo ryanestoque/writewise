@@ -129,7 +129,7 @@ export function TeacherSidebar({ user, pendingSubmissionsCount }: TeacherSidebar
                   aria-label="WriteWise Dashboard"
                 />
               }
-              tooltip="WriteWise — Teacher Dashboard"
+              tooltip="WriteWise: Teacher Dashboard"
               className="h-12 px-2 py-0 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center"
             >
               {/* Collapsed Icon: centered mark in rail mode */}

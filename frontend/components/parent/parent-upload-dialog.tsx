@@ -112,7 +112,7 @@ const UPLOAD_STAGES = [
   },
   {
     title: "Sending to teacher…",
-    detail: "Almost done—saving this worksheet for teacher review.",
+    detail: "Almost done. Saving this worksheet for teacher review.",
   },
 ] as const;
 
@@ -437,7 +437,7 @@ function ParentUploadFlow({
       },
       {
         onSuccess: () => {
-          toast.add({ type: "success", title: "Photo received — your teacher reviews every result before you see it." });
+          toast.add({ type: "success", title: "Photo received. Your teacher reviews every result before you see it." });
           // Invalidate parent queries so progress page immediately updates
           queryClient.invalidateQueries({
             queryKey: ["parent-child-latest-scores"],
@@ -517,7 +517,7 @@ function ParentUploadFlow({
           ? "Photo needs attention. Review the feedback before trying again."
           : "Sending and checking your worksheet photo";
       case 5:
-        return "Photo sent—waiting for teacher review";
+        return "Photo sent, waiting for teacher review";
       default:
         return "";
     }
@@ -588,7 +588,7 @@ function ParentUploadFlow({
                           variant="ghost"
                           size="sm"
                           onClick={() => setStep(s.step as Step)}
-                          aria-label={`${s.label} — Step ${stepNumber}${isCompleted ? ", completed" : ""}`}
+                          aria-label={`${s.label}, Step ${stepNumber}${isCompleted ? ", completed" : ""}`}
                           className="group h-auto min-w-0 min-h-11 sm:min-h-9 p-1 -m-1 rounded-lg justify-start text-left cursor-pointer touch-manipulation hover:bg-muted/80"
                         >
                           <span
@@ -884,7 +884,7 @@ function ParentUploadFlow({
                   >
                     <CheckCircle2Icon className="text-primary" aria-hidden="true" />
                     <AlertDescription className="text-xs text-foreground/90">
-                      <strong>New attempt</strong> — earlier photos stay saved in history.
+                      <strong>New attempt:</strong> earlier photos stay saved in history.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1143,7 +1143,7 @@ function ParentUploadFlow({
                   >
                     <CheckCircle2Icon className="text-primary" aria-hidden="true" />
                     <AlertDescription className="text-xs text-foreground/90">
-                      <strong>New attempt</strong> — earlier photos stay saved in history.
+                      <strong>New attempt:</strong> earlier photos stay saved in history.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1299,7 +1299,7 @@ function ParentUploadFlow({
 
                 <EmptyHeader className="max-w-sm gap-1.5">
                   <EmptyTitle className="text-base sm:text-lg font-semibold text-foreground tracking-tight font-heading">
-                    Photo received—waiting for teacher review
+                    Photo received, waiting for teacher review
                   </EmptyTitle>
                   <EmptyDescription className="text-sm text-muted-foreground leading-relaxed">
                     The cursive sample for{" "}

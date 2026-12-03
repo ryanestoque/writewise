@@ -176,7 +176,7 @@ const scoringBands: ScoringBandItem[] = [
     containerClass: "border-band-2/30 bg-band-2/10",
     badgeClass: "border-band-2/30 text-band-2-text",
     desc: "Recognizable cursive structure with noticeable letterform irregularities, midline drift, or fluctuating slant.",
-    parentDesc: "Actively building cursive muscle memory — letter shapes are coming together and will steady with practice.",
+    parentDesc: "Actively building cursive muscle memory. Letter shapes are coming together and will steady with practice.",
   },
   {
     band: "Needs Improvement",
@@ -186,7 +186,7 @@ const scoringBands: ScoringBandItem[] = [
     containerClass: "border-band-1/30 bg-band-1/10",
     badgeClass: "border-band-1/30 text-band-1-text",
     desc: "Frequent print-cursive hybrid strokes, disconnected joins, erratic slant angles, or significant baseline drift.",
-    parentDesc: "Starting out with basic cursive strokes and letter joins — guided tracing and slow practice help most here.",
+    parentDesc: "Starting out with basic cursive strokes and letter joins. Guided tracing and slow practice help most here.",
   },
 ];
 

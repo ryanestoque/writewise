@@ -369,7 +369,7 @@ function LoginForm() {
   // Handle ?confirmed=true toast
   useEffect(() => {
     if (searchParams.get("confirmed") === "true") {
-      toast.add({ type: "success", title: "Email confirmed — sign in to continue." });
+      toast.add({ type: "success", title: "Email confirmed. Sign in to continue." });
       router.replace("/login");
     }
   }, [searchParams, router]);

@@ -221,7 +221,7 @@ function SignUpForm() {
 
         if (authErr.code === "weak_password") {
           const msg =
-            "Choose a stronger password — avoid common words or breached passwords.";
+            "Choose a stronger password. Avoid common words or breached passwords.";
           setFieldErrors({ password: msg });
           requestAnimationFrame(() => passwordInputRef.current?.focus());
         } else if (isRateLimitAuthError(authErr)) {
@@ -371,7 +371,7 @@ function SignUpForm() {
                 <p className="opacity-90">
                   {role === "teacher"
                     ? "Once verified, sign in to create your class roster and activities."
-                    : "Once verified, sign in—your child’s teacher will link your account to their student record."}
+                    : "Once verified, sign in. Your child’s teacher will link your account to their student record."}
                 </p>
                 <p className="text-xs opacity-80">
                   Already registered with this email? Sign in below with your

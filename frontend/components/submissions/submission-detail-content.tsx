@@ -837,7 +837,7 @@ export function SubmissionDetailContent({
       (submission.manual_score && submission.manual_score.spacing_band == null) ||
       (measurement && measurement.word_spacing_mean == null && measurement.raw_output != null)
     ) {
-      return "Single-word sample — no word spacing to evaluate";
+      return "Single-word sample: no word spacing to evaluate";
     }
     return null;
   }, [

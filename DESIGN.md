@@ -295,4 +295,5 @@ WriteWise enforces a one-concept, one-noun vocabulary across both Teacher and Pa
 - **Don't** use generic AI "sparkle" or "magic" icons (`Sparkles`, `Wand2`, `Sparkle`). Use grounded domain icons representing real measurements and pedagogy.
 - **Don't** use Lucide icons for non-interactable elements like headers, pill badges, and stat cards.
 - **Don't** apply `max-w-*` or `container` width limits to portal layout wrappers or page roots—pages must never clamp or shift width across routes.
+- **Don't** use em dashes (`—`) in user-facing UI copy, diagnostic notes, tooltips, or labels. Use periods, commas, or colons instead (reserve standalone `"—"` strictly for empty numeric/score cells).
 

@@ -60,7 +60,7 @@ export const CV_BENCHMARK_RANGES = {
 export const PARENT_BAND_EXPLANATIONS: Record<ScoreBand, string> = {
   excellent: "Consistent letter shapes, spacing, and alignment on this worksheet.",
   satisfactory: "Solid cursive foundation with small areas to refine during practice.",
-  developing: "Actively learning and building muscle memory — a normal, healthy stage in cursive.",
+  developing: "Actively learning and building muscle memory, which is a normal, healthy stage in cursive.",
   needs_improvement: "Working on basic letter shapes and pencil control with guided practice.",
 };
 
@@ -203,53 +203,53 @@ export const DIAGNOSTIC_NOTES: Record<
 > = {
   letter_formation: {
     needs_improvement:
-      "Several letters aren't fully formed yet — tracing practice on individual letters usually helps build this up.",
+      "Several letters aren't fully formed yet. Tracing practice on individual letters usually helps build this up.",
     developing:
-      "Letter shapes are taking form but still inconsistent — regular practice should smooth this out over the next few activities.",
+      "Letter shapes are taking form but still inconsistent. Regular practice should smooth this out over the next few activities.",
     satisfactory:
-      "Most letters are well-formed with only minor inconsistencies — steady practice will sharpen the remaining details.",
+      "Most letters are well-formed with only minor inconsistencies. Steady practice will sharpen the remaining details.",
     excellent:
-      "Letters are consistently well-formed across the page — a strong, reliable foundation.",
+      "Letters are consistently well-formed across the page, showing a strong, reliable foundation.",
   },
   spacing: {
     needs_improvement:
-      "Spacing between letters and words varies a lot — practicing with spacing guides can help build a steadier rhythm.",
+      "Spacing between letters and words varies a lot. Practicing with spacing guides can help build a steadier rhythm.",
     developing:
-      "Spacing is becoming more even but still uneven in places — continued practice should even this out.",
+      "Spacing is becoming more even but still uneven in places. Continued practice should even this out.",
     satisfactory:
-      "Spacing is mostly even and easy to read — small refinements will make it even more consistent.",
+      "Spacing is mostly even and easy to read. Small refinements will make it even more consistent.",
     excellent:
-      "Spacing is even and consistent throughout — this makes the writing easy to read at a glance.",
+      "Spacing is even and consistent throughout, which makes the writing easy to read at a glance.",
   },
   slant: {
     needs_improvement:
-      "Letter slant varies noticeably across the page — slower, more deliberate strokes often help even this out.",
+      "Letter slant varies noticeably across the page. Slower, more deliberate strokes often help even this out.",
     developing:
-      "Slant is becoming more consistent but still shifts in places — this typically steadies with more practice.",
+      "Slant is becoming more consistent but still shifts in places. This typically steadies with more practice.",
     satisfactory:
-      "Slant is mostly consistent with only slight variation — a good sign of developing pen control.",
+      "Slant is mostly consistent with only slight variation, which is a good sign of developing pen control.",
     excellent:
-      "Slant is consistent throughout the page — a clear sign of strong pen control.",
+      "Slant is consistent throughout the page, a clear sign of strong pen control.",
   },
   baseline_alignment: {
     needs_improvement:
-      "Letters drift above or below the line often — practicing on lined paper with a visible baseline can help.",
+      "Letters drift above or below the line often. Practicing on lined paper with a visible baseline can help.",
     developing:
-      "Letters are staying closer to the baseline but still drift in places — this usually improves with continued practice.",
+      "Letters are staying closer to the baseline but still drift in places. This usually improves with continued practice.",
     satisfactory:
-      "Letters mostly sit on the baseline with only occasional drift — a solid sign of control.",
+      "Letters mostly sit on the baseline with only occasional drift, a solid sign of control.",
     excellent:
-      "Letters consistently sit on the baseline throughout — strong control of line placement.",
+      "Letters consistently sit on the baseline throughout, showing strong control of line placement.",
   },
   size_consistency: {
     needs_improvement:
-      "Letter sizes vary a lot across the page — practicing within guided size boxes can help even this out.",
+      "Letter sizes vary a lot across the page. Practicing within guided size boxes can help even this out.",
     developing:
-      "Letter sizes are becoming more even but still vary in places — this typically steadies with more practice.",
+      "Letter sizes are becoming more even but still vary in places. This typically steadies with more practice.",
     satisfactory:
-      "Letter sizes are mostly consistent with minor variation — small refinements will make this even steadier.",
+      "Letter sizes are mostly consistent with minor variation. Small refinements will make this even steadier.",
     excellent:
-      "Letter sizes are consistent throughout the page — a strong, steady hand.",
+      "Letter sizes are consistent throughout the page, showing a strong, steady hand.",
   },
 };
 

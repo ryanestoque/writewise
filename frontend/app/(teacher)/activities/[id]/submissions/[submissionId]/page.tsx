@@ -144,7 +144,7 @@ export default function SubmissionDetailPage({
   // Synchronize document title for browser tab identification
   useEffect(() => {
     if (submission?.student?.full_name) {
-      const targetPrompt = activity?.target_text ? ` — "${activity.target_text}"` : "";
+      const targetPrompt = activity?.target_text ? `: "${activity.target_text}"` : "";
       document.title = `${submission.student.full_name}${targetPrompt} | WriteWise`;
     } else {
       document.title = "Submission Assessment | WriteWise";

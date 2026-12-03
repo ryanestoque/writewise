@@ -226,6 +226,7 @@ def test_single_word_sets_spacing_not_applicable_reason():
     assert overlay["spacing"]["annotations"] == []
     assert overlay["spacing"]["not_applicable_reason"] is not None
     assert "Single-word" in overlay["spacing"]["not_applicable_reason"]
+    assert "\u2014" not in overlay["spacing"]["not_applicable_reason"]
 
 
 def test_multi_word_has_no_spacing_not_applicable_reason():

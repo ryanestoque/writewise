@@ -596,7 +596,7 @@ export function ManualRubricEntryForm({
           if (autoAdvance && canGoNext && onAdvanceNext) {
             toast.add({
               type: "success",
-              title: "Rubric recorded — advancing to next student",
+              title: "Rubric recorded. Advancing to next student",
               timeout: 6000,
               actionProps: onNavigateBack
                 ? {
@@ -1174,7 +1174,7 @@ export function ManualRubricEntryForm({
                     </p>
                     {currentCriterion.key === "spacing_band" && isSingleWordMeasurement && (
                       <p className="text-[11px] text-primary mt-1 font-medium">
-                        No inter-word gaps detected — N/A recommended
+                        No inter-word gaps detected (N/A recommended)
                       </p>
                     )}
                   </div>
@@ -1385,7 +1385,7 @@ export function ManualRubricEntryForm({
                     </FieldLegend>
                     {criterion.key === "spacing_band" && isSingleWordMeasurement && (
                       <span className="text-[11px] text-primary font-medium">
-                        No inter-word gaps detected — N/A recommended
+                        No inter-word gaps detected (N/A recommended)
                       </span>
                     )}
                   </div>

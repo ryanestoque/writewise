@@ -60,6 +60,7 @@ def test_evaluate_slant():
     assert sev == "needs_attention"
     assert "irregular slant" in note.lower()
     assert "deviates" in note.lower()
+    assert "\u2014" not in note
 
     # Normal word on high variance line
     sev, vector, note = evaluate_slant(
@@ -77,3 +78,9 @@ def test_evaluate_letter_formation():
     sev, band, note = evaluate_letter_formation(45.0)
     assert sev == "needs_attention"
     assert band == "developing"
+    assert "\u2014" not in note
+
+    sev, band, note = evaluate_letter_formation(20.0)
+    assert sev == "needs_attention"
+    assert band == "needs_improvement"
+    assert "\u2014" not in note

@@ -653,7 +653,7 @@ function CompactWorksheetRow({
 
         {hasRejectedLatestRetake && (
           <p className="text-xs text-warning-foreground font-medium">
-            Latest retake wasn&apos;t clear enough — your earlier photo is kept on file.
+            Latest retake wasn&apos;t clear enough, so your earlier photo is kept on file.
           </p>
         )}
       </ItemContent>
