@@ -1,7 +1,6 @@
 """Stem lean and within-word orientation spread (CV_PIPELINE section 6.1).
 
-Straight edge segments are evidence of stem orientation, not recognized letters
-or independent pen strokes. Unsupported crops deliberately have no angle.
+Paired ink edges support a stem centerline. Unsupported crops have no angle.
 """
 
 from dataclasses import dataclass
@@ -12,10 +11,19 @@ import numpy as np
 from app.cv.features.utils import get_ink_mask
 from app.cv.tracing import suppress_guidelines_preserving_strokes
 
-SLANT_METHOD = "lsd_stems_v2"
+SLANT_METHOD = "lsd_paired_stems_v3"
 _UNIT_PIXELS = 64.0
-_MIN_STEM_HEIGHT = 0.60 * _UNIT_PIXELS
+_MIN_STEM_HEIGHT = 0.50 * _UNIT_PIXELS
+_MAX_STEM_WIDTH = 0.32 * _UNIT_PIXELS
+_MAX_EDGE_ANGLE_DIFFERENCE_DEG = 8.0
+_DIAGONAL_LEAN_DEG = 25.0
+_MIN_DIAGONAL_STEM_HEIGHT = 0.65 * _UNIT_PIXELS
+_STEEP_LEAN_DEG = 35.0
+_MIN_STEEP_STEM_HEIGHT = 0.85 * _UNIT_PIXELS
+_MAX_STEM_GAP = 0.20 * _UNIT_PIXELS
 _PADDING = 8
+
+_Segment = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -23,8 +31,90 @@ class SlantEstimate:
     angle_deg: float | None
     std_deg: float | None
     segment_count: int
-    # Accepted segments in original crop coordinates, available for local inspection.
-    segments: tuple[tuple[float, float, float, float], ...] = ()
+    # Accepted stem centerlines in original crop coordinates.
+    segments: tuple[_Segment, ...] = ()
+
+
+@dataclass(frozen=True)
+class _StemEdge:
+    top_x: float
+    top_y: float
+    bottom_x: float
+    bottom_y: float
+    angle_deg: float
+
+    def x_at(self, y: float) -> float:
+        return self.top_x + (self.bottom_x - self.top_x) * (
+            (y - self.top_y) / (self.bottom_y - self.top_y)
+        )
+
+
+def _lean_deg(dx: float, height: float, reference_perpendicular_deg: float) -> float:
+    angle = float(np.degrees(np.arctan2(dx, height))) - reference_perpendicular_deg + 90.0
+    return (angle + 90.0) % 180.0 - 90.0
+
+
+def _pair_stem_edges(
+    left: _StemEdge,
+    right: _StemEdge,
+    ink: np.ndarray,
+    reference_perpendicular_deg: float,
+) -> _Segment | None:
+    top = max(left.top_y, right.top_y)
+    bottom = min(left.bottom_y, right.bottom_y)
+    height = bottom - top
+    if height < _MIN_STEM_HEIGHT:
+        return None
+    if abs(left.angle_deg - right.angle_deg) > _MAX_EDGE_ANGLE_DIFFERENCE_DEG:
+        return None
+
+    left_top, left_bottom = left.x_at(top), left.x_at(bottom)
+    right_top, right_bottom = right.x_at(top), right.x_at(bottom)
+    top_width, bottom_width = right_top - left_top, right_bottom - left_bottom
+    if min(top_width, bottom_width) < 1 or max(top_width, bottom_width) > _MAX_STEM_WIDTH:
+        return None
+
+    top_x = (left_top + right_top) / 2
+    bottom_x = (left_bottom + right_bottom) / 2
+    angle = _lean_deg(top_x - bottom_x, height, reference_perpendicular_deg)
+    if abs(angle) > _DIAGONAL_LEAN_DEG and height < _MIN_DIAGONAL_STEM_HEIGHT:
+        return None
+    if abs(angle) > _STEEP_LEAN_DEG and height < _MIN_STEEP_STEM_HEIGHT:
+        return None
+
+    # Check the ribbon between the edges so adjacent strokes cannot pair across paper.
+    rows = np.linspace(top, bottom, 7)
+    left_samples = np.linspace(left_top, left_bottom, 7)
+    widths = np.linspace(top_width, bottom_width, 7)
+    columns = left_samples[:, None] + widths[:, None] * np.array([0.25, 0.50, 0.75])
+    if np.mean(ink[np.rint(rows).astype(int)[:, None], np.rint(columns).astype(int)]) < 0.75:
+        return None
+    return top_x, top, bottom_x, bottom
+
+
+def _join_split_stems(centerlines: list[_Segment], ink: np.ndarray) -> list[_Segment]:
+    stems: list[_Segment] = []
+    for top_x, top_y, bottom_x, bottom_y in sorted(centerlines, key=lambda line: line[1]):
+        for index, (start_x, start_y, end_x, end_y) in enumerate(stems):
+            gap = top_y - end_y
+            if not 0 <= gap <= _MAX_STEM_GAP:
+                continue
+            earlier_slope = (end_x - start_x) / (end_y - start_y)
+            new_slope = (bottom_x - top_x) / (bottom_y - top_y)
+            if abs(earlier_slope - new_slope) > 0.08:
+                continue
+            if abs(end_x + earlier_slope * gap - top_x) > 2:
+                continue
+            # A crossbar can interrupt the edges while the center of the stroke remains ink.
+            samples = max(2, round(gap) + 1)
+            xs = np.rint(np.linspace(end_x, top_x, samples)).astype(int)
+            ys = np.rint(np.linspace(end_y, top_y, samples)).astype(int)
+            if ink[ys, xs].all():
+                stems[index] = (start_x, start_y, bottom_x, bottom_y)
+                break
+        else:
+            stems.append((top_x, top_y, bottom_x, bottom_y))
+    return stems
 
 
 def analyze_word_slant(
@@ -35,12 +125,12 @@ def analyze_word_slant(
     guideline_rows: tuple[int, ...] = (),
     ink_is_light: bool | None = None,
 ) -> SlantEstimate:
-    """Measure sustained stem edges and their length-weighted angular spread.
+    """Measure supported stem centerlines and their length-weighted angular spread.
 
     The pipeline supplies printed guideline height and known ink polarity.
     Standalone callers may omit them; ink height then supplies a fallback scale.
     Positive lean is forward/right relative to the reference perpendicular.
-    Spread describes detected stem edges, not all letters or a confidence interval.
+    Spread describes the detected stem centerlines.
     """
     unavailable = SlantEstimate(None, None, 0)
     if binary_crop is None or binary_crop.size == 0:
@@ -82,26 +172,55 @@ def analyze_word_slant(
     detected = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD).detect(normalized)[0]
     if detected is None:
         return unavailable
-    angles, weights, segments = [], [], []
-    for x1, y1, x2, y2 in detected.reshape(-1, 4):
-        if y1 > y2:
+    left_edges: list[_StemEdge] = []
+    right_edges: list[_StemEdge] = []
+    for line in detected.reshape(-1, 4):
+        x1, y1, x2, y2 = map(float, line)
+        # LSD orients edges by their gradient. With light ink the left and right
+        # edges of the same stroke run in opposite directions.
+        edges = left_edges if y1 < y2 else right_edges
+        if y2 < y1:
             x1, x2, y1, y2 = x2, x1, y2, y1
-        vertical_span = float(y2 - y1)
+        vertical_span = y2 - y1
         if vertical_span < _MIN_STEM_HEIGHT:
             continue
-        angle = float(np.degrees(np.arctan2(float(x1 - x2), vertical_span)))
-        angle -= reference_perpendicular_deg - 90.0
-        angle = (angle + 90.0) % 180.0 - 90.0
-        if abs(angle) > 45:
+        angle = _lean_deg(x1 - x2, vertical_span, reference_perpendicular_deg)
+        if abs(angle) <= 45:
+            edges.append(_StemEdge(x1, y1, x2, y2, angle))
+
+    # Area and linear resizing spread narrow ink strokes across adjacent pixels.
+    ink = normalized >= 96
+    candidates: list[tuple[float, int, int, _Segment]] = []
+    for left_index, left in enumerate(left_edges):
+        for right_index, right in enumerate(right_edges):
+            centerline = _pair_stem_edges(left, right, ink, reference_perpendicular_deg)
+            if centerline is not None:
+                candidates.append(
+                    (centerline[3] - centerline[1], left_index, right_index, centerline)
+                )
+
+    # Prefer the longest corroborated overlap, using each edge once.
+    used_left: set[int] = set()
+    used_right: set[int] = set()
+    centerlines: list[_Segment] = []
+    for _, left_index, right_index, centerline in sorted(
+        candidates, key=lambda candidate: candidate[0], reverse=True
+    ):
+        if left_index in used_left or right_index in used_right:
             continue
-        angles.append(angle)
-        weights.append(vertical_span)
-        segments.append(tuple(float((v - _PADDING) / scale) for v in (x1, y1, x2, y2)))
-    if not angles:
+        used_left.add(left_index)
+        used_right.add(right_index)
+        centerlines.append(centerline)
+    if not centerlines:
         return unavailable
+
+    stems = _join_split_stems(centerlines, ink)
+    weights = [y2 - y1 for _, y1, _, y2 in stems]
+    angles = [_lean_deg(x1 - x2, y2 - y1, reference_perpendicular_deg) for x1, y1, x2, y2 in stems]
+    segments = tuple(tuple((value - _PADDING) / scale for value in stem) for stem in stems)
     lean = float(np.average(angles, weights=weights))
     spread = float(np.sqrt(np.average((np.asarray(angles) - lean) ** 2, weights=weights)))
-    return SlantEstimate(round(lean, 1), round(spread, 1), len(angles), tuple(segments))
+    return SlantEstimate(round(lean, 1), round(spread, 1), len(stems), segments)
 
 
 def compute_word_slant(

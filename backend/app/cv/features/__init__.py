@@ -4,7 +4,7 @@ from typing import List
 
 import numpy as np
 
-from app.cv.features.baseline import compute_baseline_deviation
+from app.cv.features.baseline import measure_word_baseline
 from app.cv.features.size import compute_size_ratio
 from app.cv.features.slant import SLANT_METHOD, analyze_word_slant
 from app.cv.features.spacing import calc_stats, compute_spacing_metrics
@@ -50,6 +50,7 @@ def extract_features(
     for line in segmentation.lines:
         words_in_line: List[WordMeasurement] = []
         unit_height = max(1.0, float(line.baseline_y - line.midline_y))
+        binary_through_line = deskew.binary[: line.row_band[1]]
 
         for word in line.words:
             # §6.1 Slant
@@ -69,11 +70,11 @@ def extract_features(
                     all_slant_spreads.append(slant.std_deg)
 
             # §6.3 Baseline Deviation
-            base_dev, measured_base_y = compute_baseline_deviation(
+            base_dev, measured_base_y = measure_word_baseline(
+                binary_image=binary_through_line,
                 word_bbox=word.bbox,
                 baseline_y=line.baseline_y,
                 unit_height=unit_height,
-                binary_crop=word.binary_crop,
             )
             all_baseline_devs.append(base_dev)
 
@@ -121,7 +122,10 @@ def extract_features(
     word_spacing_metric, letter_spacing_metric = compute_spacing_metrics(segmentation.lines)
 
     # Aggregate summaries
-    slant_summary = calc_stats(all_slants) if all_slants else MetricSummary(None, None)
+    minimum_slant_words = max(min(2, total_words), (total_words + 1) // 2)
+    slant_summary = MetricSummary(None, None)
+    if len(all_slants) >= minimum_slant_words:
+        slant_summary = calc_stats(all_slants)
     baseline_summary = calc_stats(all_baseline_devs)
     size_summary = calc_stats(all_size_ratios)
 

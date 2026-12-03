@@ -1449,12 +1449,12 @@ export function SubmissionDetailContent({
 
                               {/* Phase 2: Unified Skill Breakdown Card */}
                               <Card className="border-border/80 shadow-none py-0 gap-0">
-                                <CardHeader className="py-3 border-b border-border/60">
+                                <CardHeader className="px-4 py-3">
                                   <CardTitle as="h3" className="text-sm font-semibold text-foreground">
                                     Skill breakdown
                                   </CardTitle>
                                 </CardHeader>
-                                <CardContent className="p-0 divide-y divide-border/60">
+                                <CardContent className="divide-y divide-border/60 border-t border-border/60 p-0">
                                   {criteria.map((c) => {
                                     const isCriterionNA = c.score === null || c.score === undefined;
                                     const isSelected = selectedCriterion === c.name;
@@ -1574,12 +1574,12 @@ export function SubmissionDetailContent({
                                     aria-label="Recorded criterion breakdown"
                                     className="border-border/80 shadow-none py-0 gap-0"
                                   >
-                                    <CardHeader className="py-3 border-b border-border/60">
+                                    <CardHeader className="px-4 py-3">
                                       <CardTitle as="h3" className="text-sm font-semibold text-foreground">
                                         Skill breakdown
                                       </CardTitle>
                                     </CardHeader>
-                                    <CardContent className="p-0 divide-y divide-border/60">
+                                    <CardContent className="divide-y divide-border/60 border-t border-border/60 p-0">
                                       {RUBRIC_CRITERIA.map((criterion) => {
                                         const bandValue =
                                           submission.manual_score?.[criterion.key] ?? null;
