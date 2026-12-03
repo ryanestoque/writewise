@@ -10,6 +10,16 @@ import type { components } from "@/types/api";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   ResponsiveModal,
   ResponsiveModalBody,
   ResponsiveModalContent,
@@ -19,7 +29,6 @@ import {
   ResponsiveModalTitle,
 } from "@/components/shared/responsive-modal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
@@ -206,6 +215,102 @@ export function GradebookBulkDialog({
     (operation !== "release" && !studentIds.length) ||
     (isMultiSectionRelease && !crossSectionAcknowledged);
 
+  if (operation !== "release") {
+    const studentCountLabel = `${studentIds.length} ${studentIds.length === 1 ? "student" : "students"}`;
+    const isPartialEligibility = eligibleCount < studentIds.length;
+
+    return (
+      <AlertDialog
+        open={open}
+        onOpenChange={(value) => {
+          if (!pending) onOpenChange(value);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {operation === "zero"
+                ? "Mark uncollected work with draft zeros?"
+                : "Excuse selected work?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {operation === "zero" ? (
+                <>
+                  Only worksheets currently awaiting scan without an existing score for{" "}
+                  {activityTitle ? (
+                    <strong className="font-medium text-foreground">“{activityTitle}”</strong>
+                  ) : (
+                    "this activity"
+                  )}{" "}
+                  (<span className="tabular-nums">{studentCountLabel}</span> selected) will receive a
+                  draft zero. Saved changes stay draft until released to parents.
+                </>
+              ) : (
+                <>
+                  This excuses{" "}
+                  <strong className="font-medium text-foreground tabular-nums">
+                    {studentCountLabel}
+                  </strong>
+                  {activityTitle ? (
+                    <>
+                      {" "}
+                      for <strong className="font-medium text-foreground">“{activityTitle}”</strong>
+                    </>
+                  ) : null}
+                  . Their work won&apos;t count toward point totals, and reminders will stop.
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {isPartialEligibility && !message && (
+            <p className="text-xs text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">{eligibleCount}</span> of{" "}
+              <span className="tabular-nums">{studentIds.length}</span> selected{" "}
+              {studentIds.length === 1 ? "student is" : "students are"} eligible; others will
+              remain unchanged.
+            </p>
+          )}
+
+          {message && (
+            <Alert
+              role="status"
+              className="border-band-4/30 bg-band-4/10 text-band-4-text *:data-[slot=alert-description]:text-band-4-text"
+            >
+              <CheckCircle2 aria-hidden="true" />
+              <AlertDescription className="text-xs">{message}</AlertDescription>
+            </Alert>
+          )}
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription className="text-xs">{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>{message ? "Close" : "Cancel"}</AlertDialogCancel>
+            {!message && (
+              <AlertDialogAction disabled={isConfirmDisabled} onClick={() => void save()}>
+                {pending ? (
+                  <>
+                    <Spinner data-icon="inline-start" />
+                    {operation === "zero" ? "Marking uncollected…" : "Excusing work…"}
+                  </>
+                ) : operation === "zero" ? (
+                  "Mark uncollected (0 pts)"
+                ) : (
+                  "Excuse work"
+                )}
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
+
   return (
     <ResponsiveModal
       open={open}
@@ -213,69 +318,55 @@ export function GradebookBulkDialog({
         if (!pending) onOpenChange(value);
       }}
     >
-      <ResponsiveModalContent className="sm:max-w-lg max-h-[min(90dvh,calc(100dvh-2rem))] flex flex-col overflow-hidden">
-        <ResponsiveModalHeader className="flex flex-col gap-1.5 shrink-0">
-          <ResponsiveModalTitle className="text-lg font-semibold tracking-tight font-heading">
-            {operation === "zero"
-              ? "Mark uncollected work with draft zeros"
-              : operation === "excuse"
-                ? "Excuse selected work"
-                : "Release grades to parents"}
+      <ResponsiveModalContent className="w-[calc(100%-1.5rem)] max-w-lg sm:max-w-[500px] max-h-[min(90dvh,calc(100dvh-2rem))] flex flex-col p-5 sm:p-6 rounded-2xl sm:rounded-3xl gap-0 overflow-hidden shadow-warm">
+        <ResponsiveModalHeader className="pb-4 shrink-0 text-left">
+          <ResponsiveModalTitle className="font-heading text-lg font-medium tracking-tight text-foreground">
+            Release grades to parents
           </ResponsiveModalTitle>
-          <ResponsiveModalDescription className="text-xs text-muted-foreground leading-relaxed">
-            {operation === "release" ? (
-              <>
-                Publish validated cursive diagnostic scores and per-criterion feedback for{" "}
-                <strong className="text-foreground">
-                  {activityTitle ? `“${activityTitle}”` : "this activity"}
-                </strong>{" "}
-                to parent portals.
-              </>
-            ) : (
-              `${studentIds.length} ${studentIds.length === 1 ? "student" : "students"} selected. ${
-                operation === "zero"
-                  ? "Only worksheets currently awaiting scan without an existing score will receive a draft zero. Saved changes stay draft until released to parents."
-                  : "Their work will be excluded from both sides of the points total, and reminders will stop."
-              }`
-            )}
+          <ResponsiveModalDescription className="text-sm text-muted-foreground leading-relaxed">
+            Publish validated cursive diagnostic scores and per-criterion feedback for{" "}
+            <strong className="font-medium text-foreground">
+              {activityTitle ? `“${activityTitle}”` : "this activity"}
+            </strong>
+            .
           </ResponsiveModalDescription>
         </ResponsiveModalHeader>
 
-        <ResponsiveModalBody className="flex flex-col gap-3.5 px-5 py-2 md:p-0">
-
-        {operation === "release" && (
+        <ResponsiveModalBody className="flex flex-col gap-4 px-5 py-1 md:px-0 md:py-0">
           <div className="flex flex-col gap-3.5">
             {/* Section Publication Overview */}
-            <Card size="sm" className="rounded-lg border-border/80 py-0 overflow-hidden text-xs">
-              <CardHeader className="bg-muted/40 px-3.5 py-2.5 border-b border-border/60 flex flex-row items-center justify-between gap-2">
-                <CardTitle className="text-xs font-medium text-foreground">
-                  Assigned Sections
-                </CardTitle>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {totalReadyAcrossSections}{" "}
-                  {totalReadyAcrossSections === 1 ? "grade ready" : "grades ready"}
-                </span>
-              </CardHeader>
+            <div className="rounded-xl border border-border overflow-hidden bg-background/60 text-xs">
+              {assignedSections.length > 1 && (
+                <div className="bg-muted/40 px-3.5 py-2.5 border-b border-border/70 flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">Assigned Sections</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {totalReadyAcrossSections}{" "}
+                    {totalReadyAcrossSections === 1 ? "grade ready" : "grades ready"}
+                  </span>
+                </div>
+              )}
 
-              <CardContent className="p-0 divide-y divide-border/40">
+              <div className="divide-y divide-border/60">
                 {assignedSections.map((sec) => (
                   <div
                     key={sec.id}
                     className={cn(
-                      "flex items-center justify-between px-3.5 py-2.5 transition-colors",
-                      sec.isCurrent && "bg-primary/10"
+                      "flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors",
+                      assignedSections.length > 1 && sec.isCurrent && "bg-primary/5"
                     )}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-foreground">{sec.name}</span>
-                      {sec.isCurrent && (
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-medium text-sm text-foreground truncate">
+                        {sec.name}
+                      </span>
+                      {assignedSections.length > 1 && sec.isCurrent && (
                         <Badge variant="secondary" className="bg-primary/10 text-primary">
                           Viewing
                         </Badge>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       {sec.isLoading ? (
                         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
                           <Spinner className="size-3" />
@@ -297,14 +388,14 @@ export function GradebookBulkDialog({
                     </div>
                   </div>
                 ))}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
             {/* Zero Ready Alert (Actionable Recovery & Accessibility) */}
             {isZeroReadyTotal ? (
               <Alert
                 aria-live="polite"
-                className="rounded-lg border-band-2/30 bg-band-2/10 p-3.5 text-xs text-band-2-text"
+                className="rounded-xl border-band-2/30 bg-band-2/10 p-3.5 text-xs text-band-2-text"
               >
                 <AlertCircle className="text-band-2-text" aria-hidden="true" />
                 <AlertTitle className="text-xs font-semibold text-band-2-text">
@@ -315,7 +406,7 @@ export function GradebookBulkDialog({
                 </AlertDescription>
               </Alert>
             ) : eligibleCount === 0 && assignedSections.length > 1 ? (
-              <Alert className="bg-muted/30">
+              <Alert className="rounded-xl bg-muted/30">
                 <AlertDescription className="flex items-center justify-between gap-2 text-xs">
                   <span>
                     No draft grades are ready in <strong>{sectionName ?? "this section"}</strong> yet.
@@ -328,28 +419,23 @@ export function GradebookBulkDialog({
             ) : null}
 
             {/* What Happens Upon Release Checklist */}
-            <Card size="sm" className="border-border/60 bg-muted/20 py-0">
-              <CardContent className="flex flex-col gap-1.5 p-3 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground block">What parents receive</span>
-                <ul className="flex flex-col gap-1 pl-4 list-disc text-muted-foreground text-xs leading-relaxed">
-                  <li>
-                    Criterion feedback across letter formation, slant, spacing, baseline, and size consistency.
-                  </li>
-                  <li>
-                    Unscored submissions and excused work remain private drafts in your teacher portal.
-                  </li>
-                  <li>
-                    Results synchronize immediately to student parent portals across assigned sections.
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
+            <div className="rounded-xl border border-border/70 bg-muted/30 p-3.5 flex flex-col gap-1.5 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">What parents receive</span>
+              <ul className="flex flex-col gap-1 pl-4 list-disc text-muted-foreground text-xs leading-relaxed">
+                <li>
+                  Scores and 5-criterion handwriting feedback become visible to parents immediately.
+                </li>
+                <li>
+                  Unscored submissions and excused work stay private in your teacher portal.
+                </li>
+              </ul>
+            </div>
 
             {/* High-Contrast Acknowledgment Checkbox */}
             {isMultiSectionRelease && totalReadyAcrossSections > 0 && (
               <Field
                 orientation="horizontal"
-                className="items-start gap-2.5 rounded-lg border border-border/80 bg-card hover:bg-muted/40 p-3 text-xs leading-relaxed text-foreground transition-colors"
+                className="items-start gap-2.5 rounded-xl border border-border/80 bg-card hover:bg-muted/40 p-3 text-xs leading-relaxed text-foreground transition-colors"
               >
                 <Checkbox
                   id="ack-cross-section"
@@ -369,15 +455,6 @@ export function GradebookBulkDialog({
               </Field>
             )}
           </div>
-        )}
-
-        {operation !== "release" && (
-          <p className="text-xs text-muted-foreground">
-            <span className="font-semibold tabular-nums text-foreground">{eligibleCount}</span>{" "}
-            eligible of {studentIds.length} selected. Eligibility is verified again when you
-            confirm.
-          </p>
-        )}
 
         {message && (
           <Alert
@@ -397,33 +474,25 @@ export function GradebookBulkDialog({
         )}
         </ResponsiveModalBody>
 
-        <ResponsiveModalFooter className="flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-border/40 shrink-0">
+        <ResponsiveModalFooter className="flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-4 pt-4 border-t border-border/60 shrink-0">
           {isZeroReadyTotal ? (
-            <Button onClick={() => onOpenChange(false)} className="min-h-11 sm:min-h-9">
+            <Button onClick={() => onOpenChange(false)} className="h-10 sm:h-9 rounded-lg font-medium">
               Back to gradebook
             </Button>
           ) : (
             <>
-              <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)} className="min-h-11 sm:min-h-9">
+              <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)} className="h-10 sm:h-9 rounded-lg font-medium">
                 {message ? "Close" : "Cancel"}
               </Button>
               {!message && (
-                <Button disabled={isConfirmDisabled} onClick={() => void save()} className="min-h-11 sm:min-h-9">
+                <Button disabled={isConfirmDisabled} onClick={() => void save()} className="h-10 sm:h-9 rounded-lg font-medium">
                   {pending ? (
                     <>
                       <Spinner data-icon="inline-start" />
-                      {operation === "zero"
-                        ? "Marking uncollected…"
-                        : operation === "excuse"
-                          ? "Excusing work…"
-                          : "Releasing…"}
+                      Releasing…
                     </>
-                  ) : operation === "zero" ? (
-                    "Mark uncollected (0 pts)"
-                  ) : operation === "excuse" ? (
-                    "Excuse work"
                   ) : (
-                    `Release ${totalReadyAcrossSections} ${totalReadyAcrossSections === 1 ? "grade" : "grades"} to parents`
+                    `Release ${totalReadyAcrossSections} ${totalReadyAcrossSections === 1 ? "grade" : "grades"}`
                   )}
                 </Button>
               )}
