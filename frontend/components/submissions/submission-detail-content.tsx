@@ -100,6 +100,11 @@ import { SubmissionRejectionCard } from "./submission-rejection-card";
 import { RawMeasurementsTable } from "./raw-measurements-table";
 import { useScoringEngine } from "@/lib/hooks/use-scoring-engine";
 import {
+  getWritingTipLabel,
+  resolveCriterionKeyFromLabel,
+  resolveWritingTip,
+} from "@/lib/utils/writing-tips";
+import {
   SubmissionLifecycleControls,
   SubmissionReturnedAlert,
 } from "./submission-lifecycle-controls";
@@ -876,6 +881,72 @@ export function SubmissionDetailContent({
     ? CRITERIA_GUIDE[selectedCriterion]
     : null;
 
+  const submissionBandsByKey = useMemo(
+    () => ({
+      letter_formation:
+        hasCalibratedScores
+          ? getBandFromScore(measurement?.letter_formation_score)
+          : (submission.manual_score?.letter_formation_band ?? null),
+      size_consistency:
+        hasCalibratedScores
+          ? getBandFromScore(measurement?.size_consistency_score)
+          : (submission.manual_score?.size_consistency_band ?? null),
+      spacing:
+        hasCalibratedScores
+          ? getBandFromScore(measurement?.spacing_score)
+          : (submission.manual_score?.spacing_band ?? null),
+      slant:
+        hasCalibratedScores
+          ? getBandFromScore(measurement?.slant_score)
+          : (submission.manual_score?.slant_band ?? null),
+      baseline_alignment:
+        hasCalibratedScores
+          ? getBandFromScore(measurement?.baseline_alignment_score)
+          : (submission.manual_score?.baseline_alignment_band ?? null),
+    }),
+    [hasCalibratedScores, measurement, submission.manual_score]
+  );
+
+  const submissionScoresByKey = useMemo(
+    () => ({
+      letter_formation: measurement?.letter_formation_score ?? null,
+      size_consistency: measurement?.size_consistency_score ?? null,
+      spacing: measurement?.spacing_score ?? null,
+      slant: measurement?.slant_score ?? null,
+      baseline_alignment: measurement?.baseline_alignment_score ?? null,
+    }),
+    [measurement]
+  );
+
+  const activeCriterionDynamicTip = useMemo(() => {
+    const key = resolveCriterionKeyFromLabel(selectedCriterion);
+    if (!key) return null;
+    const isNA =
+      (key === "spacing" && Boolean(spacingNotApplicableReason)) ||
+      (key === "slant" && Boolean(slantNotApplicableReason));
+    return resolveWritingTip({
+      criterion: key,
+      audience: "teacher",
+      band: submissionBandsByKey[key],
+      score: submissionScoresByKey[key],
+      overlay: diagnosticOverlay,
+      measurement,
+      targetText: resolvedTargetText,
+      notApplicable: isNA,
+      seed: submission.id,
+    });
+  }, [
+    selectedCriterion,
+    spacingNotApplicableReason,
+    slantNotApplicableReason,
+    submissionBandsByKey,
+    submissionScoresByKey,
+    diagnosticOverlay,
+    measurement,
+    resolvedTargetText,
+    submission.id,
+  ]);
+
   const isDesktopGuideRendered = Boolean(
     !hasCalibratedScores &&
     rightPaneTab === "metrics" &&
@@ -1330,10 +1401,15 @@ export function SubmissionDetailContent({
                               {slantNotApplicableReason}
                             </p>
                           )}
-                        <p className="leading-relaxed">{activeCriterionInfo.rubricGoal}</p>
-                        <p className="text-primary leading-relaxed">
-                          <strong>Writing tip:</strong> {activeCriterionInfo.coachingTip}
+                        <p className="leading-relaxed">
+                          {activeCriterionDynamicTip?.observation ?? activeCriterionInfo.rubricGoal}
                         </p>
+                        {activeCriterionDynamicTip && (
+                          <p className="text-primary leading-relaxed">
+                            <strong>{getWritingTipLabel(activeCriterionDynamicTip.tone)}</strong>{" "}
+                            {activeCriterionDynamicTip.tip}
+                          </p>
+                        )}
                       </AlertDescription>
                     </Alert>
                   ) : null;
@@ -1505,6 +1581,17 @@ export function SubmissionDetailContent({
                                         : null;
                                     const alertCount = criterionAttentionCounts[c.name] ?? 0;
                                     const guide = CRITERIA_GUIDE[c.name];
+                                    const resolvedTip = resolveWritingTip({
+                                      criterion: c.key,
+                                      audience: "teacher",
+                                      band: c.band,
+                                      score: c.score ?? null,
+                                      overlay: diagnosticOverlay,
+                                      measurement,
+                                      targetText: resolvedTargetText,
+                                      notApplicable: isCriterionNA,
+                                      seed: submission.id,
+                                    });
 
                                     return (
                                       <CriterionFeedbackRow
@@ -1532,8 +1619,15 @@ export function SubmissionDetailContent({
                                               ? slantNotApplicableReason
                                               : null
                                         }
-                                        diagnosticNoteOverride={guide?.rubricGoal ?? null}
-                                        homePracticeTip={guide?.coachingTip ?? null}
+                                        diagnosticNoteOverride={
+                                          resolvedTip?.observation ?? guide?.rubricGoal ?? null
+                                        }
+                                        homePracticeTip={resolvedTip?.tip ?? null}
+                                        tipLabel={
+                                          resolvedTip
+                                            ? getWritingTipLabel(resolvedTip.tone)
+                                            : "Writing tip:"
+                                        }
                                         onInspect={() => {
                                           handleSelectCriterion(isSelected ? null : c.name);
                                         }}
@@ -1638,6 +1732,17 @@ export function SubmissionDetailContent({
                                         );
                                         const guide = CRITERIA_GUIDE[criterion.shortName];
                                         const criterionKey = criterion.key.replace(/_band$/, "") as CriterionKey;
+                                        const resolvedTip = resolveWritingTip({
+                                          criterion: criterionKey,
+                                          audience: "teacher",
+                                          band: isSpacingNA ? null : bandValue,
+                                          score: null,
+                                          overlay: diagnosticOverlay,
+                                          measurement,
+                                          targetText: resolvedTargetText,
+                                          notApplicable: isSpacingNA,
+                                          seed: submission.id,
+                                        });
 
                                         return (
                                           <CriterionFeedbackRow
@@ -1681,8 +1786,15 @@ export function SubmissionDetailContent({
                                             notApplicableNote={
                                               isSpacingNA ? spacingNotApplicableReason : null
                                             }
-                                            diagnosticNoteOverride={guide?.rubricGoal ?? null}
-                                            homePracticeTip={guide?.coachingTip ?? null}
+                                            diagnosticNoteOverride={
+                                              resolvedTip?.observation ?? guide?.rubricGoal ?? null
+                                            }
+                                            homePracticeTip={resolvedTip?.tip ?? null}
+                                            tipLabel={
+                                              resolvedTip
+                                                ? getWritingTipLabel(resolvedTip.tone)
+                                                : "Writing tip:"
+                                            }
                                             onInspect={() => {
                                               handleSelectCriterion(
                                                 isSelected ? null : criterion.shortName
@@ -1757,6 +1869,11 @@ export function SubmissionDetailContent({
                           measurement={measurement}
                           selectedCriterion={selectedCriterion}
                           onSelectCriterion={handleSelectCriterion}
+                          overlay={diagnosticOverlay}
+                          bands={submissionBandsByKey}
+                          scores={submissionScoresByKey}
+                          targetText={resolvedTargetText}
+                          submissionId={submission.id}
                         />
 
                         {/* Focused Criterion Diagnostic Insight Card (Desktop view >=lg; mobile/tablet handled inline) */}

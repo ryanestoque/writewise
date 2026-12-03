@@ -3,7 +3,13 @@
 import { useMemo } from "react";
 import type { Submission } from "@/lib/hooks/use-submissions";
 import { CRITERIA_GUIDE } from "./manual-rubric-entry-form";
-import { CV_BENCHMARK_RANGES } from "@/lib/utils/scoring";
+import { CV_BENCHMARK_RANGES, type CriterionKey, type ScoreBand } from "@/lib/utils/scoring";
+import type { DiagnosticOverlayData } from "@/components/shared/diagnostic-overlay";
+import {
+  getWritingTipLabel,
+  resolveCriterionKeyFromLabel,
+  resolveWritingTip,
+} from "@/lib/utils/writing-tips";
 import { Info } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +58,11 @@ export interface RawMeasurementsTableProps {
   measurement: Submission["measurement"];
   selectedCriterion: string | null;
   onSelectCriterion: (criterionName: string) => void;
+  overlay?: DiagnosticOverlayData | null;
+  bands?: Partial<Record<CriterionKey, ScoreBand | null>> | null;
+  scores?: Partial<Record<CriterionKey, number | null>> | null;
+  targetText?: string | null;
+  submissionId?: string | null;
 }
 
 export interface BenchmarkIndicator {
@@ -72,6 +83,11 @@ export function RawMeasurementsTable({
   measurement,
   selectedCriterion,
   onSelectCriterion,
+  overlay,
+  bands,
+  scores,
+  targetText,
+  submissionId,
 }: RawMeasurementsTableProps) {
   const rawCriteria = useMemo(() => {
     const slantRaw = measurement?.raw_output?.slant_analysis;
@@ -396,6 +412,24 @@ export function RawMeasurementsTable({
         {rawCriteria.map((c) => {
           const isSelected = selectedCriterion === c.name;
           const activeCriterionInfo = CRITERIA_GUIDE[c.name] ?? null;
+          const criterionKey = resolveCriterionKeyFromLabel(c.name);
+          const isUnavailable =
+            (criterionKey === "spacing" && Boolean(overlay?.spacing?.not_applicable_reason)) ||
+            (criterionKey === "slant" && measurement?.slant_mean == null && measurement?.raw_output != null);
+          const dynamicTip =
+            isSelected && criterionKey
+              ? resolveWritingTip({
+                  criterion: criterionKey,
+                  audience: "teacher",
+                  band: bands?.[criterionKey] ?? null,
+                  score: scores?.[criterionKey] ?? null,
+                  overlay: overlay ?? null,
+                  measurement: measurement ?? null,
+                  targetText: targetText ?? null,
+                  notApplicable: isUnavailable,
+                  seed: submissionId ?? null,
+                })
+              : null;
           const safeName = c.name.toLowerCase().replace(/\s+/g, "-");
           const inlineId = `raw-criterion-guide-inline-${safeName}`;
           const titleId = `raw-metric-title-${safeName}`;
@@ -503,7 +537,7 @@ export function RawMeasurementsTable({
               </Card>
 
               {/* Inline Mobile & Tablet Writing Tip when selected (lg:hidden) */}
-              {isSelected && activeCriterionInfo && (
+              {isSelected && (activeCriterionInfo || dynamicTip) && (
                 <Alert
                   id={inlineId}
                   role="region"
@@ -513,11 +547,13 @@ export function RawMeasurementsTable({
                   <AlertDescription className="flex flex-col gap-1 text-xs text-left [&>p:not(:last-child)]:mb-0">
                     <p className="text-foreground/85 leading-snug">
                       <strong className="font-semibold text-foreground">{c.name}:</strong>{" "}
-                      {activeCriterionInfo.rubricGoal}
+                      {dynamicTip?.observation ?? activeCriterionInfo?.rubricGoal}
                     </p>
-                    <p className="text-primary leading-snug">
-                      <strong>Writing tip:</strong> {activeCriterionInfo.coachingTip}
-                    </p>
+                    {dynamicTip && (
+                      <p className="text-primary leading-snug">
+                        <strong>{getWritingTipLabel(dynamicTip.tone)}</strong> {dynamicTip.tip}
+                      </p>
+                    )}
                   </AlertDescription>
                 </Alert>
               )}
