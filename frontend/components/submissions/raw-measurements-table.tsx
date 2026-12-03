@@ -63,6 +63,7 @@ export interface RawMeasurementsTableProps {
   scores?: Partial<Record<CriterionKey, number | null>> | null;
   targetText?: string | null;
   submissionId?: string | null;
+  notApplicableReasons?: Partial<Record<CriterionKey, string | null>> | null;
 }
 
 export interface BenchmarkIndicator {
@@ -88,6 +89,7 @@ export function RawMeasurementsTable({
   scores,
   targetText,
   submissionId,
+  notApplicableReasons,
 }: RawMeasurementsTableProps) {
   const rawCriteria = useMemo(() => {
     const slantRaw = measurement?.raw_output?.slant_analysis;
@@ -413,9 +415,22 @@ export function RawMeasurementsTable({
           const isSelected = selectedCriterion === c.name;
           const activeCriterionInfo = CRITERIA_GUIDE[c.name] ?? null;
           const criterionKey = resolveCriterionKeyFromLabel(c.name);
+          const explicitNAReason = criterionKey
+            ? (notApplicableReasons?.[criterionKey] ?? null)
+            : null;
           const isUnavailable =
-            (criterionKey === "spacing" && Boolean(overlay?.spacing?.not_applicable_reason)) ||
-            (criterionKey === "slant" && measurement?.slant_mean == null && measurement?.raw_output != null);
+            Boolean(explicitNAReason) ||
+            (criterionKey === "spacing" &&
+              (Boolean(overlay?.spacing?.not_applicable_reason) ||
+                (measurement?.word_spacing_mean == null && measurement?.raw_output != null))) ||
+            (criterionKey === "slant" &&
+              measurement?.slant_mean == null &&
+              measurement?.raw_output != null);
+          const naReasonText =
+            explicitNAReason ??
+            (criterionKey === "spacing"
+              ? (overlay?.spacing?.not_applicable_reason ?? null)
+              : null);
           const dynamicTip =
             isSelected && criterionKey
               ? resolveWritingTip({
@@ -537,7 +552,7 @@ export function RawMeasurementsTable({
               </Card>
 
               {/* Inline Mobile & Tablet Writing Tip when selected (lg:hidden) */}
-              {isSelected && (activeCriterionInfo || dynamicTip) && (
+              {isSelected && (activeCriterionInfo || dynamicTip || naReasonText) && (
                 <Alert
                   id={inlineId}
                   role="region"
@@ -545,6 +560,11 @@ export function RawMeasurementsTable({
                   className="lg:hidden rounded-lg bg-primary/5 border-primary/25 p-2.5 text-xs animate-in fade-in-50 duration-150 motion-reduce:animate-none text-left"
                 >
                   <AlertDescription className="flex flex-col gap-1 text-xs text-left [&>p:not(:last-child)]:mb-0">
+                    {naReasonText && (
+                      <p className="text-muted-foreground font-medium leading-snug">
+                        {naReasonText}
+                      </p>
+                    )}
                     <p className="text-foreground/85 leading-snug">
                       <strong className="font-semibold text-foreground">{c.name}:</strong>{" "}
                       {dynamicTip?.observation ?? activeCriterionInfo?.rubricGoal}

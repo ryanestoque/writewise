@@ -1581,17 +1581,19 @@ export function SubmissionDetailContent({
                                         : null;
                                     const alertCount = criterionAttentionCounts[c.name] ?? 0;
                                     const guide = CRITERIA_GUIDE[c.name];
-                                    const resolvedTip = resolveWritingTip({
-                                      criterion: c.key,
-                                      audience: "teacher",
-                                      band: c.band,
-                                      score: c.score ?? null,
-                                      overlay: diagnosticOverlay,
-                                      measurement,
-                                      targetText: resolvedTargetText,
-                                      notApplicable: isCriterionNA,
-                                      seed: submission.id,
-                                    });
+                                    const resolvedTip = isSelected
+                                      ? resolveWritingTip({
+                                          criterion: c.key,
+                                          audience: "teacher",
+                                          band: c.band,
+                                          score: c.score ?? null,
+                                          overlay: diagnosticOverlay,
+                                          measurement,
+                                          targetText: resolvedTargetText,
+                                          notApplicable: isCriterionNA,
+                                          seed: submission.id,
+                                        })
+                                      : null;
 
                                     return (
                                       <CriterionFeedbackRow
@@ -1732,17 +1734,19 @@ export function SubmissionDetailContent({
                                         );
                                         const guide = CRITERIA_GUIDE[criterion.shortName];
                                         const criterionKey = criterion.key.replace(/_band$/, "") as CriterionKey;
-                                        const resolvedTip = resolveWritingTip({
-                                          criterion: criterionKey,
-                                          audience: "teacher",
-                                          band: isSpacingNA ? null : bandValue,
-                                          score: null,
-                                          overlay: diagnosticOverlay,
-                                          measurement,
-                                          targetText: resolvedTargetText,
-                                          notApplicable: isSpacingNA,
-                                          seed: submission.id,
-                                        });
+                                        const resolvedTip = isSelected
+                                          ? resolveWritingTip({
+                                              criterion: criterionKey,
+                                              audience: "teacher",
+                                              band: isSpacingNA ? null : bandValue,
+                                              score: null,
+                                              overlay: diagnosticOverlay,
+                                              measurement,
+                                              targetText: resolvedTargetText,
+                                              notApplicable: isSpacingNA,
+                                              seed: submission.id,
+                                            })
+                                          : null;
 
                                         return (
                                           <CriterionFeedbackRow
@@ -1874,6 +1878,10 @@ export function SubmissionDetailContent({
                           scores={submissionScoresByKey}
                           targetText={resolvedTargetText}
                           submissionId={submission.id}
+                          notApplicableReasons={{
+                            spacing: spacingNotApplicableReason,
+                            slant: slantNotApplicableReason,
+                          }}
                         />
 
                         {/* Focused Criterion Diagnostic Insight Card (Desktop view >=lg; mobile/tablet handled inline) */}
