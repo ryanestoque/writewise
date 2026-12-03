@@ -52,12 +52,14 @@ import {
   type StudentScoreSummary,
   useStudentScoreHistory,
 } from "@/lib/hooks/use-dashboard";
+import { useSubmissionDiagnostics } from "@/lib/hooks/use-parent-data";
 import { cn } from "@/lib/utils";
 import {
   RUBRIC_CRITERIA,
   DIAGNOSTIC_NOTES,
   getBandFromScore,
 } from "@/lib/utils/scoring";
+import { getWritingTipLabel, resolveWritingTip } from "@/lib/utils/writing-tips";
 import { BandBadge } from "@/components/shared/band-badge";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
 import { CriterionTrendChart } from "./criterion-trend-chart";
@@ -112,6 +114,10 @@ export function StudentDrillDownDrawer({
     refetch,
     isRefetching,
   } = useStudentScoreHistory(open && !knownZeroSubmissions ? studentId : null);
+  const { data: latestDiagnostics } = useSubmissionDiagnostics(
+    student?.latestSubmissionId ?? undefined,
+    open && Boolean(student?.latestSubmissionId)
+  );
   const [accordionValue, setAccordionValue] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"overview" | "trends" | "history">("overview");
 
@@ -589,8 +595,30 @@ export function StudentDrillDownDrawer({
                     const band =
                       student.bands[criterion.criterionKey] ??
                       (score !== null ? getBandFromScore(score) : null);
+                    const isCriterionNA =
+                      (score === null && band === null) ||
+                      (criterion.criterionKey === "spacing" &&
+                        Boolean(latestDiagnostics?.overlay?.spacing?.not_applicable_reason) &&
+                        (latestDiagnostics?.overlay?.spacing?.annotations?.length ?? 0) === 0);
+                    const resolvedTip = resolveWritingTip({
+                      criterion: criterion.criterionKey,
+                      audience: "teacher",
+                      band,
+                      score,
+                      overlay: latestDiagnostics?.overlay ?? null,
+                      measurement: latestDiagnostics?.measurement ?? null,
+                      targetText: student.latestActivityText,
+                      notApplicable: isCriterionNA,
+                      seed: student.latestSubmissionId ?? student.studentId,
+                    });
                     const diagnosticNote =
-                      band && DIAGNOSTIC_NOTES[criterion.criterionKey]?.[band];
+                      isCriterionNA && criterion.criterionKey === "spacing"
+                        ? latestDiagnostics?.overlay?.spacing?.not_applicable_reason ??
+                          "Not evaluated on a single-word sample because there are no spaces between words."
+                        : isCriterionNA && criterion.criterionKey === "slant"
+                          ? "Not evaluated because not enough clear vertical letter stems were detected to measure slant reliably."
+                          : resolvedTip?.observation ??
+                            (band ? DIAGNOSTIC_NOTES[criterion.criterionKey]?.[band] : null);
 
                     return (
                       <AccordionItem value={criterion.key} key={criterion.key} className="border-0 hover:bg-muted/15 transition-colors">
@@ -620,6 +648,14 @@ export function StudentDrillDownDrawer({
                           {diagnosticNote && (
                             <p className="text-xs text-muted-foreground leading-relaxed">
                               {diagnosticNote}
+                            </p>
+                          )}
+                          {resolvedTip && (
+                            <p className="text-xs text-foreground leading-relaxed">
+                              <strong className="font-semibold text-primary">
+                                {getWritingTipLabel(resolvedTip.tone)}
+                              </strong>{" "}
+                              {resolvedTip.tip}
                             </p>
                           )}
                         </AccordionContent>
