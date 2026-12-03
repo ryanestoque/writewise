@@ -3,5 +3,6 @@
   "python.analysis.extraPaths": [
     "${workspaceFolder}/research",
     "${workspaceFolder}/backend"
-  ]
+  ],
+  "python.terminal.useEnvFile": true
 }
