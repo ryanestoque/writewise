@@ -15,6 +15,10 @@ import type { Database } from "@/types/database";
 import type { components } from "@/types/api";
 import { accountRequestSignal, withAccountScope } from "@/lib/supabase/account-scope";
 import { handleApiResponse } from "@/lib/utils/api-error";
+import {
+  extractWritingTipMeasurement,
+  type WritingTipMeasurementInput,
+} from "../utils/writing-tips";
 
 // --- Types ---
 
@@ -54,6 +58,7 @@ export interface ChildLatestScores {
   };
   guideLines: GuideLines | null;
   overlay: DiagnosticOverlayData | null;
+  measurement: WritingTipMeasurementInput | null;
   canDelete?: boolean;
 }
 
@@ -198,6 +203,18 @@ export function useChildLatestScores(
             slant_score,
             baseline_alignment_score,
             composite_score,
+            slant_mean,
+            slant_std,
+            word_spacing_mean,
+            word_spacing_std,
+            letter_spacing_mean,
+            letter_spacing_std,
+            baseline_deviation_mean,
+            baseline_deviation_std,
+            size_consistency_mean,
+            size_consistency_std,
+            letter_formation_mean,
+            letter_formation_std,
             raw_output,
             overlay
           )
@@ -284,6 +301,7 @@ export function useChildLatestScores(
           bands,
           guideLines: extractGuideLines(m),
           overlay: extractDiagnosticOverlay(m),
+          measurement: extractWritingTipMeasurement(m as Record<string, unknown> | null),
           canDelete: row.uploader_role === "parent" && !ms,
         };
       }
@@ -344,15 +362,18 @@ export function useSubmissionDiagnostics(submissionId: string | undefined, enabl
       const supabase = createClient();
       const { data, error } = await supabase
         .from("measurement")
-        .select("raw_output, overlay")
+        .select(
+          "raw_output, overlay, slant_mean, slant_std, word_spacing_mean, word_spacing_std, letter_spacing_mean, letter_spacing_std, baseline_deviation_mean, baseline_deviation_std, size_consistency_mean, size_consistency_std, letter_formation_mean, letter_formation_std"
+        )
         .eq("submission_id", submissionId)
         .abortSignal(signal)
         .maybeSingle();
       if (error) throw new Error(error.message);
-      if (!data) return { guideLines: null, overlay: null };
+      if (!data) return { guideLines: null, overlay: null, measurement: null };
       return {
         guideLines: extractGuideLines(data),
         overlay: extractDiagnosticOverlay(data),
+        measurement: extractWritingTipMeasurement(data as Record<string, unknown>),
       };
     },
   });
