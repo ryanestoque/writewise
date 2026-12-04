@@ -1086,6 +1086,13 @@ function SectionGrid({
             }}
             hasPrevStudent={hasPrevStudent}
             hasNextStudent={hasNextStudent}
+            studentPosition={
+              studentIndex >= 0 ? { current: studentIndex + 1, total: rows.length } : null
+            }
+            hasUnreadComments={hasUnreadWorkComments(unread.data, {
+              activityId: activeCell.activity_id,
+              studentId: activeCell.student_id,
+            })}
             onNavigateStudent={(direction) => {
               const targetIndex = direction === "prev" ? studentIndex - 1 : studentIndex + 1;
               if (targetIndex >= 0 && targetIndex < rows.length) {

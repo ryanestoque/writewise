@@ -43,12 +43,14 @@ export default function SubmissionDetailPage({
   const {
     data: activity,
     isLoading: activityLoading,
+    isFetching: activityFetching,
     isError: activityError,
     refetch: refetchActivity,
   } = useActivity(activityId);
   const {
     data: submissions,
     isLoading: submissionsLoading,
+    isFetching: submissionsFetching,
     isError: submissionsError,
     refetch: refetchSubmissions,
   } = useSubmissions(activityId);
@@ -151,7 +153,11 @@ export default function SubmissionDetailPage({
     }
   }, [submission?.student?.full_name, activity?.target_text]);
 
-  const isLoading = activityLoading || submissionsLoading;
+  const isLoading =
+    activityLoading ||
+    submissionsLoading ||
+    (!activity && activityFetching) ||
+    (!submission && submissionsFetching);
 
   if (commentTarget.kind === "invalid") {
     return (
@@ -255,7 +261,19 @@ export default function SubmissionDetailPage({
                 The handwriting submission you are looking for may have been deleted, or the submission ID is invalid.
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
+            <EmptyContent className="flex-row flex-wrap items-center justify-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void refetchActivity();
+                  void refetchSubmissions();
+                }}
+                className="min-h-11 sm:min-h-9 cursor-pointer"
+              >
+                <RotateCcw data-icon="inline-start" aria-hidden="true" />
+                <span>Refresh</span>
+              </Button>
               <Button
                 nativeButton={false}
                 className="min-h-11 sm:min-h-9"

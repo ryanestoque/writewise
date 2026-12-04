@@ -44,7 +44,6 @@ import {
 import { Field, FieldGroup, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   Select,
   SelectContent,
@@ -131,18 +130,42 @@ function ReturnForm({ submission, onDone }: { submission: Submission; onDone: ()
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor={`${id}-reason`}>Reason</FieldLabel>
-          <NativeSelect
-            id={`${id}-reason`}
+          <Select
+            items={REASONS}
             value={reason}
-            onChange={(event) => setReason(event.target.value as typeof reason)}
+            onValueChange={(value) => {
+              if (value) setReason(value as components["schemas"]["ReturnReason"]);
+            }}
             disabled={mutation.isPending}
           >
-            {REASONS.map((item) => (
-              <NativeSelectOption key={item.value} value={item.value}>
-                {item.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              id={`${id}-reason`}
+              className="w-full h-11 md:h-9 bg-surface border-input-border cursor-pointer touch-manipulation"
+            >
+              <SelectValue>
+                {REASONS.find((item) => item.value === reason)?.label}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent
+              alignItemWithTrigger={false}
+              side="bottom"
+              align="start"
+              sideOffset={4}
+              className="w-(--anchor-width)"
+            >
+              <SelectGroup>
+                {REASONS.map((item) => (
+                  <SelectItem
+                    key={item.value}
+                    value={item.value}
+                    className="min-h-10 md:min-h-8 cursor-pointer"
+                  >
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor={`${id}-note`}>Note for the parent (optional)</FieldLabel>
@@ -150,6 +173,8 @@ function ReturnForm({ submission, onDone }: { submission: Submission; onDone: ()
             id={`${id}-note`}
             value={note}
             maxLength={2000}
+            placeholder="Explain what needs to be redone or improved…"
+            className="bg-surface"
             onChange={(event) => setNote(event.target.value)}
             disabled={mutation.isPending}
           />
@@ -161,6 +186,7 @@ function ReturnForm({ submission, onDone }: { submission: Submission; onDone: ()
             id={`${id}-due`}
             type="datetime-local"
             value={due}
+            className="h-11 md:h-9"
             onChange={(event) => setDue(event.target.value)}
             disabled={mutation.isPending}
           />
@@ -173,7 +199,7 @@ function ReturnForm({ submission, onDone }: { submission: Submission; onDone: ()
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      <ResponsiveModalFooter className="px-0 md:px-0">
+      <ResponsiveModalFooter className="px-0 pt-3 md:px-0 md:pt-4 md:border-t md:border-border/60">
         <Button
           className="min-h-11 md:min-h-9"
           type="button"
@@ -518,7 +544,7 @@ export function SubmissionLifecycleControls({
                 rubric are kept.
               </ResponsiveModalDescription>
             </ResponsiveModalHeader>
-            <ResponsiveModalBody className="px-5 py-2 md:p-0">
+            <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
               {returnOpen && (
                 <ReturnForm
                   key={submission.id}
@@ -645,7 +671,7 @@ export function SubmissionLifecycleControls({
               rubric are kept.
             </ResponsiveModalDescription>
           </ResponsiveModalHeader>
-          <ResponsiveModalBody className="px-5 py-2 md:p-0">
+          <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
             {returnOpen && (
               <ReturnForm
                 key={submission.id}
@@ -1075,7 +1101,7 @@ export function StudentWorkControls(props: {
               {props.studentName}.
             </ResponsiveModalDescription>
           </ResponsiveModalHeader>
-          <ResponsiveModalBody className="px-5 py-2 md:p-0">
+          <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
             {open && <WorkSettingsForm {...props} onDone={() => setOpen(false)} />}
           </ResponsiveModalBody>
         </ResponsiveModalContent>

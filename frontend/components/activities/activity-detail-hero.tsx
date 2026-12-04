@@ -497,7 +497,7 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
                 <p className="text-muted-foreground text-xs">
                   Focus:{" "}
                   <strong className="text-foreground font-medium">
-                    {classDiagnostics.focusCriterion.name.toLowerCase()}
+                    {classDiagnostics.focusCriterion.name}
                   </strong>
                 </p>
               )}

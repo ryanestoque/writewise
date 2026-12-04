@@ -11,7 +11,6 @@ import {
   SubmissionLifecycleControls,
 } from "@/components/submissions/submission-lifecycle-controls";
 import { QueryRecovery } from "@/components/shared/query-recovery";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function WorkGradeDetails({
@@ -84,13 +83,12 @@ export function WorkGradeDetails({
   if (!query.data)
     return (
       <div
-        className="flex flex-col gap-3 pt-1"
+        className="flex flex-col gap-2.5"
         role="status"
         aria-live="polite"
         aria-label="Loading work settings"
       >
         <span className="sr-only">Loading work settings</span>
-        <Separator aria-hidden="true" className="bg-border/40" />
         <div aria-hidden="true" className="flex flex-col gap-2.5">
           <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
           <Skeleton className="h-4 w-5/6 rounded-md" />
@@ -101,19 +99,26 @@ export function WorkGradeDetails({
     (attempt) => attempt.id === query.data.work?.active_submission_id
   );
   return (
-    <section className="flex flex-col gap-3 pt-1" aria-label="Deadline, counted attempt and Return">
-      <Separator className="bg-border/40" />
-      <StudentWorkControls
-        activityId={cell.activity_id}
-        studentId={cell.student_id}
-        studentName={studentName ?? "Student"}
-        state={query.data.work}
-        attempts={query.data.attempts}
-      />
-      {source && <SubmissionLifecycleControls submission={source} showRelease={false} />}
-      <p className="text-muted-foreground text-sm leading-relaxed">
-        After changing the counted attempt or returning work, review the refreshed grade in this drawer
-        before releasing to parents.
+    <section className="flex flex-col gap-3" aria-label="Deadline, counted attempt and Return">
+      <div className="flex flex-wrap items-center gap-2">
+        <StudentWorkControls
+          activityId={cell.activity_id}
+          studentId={cell.student_id}
+          studentName={studentName ?? "Student"}
+          state={query.data.work}
+          attempts={query.data.attempts}
+        />
+        {source && (
+          <SubmissionLifecycleControls
+            submission={source}
+            showRelease={false}
+            variant="actions"
+          />
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        After changing the counted attempt or returning work, review the refreshed grade in this
+        drawer before releasing to parents.
       </p>
     </section>
   );

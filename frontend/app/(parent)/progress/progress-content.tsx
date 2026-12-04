@@ -51,6 +51,7 @@ import {
 } from "@/lib/hooks/use-parent-data";
 import { useChildGradebook } from "@/lib/hooks/use-gradebook";
 import { computeStrengthAndFocus, PARENT_CRITERIA_LIST } from "@/lib/utils/scoring";
+import { resolveWritingTip } from "@/lib/utils/writing-tips";
 import { formatActivityDueAt } from "@/lib/utils/activity-deadlines";
 import { compareParentActivityUrgency, getParentActivityStatus } from "@/lib/utils/parent-activity-status";
 import { useActivityNow } from "@/components/activities/activity-work-status";
@@ -357,6 +358,23 @@ export function ProgressPageContent() {
   const { practiceFocus } = useMemo(() => {
     return computeStrengthAndFocus(latestScores?.scores, latestScores?.bands);
   }, [latestScores]);
+
+  const practiceFocusTip = useMemo(() => {
+    if (!practiceFocus || !latestScores) return null;
+    const key = practiceFocus.key;
+    return (
+      resolveWritingTip({
+        criterion: key,
+        audience: "parent",
+        band: latestScores.bands[key],
+        score: latestScores.scores[key],
+        overlay: latestScores.overlay,
+        measurement: latestScores.measurement,
+        targetText: latestScores.activityText,
+        seed: latestScores.submissionId,
+      })?.tip ?? null
+    );
+  }, [practiceFocus, latestScores]);
   const notificationTargetData =
     notificationTarget.kind === "valid" &&
       selectedChildId === notificationTarget.target.childId
@@ -750,13 +768,14 @@ export function ProgressPageContent() {
               onViewScoredHistory={(target) => setInspectedGradeWork(target)}
               gridClassName="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4"
               practiceFocusKey={practiceFocus?.key}
+              practiceFocusTip={practiceFocusTip}
             />
           </section>
         </TabsContent>
 
         {/* Tab 3: Progress (Trend Chart & Past Worksheets Archive) */}
         <TabsContent value="progress" className="flex flex-col gap-6">
-          <BadgeSection studentId={selectedChild.id} />
+          <BadgeSection studentId={selectedChild.id} autoExpand={badgeDestination} />
           <section
             id="progress-trends-section"
             aria-labelledby="progress-trends-heading"
