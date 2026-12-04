@@ -303,7 +303,7 @@ export function SubmissionLifecycleControls({
           <AlertDialogCancel
             disabled={release.isPending}
             onClick={() => setReleaseConfirmOpen(false)}
-            className="min-h-11 sm:min-h-9 rounded-lg"
+            className="min-h-11 md:min-h-9 rounded-lg"
           >
             Cancel
           </AlertDialogCancel>
@@ -313,7 +313,7 @@ export function SubmissionLifecycleControls({
               e.preventDefault();
               void act("release");
             }}
-            className="min-h-11 sm:min-h-9 rounded-lg"
+            className="min-h-11 md:min-h-9 rounded-lg"
           >
             {release.isPending ? (
               <>
@@ -400,7 +400,7 @@ export function SubmissionLifecycleControls({
                 type="button"
                 size="sm"
                 onClick={onNavigateNext}
-                className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
+                className="h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
               >
                 <span>Next student</span>
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />
@@ -469,7 +469,7 @@ export function SubmissionLifecycleControls({
             variant="outline"
             onClick={() => setReturnOpen(true)}
             disabled={pending}
-            className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-3 text-xs font-medium rounded-lg"
+            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg"
             title="Return worksheet to student/parent for another attempt"
           >
             <RotateCcw data-icon="inline-start" aria-hidden="true" />
@@ -485,7 +485,7 @@ export function SubmissionLifecycleControls({
             }}
             disabled={pending}
             aria-busy={release.isPending}
-            className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-3.5 text-xs font-medium rounded-lg"
+            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3.5 text-xs font-medium rounded-lg"
             title="Release score and diagnostic feedback to parent"
           >
             {release.isPending ? (
@@ -507,7 +507,7 @@ export function SubmissionLifecycleControls({
             variant="outline"
             onClick={() => act("pin")}
             disabled={pending || !work}
-            className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-3 text-xs font-medium rounded-lg"
+            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg"
           >
             Count this attempt
           </Button>
@@ -518,7 +518,7 @@ export function SubmissionLifecycleControls({
             variant="ghost"
             onClick={() => act("unpin")}
             disabled={pending}
-            className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
+            className="h-11 md:h-9 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
           >
             Use automatic selection
           </Button>
@@ -710,7 +710,7 @@ export function SubmissionReturnedAlert({ submission }: { submission: Submission
             {submission.return_note}
           </p>
         )}
-        <p className="text-[11px] text-muted-foreground pt-0.5">
+        <p className="text-xs text-muted-foreground pt-0.5">
           This attempt is preserved in history and does not count toward grading progress.
         </p>
       </AlertDescription>

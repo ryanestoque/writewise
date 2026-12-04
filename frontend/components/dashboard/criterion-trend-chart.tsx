@@ -739,14 +739,14 @@ export function CriterionTrendChart({
             </TableCaption>
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="h-auto py-2.5 px-3 text-muted-foreground font-semibold">Date</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 min-w-[140px] text-muted-foreground font-semibold">Worksheet Activity</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Overall Score</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Letter Formation</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Size Consistency</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Spacing</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Slant</TableHead>
-                <TableHead className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Baseline Alignment</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-muted-foreground font-semibold">Date</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 min-w-[140px] text-muted-foreground font-semibold">Worksheet Activity</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Overall Score</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Letter Formation</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Size Consistency</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Spacing</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Slant</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Baseline Alignment</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

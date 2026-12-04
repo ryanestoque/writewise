@@ -30,20 +30,20 @@ function formatStatus(status: string) {
   return status;
 }
 
+const TOUCH_OR_MOBILE_QUERY = "(pointer: coarse), (max-width: 767px)";
+
 function subscribeTouchDevice(callback: () => void) {
   if (typeof window === "undefined") return () => {};
-  const media = window.matchMedia("(pointer: coarse)");
+  const media = window.matchMedia(TOUCH_OR_MOBILE_QUERY);
   media.addEventListener("change", callback);
-  window.addEventListener("resize", callback);
   return () => {
     media.removeEventListener("change", callback);
-    window.removeEventListener("resize", callback);
   };
 }
 
 function getTouchSnapshot() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
+  return window.matchMedia(TOUCH_OR_MOBILE_QUERY).matches;
 }
 
 function getServerSnapshot() {
@@ -56,42 +56,9 @@ export function useIsTouchDevice() {
 
 export const TouchDeviceContext = createContext<boolean>(false);
 
-export const CRITERIA_DEFINITIONS = [
-  {
-    key: "formation",
-    label: "F",
-    name: "Letter Formation",
-    description: "Letter shape fidelity, ascender loops, and cursive connectors",
-  },
-  {
-    key: "size",
-    label: "S",
-    name: "Size Consistency",
-    description: "Proportionality between ascender, midline, and descender zones",
-  },
-  {
-    key: "spacing",
-    label: "Sp",
-    name: "Spacing Rhythm",
-    description: "Uniformity of inter-word and inter-letter cursive rhythm",
-  },
-  {
-    key: "slant",
-    label: "Sl",
-    name: "Slant Regularity",
-    description: "Consistent forward inclination angle (~13° target)",
-  },
-  {
-    key: "baseline",
-    label: "B",
-    name: "Baseline Alignment",
-    description: "Consistent resting on writing guideline with minimal drift",
-  },
-] as const;
-
 export const GradebookCellButton = memo(function GradebookCellButton({
   cell,
-  onOpen,
+  onOpenCell,
   row,
   column,
   label,
@@ -104,16 +71,16 @@ export const GradebookCellButton = memo(function GradebookCellButton({
   isTouchDevice: propIsTouchDevice,
 }: {
   cell: GradebookCell;
-  onOpen: () => void;
+  onOpenCell: (cell: GradebookCell) => void;
   row?: number;
   column?: number;
   label?: string;
   hasUnreadComments?: boolean;
-  onSaveScore?: (score: string) => Promise<void>;
+  onSaveScore?: (activityId: string, studentId: string, score: string) => Promise<void>;
   onNavigateDown?: (row: number, column: number) => void;
   viewMode?: "points" | "diagnostic";
   isFocused?: boolean;
-  onFocusCell?: () => void;
+  onFocusCell?: (row: number, column: number) => void;
   isTouchDevice?: boolean;
 }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -155,8 +122,12 @@ export const GradebookCellButton = memo(function GradebookCellButton({
         role="group"
         aria-label={`${label ? `${label}: ` : ""}Not assigned`}
         tabIndex={isFocused ? 0 : -1}
-        onFocus={onFocusCell}
-        className="text-muted-foreground block p-2 text-xs select-none min-h-[5rem]"
+        onFocus={() => {
+          if (typeof row === "number" && typeof column === "number") {
+            onFocusCell?.(row, column);
+          }
+        }}
+        className="text-muted-foreground block rounded-sm p-2 text-xs select-none min-h-[5rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         Not assigned
       </div>
@@ -188,7 +159,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
     setError(null);
     setIsSaving(true);
     try {
-      await onSaveScore(trimmed);
+      await onSaveScore(cell.activity_id, cell.student_id, trimmed);
       setIsEditing(false);
       toast.add({
         type: "success",
@@ -228,11 +199,11 @@ export const GradebookCellButton = memo(function GradebookCellButton({
         startEditing();
       } else {
         e.preventDefault();
-        onOpen();
+        onOpenCell(cell);
       }
     } else if (e.key === " ") {
       e.preventDefault();
-      onOpen();
+      onOpenCell(cell);
     } else if (canEditScore && /^[0-9]$/.test(e.key)) {
       e.preventDefault();
       startEditing(e.key);
@@ -266,23 +237,24 @@ export const GradebookCellButton = memo(function GradebookCellButton({
                 "h-8 w-16 rounded-sm px-1.5 text-center text-base sm:text-sm font-semibold tabular-nums",
                 error ? "border-destructive text-destructive" : "border-input bg-background"
               )}
-              placeholder="—"
+              placeholder=""
               aria-label={`Score for ${label ?? "cell"}`}
               aria-describedby={error ? `${cellId}-error` : `${cellId}-hint`}
               aria-invalid={Boolean(error) || undefined}
             />
             <span className="text-muted-foreground text-xs font-normal">/ {cell.points_possible}</span>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-2">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
                 disabled={isSaving}
+                aria-busy={isSaving}
                 onClick={() => void handleCommit()}
                 aria-label="Save score"
-                className="text-primary relative after:absolute after:-inset-2 md:after:-inset-1.5 size-7 rounded-sm cursor-pointer"
+                className="text-primary relative after:absolute after:-inset-1 md:after:hidden size-8 sm:size-7 rounded-sm cursor-pointer"
               >
-                {isSaving ? <Spinner /> : <Check aria-hidden="true" />}
+                {isSaving ? <Spinner aria-hidden="true" /> : <Check aria-hidden="true" />}
               </Button>
               <Button
                 type="button"
@@ -296,7 +268,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
                   requestAnimationFrame(() => cellRef.current?.focus());
                 }}
                 aria-label="Cancel editing"
-                className="text-muted-foreground relative after:absolute after:-inset-2 md:after:-inset-1.5 size-7 rounded-sm cursor-pointer"
+                className="text-muted-foreground relative after:absolute after:-inset-1 md:after:hidden size-8 sm:size-7 rounded-sm cursor-pointer"
               >
                 <X aria-hidden="true" />
               </Button>
@@ -318,12 +290,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
 
   return (
     <div
-      className={cn(
-        "group hover:bg-muted/70 hover:border-border/60 relative min-h-[5rem] w-full rounded-sm border transition-colors",
-        isFocused
-          ? "border-primary/60 ring-2 ring-primary/40 bg-muted/40"
-          : "border-transparent"
-      )}
+      className="group hover:bg-muted/70 hover:border-border/60 relative min-h-[5rem] w-full rounded-sm border border-transparent transition-colors has-[>[data-gradecell]:focus-visible]:border-primary/60 has-[>[data-gradecell]:focus-visible]:ring-2 has-[>[data-gradecell]:focus-visible]:ring-primary/40 has-[>[data-gradecell]:focus-visible]:bg-muted/40"
     >
       <Button
         type="button"
@@ -347,20 +314,26 @@ export const GradebookCellButton = memo(function GradebookCellButton({
             : cell.publication === "released"
               ? "released to parents"
               : "draft"
-        }${hasUnreadComments ? ", unread comments" : ""}. Click or Space to inspect, Enter to edit score.`}
+        }${hasUnreadComments ? ", unread comments" : ""}. ${
+          canEditScore ? "Click or Space to inspect, Enter to edit score." : "Click, Enter, or Space to inspect."
+        }`}
         onClick={() => {
-          onFocusCell?.();
-          onOpen();
+          if (typeof row === "number" && typeof column === "number") {
+            onFocusCell?.(row, column);
+          }
+          onOpenCell(cell);
         }}
         onFocus={() => {
-          onFocusCell?.();
+          if (typeof row === "number" && typeof column === "number") {
+            onFocusCell?.(row, column);
+          }
         }}
         onKeyDown={handleCellKeyDown}
         className="flex h-auto min-h-[5rem] w-full flex-col items-stretch justify-between rounded-sm p-2 text-left font-normal hover:bg-transparent cursor-pointer focus-visible:outline-none"
       >
         {viewMode === "diagnostic" ? (
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-1.5 min-w-0 pr-12">
+            <div className="flex items-center justify-between gap-1.5 min-w-0 pr-16 md:pr-14">
               <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                 {cell.assessment_composite !== null ? (
                   <div className="flex items-center gap-1 min-w-0">
@@ -377,7 +350,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
                   </div>
                 ) : statusLabel === "Awaiting scan" ? (
                   <span className="text-xs text-muted-foreground italic flex items-center gap-1">
-                    <span className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0" />
+                    <span className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0" aria-hidden="true" />
                     Awaiting scan
                   </span>
                 ) : (
@@ -410,16 +383,11 @@ export const GradebookCellButton = memo(function GradebookCellButton({
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-1.5 min-w-0 pr-12">
+            <div className="flex items-center justify-between gap-1.5 min-w-0 pr-16 md:pr-14">
               <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <span className="block text-sm font-semibold tabular-nums text-foreground truncate">
                   {cell.coursework_status === "Excused" ? (
-                    <Badge
-                      variant="secondary"
-                      className="h-auto px-1.5 py-0.5 rounded text-xs font-medium bg-muted text-muted-foreground"
-                    >
-                      Excused
-                    </Badge>
+                    <Badge variant="outline">Excused</Badge>
                   ) : cell.points_possible === null ? (
                     <span className="text-xs text-muted-foreground font-normal">Bands only</span>
                   ) : cell.final_points === null ? (
@@ -459,7 +427,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
             <div className="text-xs text-muted-foreground flex items-center gap-1.5">
               {statusLabel === "Awaiting scan" ? (
                 <span className="flex items-center gap-1">
-                  <span className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0" />
+                  <span className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0" aria-hidden="true" />
                   <span>Awaiting scan</span>
                 </span>
               ) : statusLabel === "Returned" ? (
@@ -467,7 +435,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
               ) : statusLabel === "Turned in" ? (
                 <span className="font-medium text-primary">Turned in</span>
               ) : cell.coursework_status !== "Excused" ? (
-                <span className="text-muted-foreground/80">{statusLabel}</span>
+                <span className="text-muted-foreground">{statusLabel}</span>
               ) : null}
             </div>
           </div>
@@ -507,7 +475,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
                   className="inline-flex items-center gap-1 text-xs text-muted-foreground"
                   title="Draft (not visible to parents yet)"
                 >
-                  <span className="size-1.5 rounded-full bg-band-2 shrink-0" />
+                  <span className="size-1.5 rounded-full bg-band-2 shrink-0" aria-hidden="true" />
                   <span>Draft{cell.points_override !== null ? " · Overridden" : ""}</span>
                 </span>
               )
@@ -519,7 +487,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
 
       <div
         className={cn(
-          "pointer-events-auto absolute top-2 right-2 z-10 flex items-center gap-0.5 transition-opacity",
+          "pointer-events-auto absolute top-2 right-2 z-10 flex items-center gap-2 md:gap-1.5 transition-opacity",
           isTouchDevice
             ? "opacity-90"
             : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
@@ -533,7 +501,7 @@ export const GradebookCellButton = memo(function GradebookCellButton({
             tabIndex={-1}
             onClick={() => startEditing()}
             aria-label={`Edit score for ${label ?? "student"}`}
-            className="text-muted-foreground hover:text-foreground hover:bg-background/80 relative after:absolute after:-inset-2.5 md:after:-inset-1.5 size-6 rounded-sm cursor-pointer"
+            className="text-muted-foreground hover:text-foreground hover:bg-background/80 relative after:absolute after:-inset-1 md:after:-inset-1 size-8 md:size-6 rounded-sm cursor-pointer"
           >
             <Pencil aria-hidden="true" />
           </Button>
@@ -543,9 +511,9 @@ export const GradebookCellButton = memo(function GradebookCellButton({
           variant="ghost"
           size="icon-xs"
           tabIndex={-1}
-          onClick={onOpen}
+          onClick={() => onOpenCell(cell)}
           aria-label={`Inspect details for ${label ?? "student"}`}
-          className="text-muted-foreground hover:text-foreground hover:bg-background/80 relative after:absolute after:-inset-2.5 md:after:-inset-1.5 size-6 rounded-sm cursor-pointer"
+          className="text-muted-foreground hover:text-foreground hover:bg-background/80 relative after:absolute after:-inset-1 md:after:-inset-1 size-8 md:size-6 rounded-sm cursor-pointer"
         >
           <SlidersHorizontal aria-hidden="true" />
         </Button>

@@ -10,19 +10,19 @@ export const OVERLAY_COLORS = {
   // Developmental tiers aligned with DESIGN.md CSS tokens
   proficient: {
     stroke: "var(--color-brand-600)",
-    fill: "rgba(27, 107, 99, 0.12)",
+    fill: "color-mix(in srgb, var(--color-brand-600) 12%, transparent)",
   },
   consistent: {
     stroke: "var(--color-band-4)",
-    fill: "rgba(74, 139, 92, 0.12)",
+    fill: "color-mix(in srgb, var(--color-band-4) 12%, transparent)",
   },
   developing: {
     stroke: "var(--color-band-2)",
-    fill: "rgba(201, 162, 39, 0.14)",
+    fill: "color-mix(in srgb, var(--color-band-2) 14%, transparent)",
   },
   needs_attention: {
     stroke: "var(--color-band-1)",
-    fill: "rgba(182, 117, 74, 0.18)",
+    fill: "color-mix(in srgb, var(--color-band-1) 18%, transparent)",
   },
   // Traditional 3-line penmanship ruling guides
   guidelines: {

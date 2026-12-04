@@ -61,7 +61,28 @@ interface GuideLineOverlayProps {
  * behaves with `object-fit: contain`. This means all y-coordinates from the
  * pipeline can be drawn directly without manual scale calculations.
  */
+const MAX_NATURAL_SIZE_CACHE_ENTRIES = 50;
 const naturalSizeCache = new Map<string, { width: number; height: number }>();
+
+function getNaturalSizeCacheKey(url: string): string {
+  if (url.startsWith("data:") || url.startsWith("blob:")) return url;
+  return url.split("?")[0] ?? url;
+}
+
+function setNaturalSizeCacheEntry(
+  key: string,
+  size: { width: number; height: number }
+): void {
+  if (naturalSizeCache.has(key)) {
+    naturalSizeCache.delete(key);
+  } else if (naturalSizeCache.size >= MAX_NATURAL_SIZE_CACHE_ENTRIES) {
+    const oldestKey = naturalSizeCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      naturalSizeCache.delete(oldestKey);
+    }
+  }
+  naturalSizeCache.set(key, size);
+}
 
 export function GuideLineOverlay({
   guideLines,
@@ -70,29 +91,30 @@ export function GuideLineOverlay({
   lineBounds,
 }: GuideLineOverlayProps) {
   const inspectorContext = useInspectorContext();
+  const cacheKey = imageUrl ? getNaturalSizeCacheKey(imageUrl) : null;
   const [prevImageUrl, setPrevImageUrl] = useState(imageUrl);
   const [loadedSize, setNaturalSize] = useState<{
     width: number;
     height: number;
-  } | null>(() => (imageUrl ? naturalSizeCache.get(imageUrl) ?? null : null));
+  } | null>(() => (cacheKey ? naturalSizeCache.get(cacheKey) ?? null : null));
 
   if (imageUrl !== prevImageUrl) {
     setPrevImageUrl(imageUrl);
-    setNaturalSize(imageUrl ? naturalSizeCache.get(imageUrl) ?? null : null);
+    setNaturalSize(cacheKey ? naturalSizeCache.get(cacheKey) ?? null : null);
   }
 
   const naturalSize = inspectorContext.naturalDimensions ?? loadedSize;
 
   // Load the image's intrinsic dimensions only if not provided by WorksheetImageInspector.
   useEffect(() => {
-    if (!imageUrl || inspectorContext.naturalDimensions || naturalSizeCache.has(imageUrl)) return;
+    if (!imageUrl || !cacheKey || inspectorContext.naturalDimensions || naturalSizeCache.has(cacheKey)) return;
 
     let active = true;
     const img = new Image();
     img.onload = () => {
       if (active) {
         const size = { width: img.naturalWidth, height: img.naturalHeight };
-        naturalSizeCache.set(imageUrl, size);
+        setNaturalSizeCacheEntry(cacheKey, size);
         setNaturalSize(size);
       }
     };
@@ -108,7 +130,7 @@ export function GuideLineOverlay({
       img.onload = null;
       img.onerror = null;
     };
-  }, [imageUrl, inspectorContext.naturalDimensions]);
+  }, [imageUrl, cacheKey, inspectorContext.naturalDimensions]);
 
   // Nothing to render if hidden, no data, or image dimensions unknown
   if (!visible || !guideLines || !naturalSize) return null;

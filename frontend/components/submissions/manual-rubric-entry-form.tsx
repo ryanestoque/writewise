@@ -15,6 +15,7 @@ import {
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Kbd } from "@/components/ui/kbd";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
@@ -53,8 +54,19 @@ import {
   Send } from "lucide-react";
 import { toast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/utils/api-error";
-import { CV_BENCHMARK_RANGES, getBandFromScore } from "@/lib/utils/scoring";
+import {
+  BAND_NUMERIC_SCORES,
+  BAND_POINTS,
+  CV_BENCHMARK_RANGES,
+  RUBRIC_BANDS,
+  RUBRIC_CRITERIA,
+  getBandFromScore,
+  getBandMeta,
+} from "@/lib/utils/scoring";
+import { useKeyboardShortcutsEnabled } from "@/lib/utils/keyboard";
 import { workActionError } from "./submission-lifecycle-controls";
+
+export { RUBRIC_BANDS, RUBRIC_CRITERIA, getBandMeta };
 
 const LAYOUT_MODE_STORAGE_KEY = "writewise.rubric.layoutMode";
 const AUTO_ADVANCE_STORAGE_KEY = "writewise.rubric.autoAdvance";
@@ -114,79 +126,6 @@ export const CRITERIA_GUIDE: Record<
     coachingTip:
       "Watch for words that float above or sag below the baseline ruling." } };
 
-export const RUBRIC_BANDS: Array<{
-  band: ScoreBand;
-  label: string;
-  shortLabel: string;
-  shortcutKey: string;
-  score: string;
-  points: number;
-  activeClass: string;
-  badgeClass: string;
-  dotColor: string;
-}> = [
-    {
-      band: "needs_improvement",
-      label: "Needs Improvement",
-      shortLabel: "Needs Imp.",
-      shortcutKey: "1",
-      score: "12.5%",
-      points: 1,
-      activeClass:
-        "bg-band-1/15 text-band-1-text border-band-1 ring-2 ring-band-1/40 shadow-xs font-semibold",
-      badgeClass:
-        "bg-band-1/15 text-band-1-text border-band-1/40",
-      dotColor: "bg-band-1" },
-    {
-      band: "developing",
-      label: "Developing",
-      shortLabel: "Developing",
-      shortcutKey: "2",
-      score: "37.5%",
-      points: 2,
-      activeClass:
-        "bg-band-2/15 text-band-2-text border-band-2 ring-2 ring-band-2/40 shadow-xs font-semibold",
-      badgeClass:
-        "bg-band-2/15 text-band-2-text border-band-2/40",
-      dotColor: "bg-band-2" },
-    {
-      band: "satisfactory",
-      label: "Satisfactory",
-      shortLabel: "Satisfactory",
-      shortcutKey: "3",
-      score: "62.5%",
-      points: 3,
-      activeClass:
-        "bg-band-3/15 text-band-3-text border-band-3 ring-2 ring-band-3/40 shadow-xs font-semibold",
-      badgeClass:
-        "bg-band-3/15 text-band-3-text border-band-3/40",
-      dotColor: "bg-band-3" },
-    {
-      band: "excellent",
-      label: "Excellent",
-      shortLabel: "Excellent",
-      shortcutKey: "4",
-      score: "87.5%",
-      points: 4,
-      activeClass:
-        "bg-band-4/15 text-band-4-text border-band-4 ring-2 ring-band-4/40 shadow-xs font-semibold",
-      badgeClass:
-        "bg-band-4/15 text-band-4-text border-band-4/40",
-      dotColor: "bg-band-4" },
-  ];
-
-export const BAND_NUMERIC_SCORES: Record<ScoreBand, number> = {
-  needs_improvement: 12.5,
-  developing: 37.5,
-  satisfactory: 62.5,
-  excellent: 87.5 };
-
-export const BAND_POINTS: Record<ScoreBand, number> = {
-  needs_improvement: 1,
-  developing: 2,
-  satisfactory: 3,
-  excellent: 4 };
-
 export type SpacingSelection = ScoreBand | "not_applicable" | null;
 
 export function calculateCompositeRubric(
@@ -233,78 +172,6 @@ export function calculateCompositeRubric(
     avgPercentage,
     overallBandMeta,
     isComplete };
-}
-
-export const RUBRIC_CRITERIA: Array<{
-  key:
-  | "letter_formation_band"
-  | "size_consistency_band"
-  | "spacing_band"
-  | "slant_band"
-  | "baseline_alignment_band";
-  name: string;
-  shortName: string;
-  stepLabel: string;
-  hint: string;
-}> = [
-    {
-      key: "letter_formation_band",
-      name: "Letter Formation",
-      shortName: "Letter Formation",
-      stepLabel: "Formation",
-      hint: "Proper cursive loops and complete stroke closures" },
-    {
-      key: "size_consistency_band",
-      name: "Size Consistency",
-      shortName: "Size Consistency",
-      stepLabel: "Size",
-      hint: "Proportion and height across 3-line penmanship ruling" },
-    {
-      key: "spacing_band",
-      name: "Spacing",
-      shortName: "Spacing",
-      stepLabel: "Spacing",
-      hint: "Inter-word rhythm and character separation spacing" },
-    {
-      key: "slant_band",
-      name: "Slant Angle",
-      shortName: "Slant Angle",
-      stepLabel: "Slant",
-      hint: "Typical stem lean and consistency within and between words" },
-    {
-      key: "baseline_alignment_band",
-      name: "Baseline Alignment",
-      shortName: "Baseline Alignment",
-      stepLabel: "Baseline",
-      hint: "Letters resting stably along bottom ruling baseline" },
-  ];
-
-export function getBandMeta(band?: ScoreBand | "not_applicable" | string | null) {
-  if (band === "not_applicable") {
-    return {
-      band: "not_applicable" as unknown as ScoreBand,
-      label: "N/A",
-      shortLabel: "N/A",
-      shortcutKey: "0",
-      score: "N/A",
-      points: 0,
-      activeClass:
-        "bg-muted text-foreground border-border ring-2 ring-border/60 shadow-xs font-semibold",
-      badgeClass: "bg-muted/60 text-muted-foreground border-border",
-      dotColor: "bg-muted-foreground" };
-  }
-  return (
-    RUBRIC_BANDS.find((b) => b.band === band) ?? {
-      band: "satisfactory" as ScoreBand,
-      label: band || "Unrated",
-      shortLabel: band || "Unrated",
-      shortcutKey: "",
-      score: "—",
-      points: 0,
-      activeClass: "",
-      badgeClass: "bg-muted/60 text-muted-foreground border-border",
-      dotColor: "bg-muted-foreground" }
-  );
 }
 
 export interface CriterionCVMetric {
@@ -505,6 +372,7 @@ export function ManualRubricEntryForm({
   const [showKeyboardHelp, setShowKeyboardHelp] = useState(false);
   const [discardDialogOpen, setDiscardDialogOpen] = useState(false);
   const [accessibilityAnnouncement, setAccessibilityAnnouncement] = useState<string>("");
+  const [shortcutsEnabled, setShortcutsEnabled] = useKeyboardShortcutsEnabled();
 
   const setLayoutMode = useCallback((mode: "stepper" | "list") => {
     setLayoutModeState(mode);
@@ -769,7 +637,7 @@ export function ManualRubricEntryForm({
       }
 
       // Keys 1 - 4 for fast rubric rating (and 0 for Spacing N/A)
-      if (["0", "1", "2", "3", "4"].includes(e.key)) {
+      if (shortcutsEnabled && ["0", "1", "2", "3", "4"].includes(e.key)) {
         if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
 
         const target = e.target as HTMLElement | null;
@@ -850,7 +718,7 @@ export function ManualRubricEntryForm({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onFocusCriterion, handleApplyPreset, onCancel, requestCancel]);
+  }, [onFocusCriterion, handleApplyPreset, onCancel, requestCancel, shortcutsEnabled]);
 
   // WAI-ARIA roving tabindex and arrow key navigation within criterion radio group
   const handleCriterionKeyDown = (
@@ -934,7 +802,7 @@ export function ManualRubricEntryForm({
             <Badge
               variant="outline"
               className={cn(
-                "text-[11px] font-semibold px-2 py-0.5 shrink-0 font-sans tabular-nums inline-flex items-center",
+                "text-xs font-semibold px-2 py-0.5 shrink-0 font-sans tabular-nums inline-flex items-center",
                 allBandsSelected && compositeRubric
                   ? compositeRubric.overallBandMeta.badgeClass
                   : "bg-band-2/15 text-band-2-text border-band-2/40"
@@ -958,7 +826,7 @@ export function ManualRubricEntryForm({
                       variant="outline"
                       size="sm"
                       disabled={isSubmittingScore}
-                      className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2.5 text-xs sm:text-[11px] font-medium rounded-lg text-muted-foreground hover:text-foreground"
+                      className="h-11 md:h-8 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
                     />
                   }
                 >
@@ -968,7 +836,7 @@ export function ManualRubricEntryForm({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52 rounded-xl p-1">
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel className="px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground">
+                    <DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
                       Set all 5 criteria at once
                     </DropdownMenuLabel>
                     {RUBRIC_BANDS.map((option) => (
@@ -981,7 +849,7 @@ export function ManualRubricEntryForm({
                           <span className={cn("size-2 rounded-full", option.dotColor)} aria-hidden="true" />
                           <span>All {option.label}</span>
                         </span>
-                        <Kbd className="ml-3 h-auto min-w-0 bg-transparent px-1 font-mono text-[10px] text-muted-foreground">
+                        <Kbd className="ml-3 h-auto min-w-0 bg-transparent px-1 font-mono text-[11px] text-muted-foreground">
                           Alt+{option.shortcutKey}
                         </Kbd>
                       </DropdownMenuItem>
@@ -1005,7 +873,7 @@ export function ManualRubricEntryForm({
                 <ToggleGroupItem
                   value="stepper"
                   title="Focus Mode (1 criterion at a time)"
-                  className="h-auto min-h-11 sm:min-h-7 px-2 py-1 text-xs sm:text-[11px] font-semibold data-pressed:bg-primary data-pressed:text-primary-foreground"
+                  className="h-auto min-h-11 md:min-h-8 px-2.5 py-1 text-xs font-semibold data-pressed:bg-primary data-pressed:text-primary-foreground"
                 >
                   <Layers data-icon="inline-start" aria-hidden="true" />
                   <span>Focus</span>
@@ -1013,7 +881,7 @@ export function ManualRubricEntryForm({
                 <ToggleGroupItem
                   value="list"
                   title="All Mode (show all 5 criteria)"
-                  className="h-auto min-h-11 sm:min-h-7 px-2 py-1 text-xs sm:text-[11px] font-semibold data-pressed:bg-primary data-pressed:text-primary-foreground"
+                  className="h-auto min-h-11 md:min-h-8 px-2.5 py-1 text-xs font-semibold data-pressed:bg-primary data-pressed:text-primary-foreground"
                 >
                   <LayoutList data-icon="inline-start" aria-hidden="true" />
                   <span>All (5)</span>
@@ -1026,7 +894,7 @@ export function ManualRubricEntryForm({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="text-muted-foreground hover:text-foreground rounded-lg size-11 sm:size-7"
+                    className="text-muted-foreground hover:text-foreground rounded-lg size-11 md:size-8"
                     title="Toggle Keyboard Shortcuts (Keys 1–4)"
                     aria-label="Toggle Keyboard Shortcuts"
                   />
@@ -1041,17 +909,34 @@ export function ManualRubricEntryForm({
 
           {/* Keyboard Shortcuts Hint Bar */}
           <CollapsibleContent>
-            <div className="p-2.5 rounded-lg bg-muted/40 border border-border/70 text-[11px] text-muted-foreground flex items-center justify-between gap-x-3 gap-y-1.5 flex-wrap animate-in fade-in-50 duration-150 motion-reduce:animate-none">
-              <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">1–4</Kbd> Rate</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">Alt+1–4</Kbd> Quick fill</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">J/K</Kbd> Student</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">C</Kbd> Ink</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">L</Kbd> Magnify</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">+/-/0</Kbd> Zoom</span>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">Alt+[/]</Kbd> Focus area</span>
+            <div className="p-2.5 rounded-lg bg-muted/40 border border-border/70 text-xs text-muted-foreground flex flex-col gap-2 animate-in fade-in-50 duration-150 motion-reduce:animate-none">
+              <div className="flex items-center justify-between gap-x-3 gap-y-1.5 flex-wrap">
+                <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">1–4</Kbd> Rate</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Alt+1–4</Kbd> Quick fill</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">J/K</Kbd> Student</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">C</Kbd> Ink</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">L</Kbd> Magnify</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">+/-/0</Kbd> Zoom</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Alt+[/]</Kbd> Focus area</span>
+                </div>
+                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Ctrl+Enter</Kbd> Submit</span>
               </div>
-              <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[10px]">Ctrl+Enter</Kbd> Submit</span>
+              <Separator className="bg-border/60" />
+              <Field orientation="horizontal" className="w-full justify-between gap-2">
+                <FieldLabel
+                  htmlFor={`single-key-shortcuts-${submissionId}`}
+                  className="text-xs font-medium text-foreground cursor-pointer"
+                >
+                  Single-key shortcuts (1–4, J/K, C, L, +/-/0)
+                </FieldLabel>
+                <Switch
+                  id={`single-key-shortcuts-${submissionId}`}
+                  size="sm"
+                  checked={shortcutsEnabled}
+                  onCheckedChange={setShortcutsEnabled}
+                />
+              </Field>
             </div>
           </CollapsibleContent>
         </Collapsible>
@@ -1094,7 +979,7 @@ export function ManualRubricEntryForm({
                     key={criterion.key}
                     value={criterion.key}
                     className={cn(
-                      "h-auto whitespace-normal flex flex-col items-center justify-center gap-0 py-1.5 px-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 @[480px]:min-h-[42px] touch-manipulation",
+                      "h-auto whitespace-normal flex flex-col items-center justify-center gap-0.5 py-1.5 px-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 md:min-h-[42px] touch-manipulation",
                       isStepActive
                         ? "bg-primary/10 hover:bg-primary/10 text-primary hover:text-primary border-primary ring-2 ring-primary/30 font-bold"
                         : isRated
@@ -1110,10 +995,10 @@ export function ManualRubricEntryForm({
                     }`}
                     aria-current={isStepActive ? "step" : undefined}
                   >
-                    <span className="text-[11px] font-sans tabular-nums leading-tight font-semibold truncate max-w-full">
+                    <span className="text-xs font-sans tabular-nums leading-tight font-semibold truncate max-w-full">
                       {idx + 1}. {criterion.stepLabel}
                     </span>
-                    <div className="flex items-center gap-1 mt-0.5 text-[10px] font-sans tabular-nums leading-none">
+                    <div className="flex items-center gap-1 mt-0.5 text-xs font-sans tabular-nums leading-none">
                       {isRated ? (
                         <>
                           <span
@@ -1154,12 +1039,12 @@ export function ManualRubricEntryForm({
                       id={`stepper-criterion-label-${currentCriterion.key}`}
                       className="mb-0 text-xs font-semibold text-foreground flex items-center gap-1.5 flex-wrap"
                     >
-                      <span>{currentCriterion.name}</span>
+                      <span>{currentCriterion.shortName}</span>
                       {metric && (
                         <Badge
                           variant="outline"
                           className={cn(
-                            "h-auto gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-sans font-medium tabular-nums",
+                            "h-auto gap-1 px-1.5 py-0.5 rounded-md text-xs font-sans font-medium tabular-nums",
                             metric.badgeClass
                           )}
                           title={`CV Measurement: ${metric.value} (${metric.target}) - ${metric.status}`}
@@ -1169,11 +1054,11 @@ export function ManualRubricEntryForm({
                         </Badge>
                       )}
                     </FieldLegend>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-snug">
                       {guide?.rubricGoal ?? currentCriterion.hint}
                     </p>
                     {currentCriterion.key === "spacing_band" && isSingleWordMeasurement && (
-                      <p className="text-[11px] text-primary mt-1 font-medium">
+                      <p className="text-xs text-primary mt-1 font-medium">
                         No inter-word gaps detected (N/A recommended)
                       </p>
                     )}
@@ -1236,13 +1121,13 @@ export function ManualRubricEntryForm({
                             )
                           }
                           className={cn(
-                            "h-auto flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-center transition-colors cursor-pointer min-h-11 @[480px]:min-h-[38px] touch-manipulation",
+                            "h-auto flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-center transition-colors cursor-pointer min-h-11 md:min-h-9 touch-manipulation",
                             isChecked
                               ? option.activeClass
                               : "bg-card border-border/70 text-foreground/80 hover:text-foreground hover:bg-muted/50 hover:border-border"
                           )}
                         >
-                          <span className="text-[11px] font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                          <span className="text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
                             [{option.shortcutKey}]
                           </span>
                           <span className="text-xs leading-tight font-semibold truncate">
@@ -1267,13 +1152,13 @@ export function ManualRubricEntryForm({
                           )
                         }
                         className={cn(
-                          "h-auto col-span-2 @[480px]:col-span-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-center transition-colors cursor-pointer min-h-11 @[480px]:min-h-[38px] touch-manipulation",
+                          "h-auto col-span-2 @[480px]:col-span-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg border text-center transition-colors cursor-pointer min-h-11 md:min-h-9 touch-manipulation",
                           selectedBand === "not_applicable"
                             ? "bg-muted text-foreground border-border ring-2 ring-border/60 shadow-xs font-semibold"
                             : "bg-card border-border/70 text-foreground/80 hover:text-foreground hover:bg-muted/50 hover:border-border"
                         )}
                       >
-                        <span className="text-[11px] font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                        <span className="text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
                           [0]
                         </span>
                         <span className="text-xs leading-tight font-semibold truncate">
@@ -1299,13 +1184,13 @@ export function ManualRubricEntryForm({
                           onFocusCriterion?.(RUBRIC_CRITERIA[prevIdx].shortName);
                         }
                       }}
-                      className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
+                      className="h-11 md:h-8 min-h-11 md:min-h-0 px-2.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
                     >
                       <ChevronLeft data-icon="inline-start" aria-hidden="true" />
                       <span>Prev</span>
                     </Button>
 
-                    <span className="text-[11px] text-muted-foreground font-medium tabular-nums">
+                    <span className="text-xs text-muted-foreground font-medium tabular-nums">
                       {activeCriterionIndex + 1} / {RUBRIC_CRITERIA.length}
                     </span>
 
@@ -1321,7 +1206,7 @@ export function ManualRubricEntryForm({
                           onFocusCriterion?.(RUBRIC_CRITERIA[nextIdx].shortName);
                         }
                       }}
-                      className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
+                      className="h-11 md:h-8 min-h-11 md:min-h-0 px-2.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-30"
                     >
                       <span>Next</span>
                       <ChevronRight data-icon="inline-end" aria-hidden="true" />
@@ -1355,7 +1240,6 @@ export function ManualRubricEntryForm({
                       ? "bg-muted/30 border-primary/40 ring-1 ring-primary/20 shadow-xs"
                       : "bg-muted/15 border-border/60 hover:border-border"
                   )}
-                  onClick={() => handleSelectCriterion(idx)}
                   onFocus={() => {
                     if (activeCriterionIndex !== idx) {
                       handleSelectCriterion(idx);
@@ -1366,14 +1250,14 @@ export function ManualRubricEntryForm({
                     <FieldLegend
                       variant="label"
                       id={`criterion-label-${criterion.key}`}
-                      className="mb-0 text-xs font-semibold text-foreground flex items-center gap-1.5 cursor-pointer flex-wrap"
+                      className="mb-0 text-xs font-semibold text-foreground flex items-center gap-1.5 flex-wrap"
                     >
-                      <span>{idx + 1}. {criterion.name}</span>
+                      <span>{criterion.name}</span>
                       {metric && (
                         <Badge
                           variant="outline"
                           className={cn(
-                            "h-auto gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-sans font-medium tabular-nums",
+                            "h-auto gap-1 px-1.5 py-0.5 rounded-md text-xs font-sans font-medium tabular-nums",
                             metric.badgeClass
                           )}
                           title={`CV Measurement: ${metric.value} (${metric.target}) - ${metric.status}`}
@@ -1384,7 +1268,7 @@ export function ManualRubricEntryForm({
                       )}
                     </FieldLegend>
                     {criterion.key === "spacing_band" && isSingleWordMeasurement && (
-                      <span className="text-[11px] text-primary font-medium">
+                      <span className="text-xs text-primary font-medium">
                         No inter-word gaps detected (N/A recommended)
                       </span>
                     )}
@@ -1444,16 +1328,16 @@ export function ManualRubricEntryForm({
                           }
                           onClick={(e) => e.stopPropagation()}
                           className={cn(
-                            "h-auto flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 @[480px]:min-h-9 touch-manipulation",
+                            "h-auto flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 md:min-h-9 touch-manipulation",
                             isChecked
                               ? option.activeClass
                               : "bg-card border-border/70 text-foreground/80 hover:text-foreground hover:bg-muted/50 hover:border-border"
                           )}
                         >
-                          <span className="text-[11px] font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                          <span className="text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
                             [{option.shortcutKey}]
                           </span>
-                          <span className="text-[11px] leading-tight font-medium truncate">
+                          <span className="text-xs leading-tight font-medium truncate">
                             {option.shortLabel}
                           </span>
                         </ToggleGroupItem>
@@ -1476,16 +1360,16 @@ export function ManualRubricEntryForm({
                         }
                         onClick={(e) => e.stopPropagation()}
                         className={cn(
-                          "h-auto col-span-2 @[480px]:col-span-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 @[480px]:min-h-9 touch-manipulation",
+                          "h-auto col-span-2 @[480px]:col-span-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border text-center transition-colors cursor-pointer min-h-11 md:min-h-9 touch-manipulation",
                           selectedBand === "not_applicable"
                             ? "bg-muted text-foreground border-border ring-2 ring-border/60 shadow-xs font-semibold"
                             : "bg-card border-border/70 text-foreground/80 hover:text-foreground hover:bg-muted/50 hover:border-border"
                         )}
                       >
-                        <span className="text-[11px] font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                        <span className="text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
                           [0]
                         </span>
-                        <span className="text-[11px] leading-tight font-medium truncate">
+                        <span className="text-xs leading-tight font-medium truncate">
                           N/A
                         </span>
                       </ToggleGroupItem>
@@ -1501,7 +1385,7 @@ export function ManualRubricEntryForm({
 
         {/* Form Submit Footer */}
         <div className="flex flex-col @[460px]:flex-row @[460px]:items-center justify-between gap-2.5">
-          <div className="text-[11px] text-muted-foreground flex items-center justify-between @[460px]:justify-start gap-3 flex-wrap">
+          <div className="text-xs text-muted-foreground flex items-center justify-between @[460px]:justify-start gap-3 flex-wrap">
             {allBandsSelected && compositeRubric ? (
               <span className="text-primary font-medium flex items-center gap-1.5 font-sans tabular-nums">
                 <Check className="size-3 text-primary" aria-hidden="true" />
@@ -1512,7 +1396,7 @@ export function ManualRubricEntryForm({
                 </span>
               </span>
             ) : (
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-1 tabular-nums">
                 <HelpCircle className="size-3 text-muted-foreground" aria-hidden="true" />
                 <span>Rate all 5 to submit ({selectedCount}/5)</span>
               </span>
@@ -1521,7 +1405,7 @@ export function ManualRubricEntryForm({
             {canGoNext && (
               <Field
                 orientation="horizontal"
-                className="w-auto gap-1.5 min-h-11 sm:min-h-0 px-2 py-1 rounded-md hover:bg-muted/40 transition-colors"
+                className="w-auto gap-1.5 min-h-11 md:min-h-0 px-2 py-1 rounded-md hover:bg-muted/40 transition-colors"
               >
                 <Checkbox
                   id={`rubric-auto-advance-${submissionId}`}
@@ -1530,7 +1414,7 @@ export function ManualRubricEntryForm({
                 />
                 <FieldLabel
                   htmlFor={`rubric-auto-advance-${submissionId}`}
-                  className="text-xs sm:text-[11px] font-normal text-muted-foreground cursor-pointer select-none"
+                  className="text-xs font-normal text-muted-foreground cursor-pointer select-none"
                 >
                   Next student on save
                 </FieldLabel>
@@ -1545,7 +1429,7 @@ export function ManualRubricEntryForm({
                 variant="outline"
                 size="sm"
                 onClick={requestCancel}
-                className="flex-1 @[460px]:flex-initial h-11 sm:h-9 min-h-11 sm:min-h-0 px-3.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
+                className="flex-1 @[460px]:flex-initial h-11 md:h-9 min-h-11 md:min-h-0 px-3.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
               >
                 Cancel
               </Button>
@@ -1557,7 +1441,7 @@ export function ManualRubricEntryForm({
                 size="sm"
                 disabled={!allBandsSelected || isSubmittingScore || isSavingAndReleasing}
                 onClick={() => void handleSaveAndRelease()}
-                className="basis-full @[460px]:basis-auto @[460px]:flex-initial h-11 sm:h-9 min-h-11 sm:min-h-0 px-3.5 text-xs font-semibold rounded-lg shadow-xs"
+                className="basis-full @[460px]:basis-auto @[460px]:flex-initial h-11 md:h-9 min-h-11 md:min-h-0 px-3.5 text-xs font-semibold rounded-lg shadow-xs"
                 title="Save rubric score and immediately release to parent portal"
               >
                 {isSavingAndReleasing ? (
@@ -1580,7 +1464,7 @@ export function ManualRubricEntryForm({
               variant={canRelease && onSaveAndRelease ? "outline" : "default"}
               disabled={!allBandsSelected || isSubmittingScore || isSavingAndReleasing}
               onClick={handleSubmitRubric}
-              className="flex-1 @[460px]:flex-initial h-11 sm:h-9 min-h-11 sm:min-h-0 px-4 text-xs font-semibold rounded-lg shadow-xs"
+              className="flex-1 @[460px]:flex-initial h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold rounded-lg shadow-xs"
             >
               {isSubmittingScore ? (
                 <>
@@ -1614,7 +1498,7 @@ export function ManualRubricEntryForm({
             <AlertDialogFooter>
               <AlertDialogCancel
                 onClick={() => setDiscardDialogOpen(false)}
-                className="min-h-11 sm:min-h-9 rounded-lg"
+                className="min-h-11 md:min-h-9 rounded-lg"
               >
                 Keep editing
               </AlertDialogCancel>
@@ -1624,7 +1508,7 @@ export function ManualRubricEntryForm({
                   onCancel?.();
                 }}
                 variant="destructive"
-                className="min-h-11 sm:min-h-9 rounded-lg"
+                className="min-h-11 md:min-h-9 rounded-lg"
               >
                 Discard changes
               </AlertDialogAction>

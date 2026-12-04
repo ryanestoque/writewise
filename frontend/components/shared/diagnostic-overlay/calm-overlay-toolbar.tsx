@@ -17,6 +17,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useKeyboardShortcutsEnabled } from "@/lib/utils/keyboard";
 import { ChevronLeft, ChevronRight, HelpCircle, X } from "lucide-react";
 
 const CRITERION_SHORT_LABELS: Record<CriterionKey, string> = {
@@ -63,6 +64,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
   const switchId = useId();
   const toolbarRef = useRef<HTMLDivElement>(null);
   const [debouncedAnnouncement, setDebouncedAnnouncement] = useState("");
+  const [shortcutsEnabled] = useKeyboardShortcutsEnabled();
 
   const attentionItems = useMemo(
     () => getAttentionItems(overlay, activeCriterion),
@@ -124,9 +126,11 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
             activeEl.closest('[aria-label*="practice area"]') !== null));
 
       const isPrevKey =
-        (e.altKey && e.key === "[") || (e.key === "[" && isFocusedInInspector);
+        (e.altKey && e.key === "[") ||
+        (shortcutsEnabled && !e.altKey && !e.ctrlKey && !e.metaKey && e.key === "[" && isFocusedInInspector);
       const isNextKey =
-        (e.altKey && e.key === "]") || (e.key === "]" && isFocusedInInspector);
+        (e.altKey && e.key === "]") ||
+        (shortcutsEnabled && !e.altKey && !e.ctrlKey && !e.metaKey && e.key === "]" && isFocusedInInspector);
 
       if (isPrevKey) {
         e.preventDefault();
@@ -139,7 +143,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showStepper, visible, attentionItems.length, handlePrevAttention, handleNextAttention]);
+  }, [showStepper, visible, attentionItems.length, shortcutsEnabled, handlePrevAttention, handleNextAttention]);
 
   useEffect(() => {
     if (currentIndex >= 0 && attentionItems[currentIndex]) {
@@ -168,7 +172,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 min-h-10 sm:min-h-9 flex-nowrap w-full"
+      className="flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 min-h-11 md:min-h-9 flex-wrap min-[440px]:flex-nowrap w-full"
     >
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
         {debouncedAnnouncement}
@@ -197,7 +201,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
                 onChangeCriterion("all");
                 onSelectAttentionItem?.(null);
               }}
-              className="h-auto min-h-10 sm:min-h-8 rounded-md px-2 py-1 text-xs font-medium shrink min-w-0"
+              className="h-auto min-h-11 md:min-h-8 rounded-md px-2.5 md:px-2 py-1 text-xs font-medium shrink min-w-0"
               title="Filtering by this skill. Click to show all marks."
             >
               <span className="hidden sm:inline truncate max-w-[140px]">
@@ -211,7 +215,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
         ) : (
           <FieldLabel
             htmlFor={switchId}
-            className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-10 sm:min-h-8 touch-manipulation shrink-0"
+            className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-11 md:min-h-8 touch-manipulation shrink-0"
           >
             <span className="hidden sm:inline">Show {marksNoun}</span>
             <span className="hidden min-[360px]:inline sm:hidden">{marksNounCap}</span>
@@ -221,7 +225,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
       </Field>
 
       {/* Right: Optional Focus Stepper + Paper lines toggle + Guide Popover */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <div className="ml-auto flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap shrink-0">
         {showStepper && visible && attentionItems.length > 1 && (
           <ButtonGroup
             aria-label="Practice areas sequential navigation stepper"
@@ -232,13 +236,13 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
               variant="outline"
               size="icon-sm"
               onClick={handlePrevAttention}
-              className="size-11 md:size-7"
+              className="size-11 md:size-8"
               aria-label="Previous practice area (Key: Alt+[ or [)"
               title="Previous practice area (Alt+[ or [)"
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
-            <ButtonGroupText className="h-11 md:h-7 bg-background px-2 text-xs font-semibold tabular-nums select-none">
+            <ButtonGroupText className="h-11 md:h-8 bg-background px-2 text-xs font-semibold tabular-nums select-none">
               {currentIndex >= 0 ? currentIndex + 1 : 1}/{attentionItems.length}
             </ButtonGroupText>
             <Button
@@ -246,7 +250,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
               variant="outline"
               size="icon-sm"
               onClick={handleNextAttention}
-              className="size-11 md:size-7"
+              className="size-11 md:size-8"
               aria-label="Next practice area (Key: Alt+] or ])"
               title="Next practice area (Alt+] or ])"
             >
@@ -261,7 +265,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
             variant="outline"
             pressed={showGuideLines}
             onPressedChange={onToggleGuideLines}
-            className="h-auto min-h-10 sm:min-h-8 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:font-semibold shrink-0"
+            className="h-auto min-h-11 md:min-h-8 rounded-md px-2.5 md:px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:font-semibold shrink-0"
             title="Toggle 3-line penmanship paper guides"
           >
             <span className="hidden sm:inline">Paper lines</span>
@@ -277,7 +281,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-auto min-h-10 sm:min-h-8 rounded-md px-1.5 sm:px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
+                  className="h-auto min-h-11 md:min-h-8 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
                   aria-label={`What the ${marksNoun} mean`}
                   title={`What the ${marksNoun} mean`}
                 />

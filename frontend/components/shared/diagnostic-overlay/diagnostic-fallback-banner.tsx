@@ -37,12 +37,12 @@ export const DiagnosticFallbackBanner = memo(function DiagnosticFallbackBanner({
               : "Diagnostic Stroke Analysis Unavailable"}
         </span>
         {(!isParentView || isManual) && (
-          <Badge variant="outline" className="h-4 px-1.5 py-0 text-[10px] font-medium">
+          <Badge variant="outline" className="h-auto px-2 py-0.5 text-xs font-medium">
             {isParentView ? "Teacher review" : isManual ? "Teacher Rubric" : "CV Processing"}
           </Badge>
         )}
       </AlertTitle>
-      <AlertDescription className="text-[11px] leading-relaxed">
+      <AlertDescription className="text-xs leading-relaxed">
         {isParentView
           ? isManual
             ? "Your child's teacher reviewed this worksheet directly. Colored stroke marks only appear on automatically measured sheets."

@@ -30,23 +30,23 @@ export function PortalFooter({ audience, className }: PortalFooterProps) {
         </div>
         <nav
           aria-label="Legal and support"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1 shrink-0"
+          className="flex flex-wrap items-center gap-x-4 gap-y-0 sm:gap-y-1 shrink-0"
         >
           <Link
             href="/privacy"
-            className="hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+            className="inline-flex min-h-11 sm:min-h-0 items-center py-1 sm:py-0 hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
           >
             Privacy Policy
           </Link>
           <Link
             href="/terms"
-            className="hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+            className="inline-flex min-h-11 sm:min-h-0 items-center py-1 sm:py-0 hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
           >
             Terms of Service
           </Link>
           <a
             href="mailto:info@writewise.tech"
-            className="hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+            className="inline-flex min-h-11 sm:min-h-0 items-center py-1 sm:py-0 hover:text-foreground transition-colors underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
           >
             Support
           </a>

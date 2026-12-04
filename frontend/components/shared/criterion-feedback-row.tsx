@@ -175,7 +175,7 @@ export function CriterionFeedbackRow({
             <Button
               type="button"
               variant="ghost"
-              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal hover:bg-muted/30 min-h-11 sm:min-h-10"
+              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal hover:bg-muted/30 min-h-11 md:min-h-10"
             />
           }
         >

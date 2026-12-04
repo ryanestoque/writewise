@@ -168,7 +168,7 @@ export default function SubmissionDetailPage({
               <Link2Off aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader className="max-w-md">
-              <EmptyTitle>Invalid Conversation Link</EmptyTitle>
+              <EmptyTitle as="h1">Invalid Conversation Link</EmptyTitle>
               <EmptyDescription>
                 This conversation link is invalid. Choose a worksheet upload from the activity to view its comments.
               </EmptyDescription>
@@ -176,7 +176,7 @@ export default function SubmissionDetailPage({
             <EmptyContent>
               <Button
                 nativeButton={false}
-                className="min-h-11 sm:min-h-9"
+                className="min-h-11 md:min-h-9"
                 render={<Link href={activityHref} />}
               >
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" />
@@ -204,7 +204,7 @@ export default function SubmissionDetailPage({
               <AlertCircle aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader className="max-w-md">
-              <EmptyTitle>Unable to Load Submission</EmptyTitle>
+              <EmptyTitle as="h1">Unable to Load Submission</EmptyTitle>
               <EmptyDescription>
                 There was a problem loading this handwriting assessment. Please check your connection and try again.
               </EmptyDescription>
@@ -216,7 +216,7 @@ export default function SubmissionDetailPage({
                   void refetchActivity();
                   void refetchSubmissions();
                 }}
-                className="min-h-11 sm:min-h-9 cursor-pointer"
+                className="min-h-11 md:min-h-9 cursor-pointer"
               >
                 <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 <span>Retry</span>
@@ -224,7 +224,7 @@ export default function SubmissionDetailPage({
               <Button
                 nativeButton={false}
                 variant="outline"
-                className="min-h-11 sm:min-h-9"
+                className="min-h-11 md:min-h-9"
                 render={<Link href={activityHref} />}
               >
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" />
@@ -256,7 +256,7 @@ export default function SubmissionDetailPage({
               <FileQuestion aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader className="max-w-md">
-              <EmptyTitle>Submission Not Found</EmptyTitle>
+              <EmptyTitle as="h1">Submission Not Found</EmptyTitle>
               <EmptyDescription>
                 The handwriting submission you are looking for may have been deleted, or the submission ID is invalid.
               </EmptyDescription>
@@ -269,14 +269,14 @@ export default function SubmissionDetailPage({
                   void refetchActivity();
                   void refetchSubmissions();
                 }}
-                className="min-h-11 sm:min-h-9 cursor-pointer"
+                className="min-h-11 md:min-h-9 cursor-pointer"
               >
                 <RotateCcw data-icon="inline-start" aria-hidden="true" />
                 <span>Refresh</span>
               </Button>
               <Button
                 nativeButton={false}
-                className="min-h-11 sm:min-h-9"
+                className="min-h-11 md:min-h-9"
                 render={<Link href={activityHref} />}
               >
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" />

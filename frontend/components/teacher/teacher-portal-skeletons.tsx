@@ -114,12 +114,38 @@ export function ClassTableSkeleton({
       aria-live={decorative ? undefined : "polite"}
       aria-label={decorative ? undefined : "Loading student scores"}
       aria-hidden={decorative ? true : undefined}
-      className={cn("flex flex-col gap-3.5", className)}
+      className={cn("flex flex-col gap-4", className)}
     >
       {!decorative && <span className="sr-only">Loading student scores</span>}
 
+      {/* Search & Filter Toolbar */}
+      <div aria-hidden="true" className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <Skeleton className="h-11 sm:h-9 w-full sm:w-72 rounded-lg sm:rounded-xl" />
+          <div className="flex items-center gap-2 overflow-hidden">
+            <Skeleton className="h-10 sm:h-8 w-24 rounded-lg shrink-0" />
+            <Skeleton className="h-10 sm:h-8 w-20 rounded-lg shrink-0" />
+            <Skeleton className="h-10 sm:h-8 w-20 rounded-lg shrink-0" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 overflow-hidden">
+          <Skeleton className="hidden sm:block h-4 w-9 rounded-md shrink-0" />
+          <Skeleton className="h-10 sm:h-8 w-24 rounded-lg shrink-0" />
+          <Skeleton className="h-10 sm:h-8 w-36 rounded-lg shrink-0" />
+          <Skeleton className="h-10 sm:h-8 w-28 rounded-lg shrink-0" />
+          <Skeleton className="h-10 sm:h-8 w-28 rounded-lg shrink-0" />
+        </div>
+      </div>
+
+      {/* Mobile Sort Bar (< sm) */}
+      <div aria-hidden="true" className="flex items-center gap-3 sm:hidden">
+        <Skeleton className="h-4 w-12 rounded-md shrink-0" />
+        <Skeleton className="h-11 flex-1 rounded-lg" />
+        <Skeleton className="size-11 rounded-lg shrink-0" />
+      </div>
+
       {/* Mobile Student Cards (< sm) */}
-      <ItemGroup aria-hidden="true" className="gap-2.5 sm:hidden">
+      <ItemGroup aria-hidden="true" className="gap-3 sm:hidden">
         {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
           <Item key={i} variant="outline" size="sm" className="bg-card justify-between">
             <ItemContent className="min-w-0 gap-1.5">
@@ -168,7 +194,7 @@ export function ClassTableSkeleton({
             <TableBody>
               {Array.from({ length: rows }).map((_, i) => (
                 <TableRow key={i} className="border-b border-border/50 hover:bg-transparent">
-                  <TableCell className="py-3.5 px-4">
+                  <TableCell className="py-3 px-4">
                     <Skeleton
                       className={cn(
                         "h-4 rounded-md",
@@ -176,15 +202,15 @@ export function ClassTableSkeleton({
                       )}
                     />
                   </TableCell>
-                  <TableCell className="py-3.5 px-4">
+                  <TableCell className="py-3 px-4">
                     <Skeleton className="h-4 w-16 rounded-md" />
                   </TableCell>
                   {Array.from({ length: 6 }).map((_, colIdx) => (
-                    <TableCell key={colIdx} className="py-3.5 px-4 text-right">
+                    <TableCell key={colIdx} className="py-3 px-4 text-right">
                       <Skeleton className="ml-auto h-4 w-12 rounded-md" />
                     </TableCell>
                   ))}
-                  <TableCell className="py-3.5 pr-4 pl-0 text-right">
+                  <TableCell className="py-3 pr-4 pl-0 text-right">
                     <Skeleton className="ml-auto size-4 rounded-sm opacity-60" />
                   </TableCell>
                 </TableRow>
@@ -216,7 +242,7 @@ export function DashboardPageSkeleton() {
       role="status"
       aria-live="polite"
       aria-label="Loading teacher dashboard"
-      className="flex flex-col gap-6 sm:gap-8 w-full min-w-0 pb-20 sm:pb-16"
+      className="flex flex-col gap-6 w-full min-w-0"
     >
       <span className="sr-only">Loading teacher dashboard</span>
 
@@ -242,22 +268,6 @@ export function DashboardPageSkeleton() {
       {/* Section 2: Students */}
       <section aria-hidden="true" className="flex flex-col gap-3 pt-2">
         <Skeleton className="h-4 w-20 rounded-md" />
-        <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <Skeleton className="h-10 sm:h-9 w-full sm:w-72 rounded-lg" />
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-16 rounded-full" />
-              <Skeleton className="h-8 w-20 rounded-full" />
-              <Skeleton className="h-8 w-20 rounded-full" />
-            </div>
-          </div>
-          <div className="flex items-center gap-2 overflow-hidden">
-            <Skeleton className="h-8 w-20 rounded-full shrink-0" />
-            <Skeleton className="h-8 w-32 rounded-full shrink-0" />
-            <Skeleton className="h-8 w-24 rounded-full shrink-0" />
-            <Skeleton className="h-8 w-24 rounded-full shrink-0" />
-          </div>
-        </div>
         <ClassTableSkeleton decorative />
       </section>
     </div>

@@ -263,7 +263,6 @@ export const DiagnosticOverlay = memo(function DiagnosticOverlay({
 
   const handleHoverAnnotation: HoverAnnotationCallback = useCallback(
     (hover) => {
-      measureLayout();
       if (typeof hover === "function") {
         // Toggle action triggered from user click or keyboard activation (Enter / Space)
         const currentSelected =
@@ -282,7 +281,7 @@ export const DiagnosticOverlay = memo(function DiagnosticOverlay({
         setHoveredAnnotation(hover);
       }
     },
-    [measureLayout, onSelectAnnotation]
+    [onSelectAnnotation]
   );
 
   // Global escape key listener to dismiss active annotation tooltip cleanly

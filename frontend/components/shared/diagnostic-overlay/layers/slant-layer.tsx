@@ -50,7 +50,8 @@ export const SlantLayer = memo(function SlantLayer({
         const slantColor = isAttention
           ? OVERLAY_COLORS.needs_attention.stroke
           : OVERLAY_COLORS.proficient.stroke;
-        const slantPillBg = isAttention ? "var(--band-1-text)" : "var(--color-brand-700)";
+        const slantPillBg = isAttention ? "var(--band-1-text)" : "var(--primary)";
+        const slantPillText = isAttention ? "var(--color-surface)" : "var(--primary-foreground)";
         const id = `slant-${ann.line_index}-${ann.word_index}`;
         const isConsistent = ann.note.toLowerCase().includes("consistent");
         const title = isAttention
@@ -180,7 +181,7 @@ export const SlantLayer = memo(function SlantLayer({
                   x={0}
                   y={4 * hitScale}
                   textAnchor="middle"
-                  fill="var(--color-surface)"
+                  fill={slantPillText}
                   fontSize={11 * hitScale}
                   fontWeight="600"
                   fontFamily="var(--font-sans)"

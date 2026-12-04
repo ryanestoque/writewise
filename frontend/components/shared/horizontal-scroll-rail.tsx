@@ -74,7 +74,7 @@ export function HorizontalScrollRail({
         window.removeEventListener("resize", handleScroll);
       }
     };
-  }, [checkScroll, getViewport, children]);
+  }, [checkScroll, getViewport]);
 
   const scrollByDirection = (direction: -1 | 1) => {
     const el = getViewport();

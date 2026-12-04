@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, useMemo, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import {
   Sheet,
   SheetClose,
@@ -47,6 +48,7 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import {
@@ -69,7 +71,20 @@ import {
 import { getWritingTipLabel, resolveWritingTip } from "@/lib/utils/writing-tips";
 import { BandBadge } from "@/components/shared/band-badge";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
-import { CriterionTrendChart } from "./criterion-trend-chart";
+
+const CriterionTrendChart = dynamic(
+  () => import("./criterion-trend-chart").then((m) => m.CriterionTrendChart),
+  {
+    ssr: false,
+    loading: () => (
+      <Skeleton
+        role="status"
+        aria-label="Loading progress chart"
+        className="h-72 w-full rounded-xl"
+      />
+    ),
+  }
+);
 import { Button } from "@/components/ui/button";
 import { BadgePopover } from "@/components/badge-popover";
 import { BadgeSection } from "@/components/badge-section";
@@ -125,7 +140,6 @@ export function StudentDrillDownDrawer({
     student?.latestSubmissionId ?? undefined,
     open && Boolean(student?.latestSubmissionId)
   );
-  const [accordionValue, setAccordionValue] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<"overview" | "trends" | "history">("overview");
 
   const allCriteriaKeys = useMemo(() => RUBRIC_CRITERIA.map((c) => c.key), []);
@@ -192,6 +206,10 @@ export function StudentDrillDownDrawer({
       focusArea: focus.key !== strength.key ? focus : null,
     };
   }, [student]);
+
+  const [accordionValue, setAccordionValue] = useState<string[]>(() =>
+    focusArea ? [focusArea.key] : []
+  );
 
   const [prevOpen, setPrevOpen] = useState(open);
   const [prevStudentId, setPrevStudentId] = useState(studentId);
@@ -305,7 +323,7 @@ export function StudentDrillDownDrawer({
                               onClick={onPreviousStudent}
                               disabled={!onPreviousStudent}
                               aria-label="Previous student"
-                              className="size-10 sm:size-9 cursor-pointer touch-manipulation"
+                              className="size-11 sm:size-9 cursor-pointer touch-manipulation"
                             />
                           }
                         >
@@ -332,7 +350,7 @@ export function StudentDrillDownDrawer({
                               onClick={onNextStudent}
                               disabled={!onNextStudent}
                               aria-label="Next student"
-                              className="size-10 sm:size-9 cursor-pointer touch-manipulation"
+                              className="size-11 sm:size-9 cursor-pointer touch-manipulation"
                             />
                           }
                         >
@@ -356,7 +374,7 @@ export function StudentDrillDownDrawer({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      className="bg-secondary/80 hover:bg-secondary size-10 sm:size-9 cursor-pointer touch-manipulation"
+                      className="bg-secondary/80 hover:bg-secondary size-11 sm:size-9 cursor-pointer touch-manipulation"
                     />
                   }
                 >
@@ -520,7 +538,7 @@ export function StudentDrillDownDrawer({
               {/* Overall Performance Hero Card */}
               {student.scores.composite !== null && (
                 <Card size="sm" className="shadow-warm-sm">
-                  <CardContent className="flex flex-col gap-3.5">
+                  <CardContent className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex flex-col gap-1 min-w-0">
                         <CardTitle as="h3" className="font-sans text-xs font-medium text-muted-foreground">
@@ -589,7 +607,7 @@ export function StudentDrillDownDrawer({
                       onClick={toggleExpandAll}
                       aria-expanded={accordionValue.length === allCriteriaKeys.length}
                       aria-controls="diagnostic-breakdown-accordion"
-                      className="min-h-10 px-2 -my-2.5 font-medium cursor-pointer"
+                      className="min-h-11 sm:min-h-8 px-2 -my-2.5 font-medium cursor-pointer"
                     >
                       {accordionValue.length === allCriteriaKeys.length ? "Collapse all" : "Expand all"}
                     </Button>
@@ -655,7 +673,7 @@ export function StudentDrillDownDrawer({
 
                     return (
                       <AccordionItem value={criterion.key} key={criterion.key} className="border-0 hover:bg-muted/15 transition-colors">
-                        <AccordionTrigger className="min-w-0 w-full hover:no-underline px-3.5 sm:px-4 py-3 sm:py-3.5 items-center gap-3">
+                        <AccordionTrigger className="min-w-0 w-full hover:no-underline px-4 py-3 items-center gap-3">
                           <div className="flex items-center justify-between gap-3 flex-1 min-w-0">
                             <div className="flex flex-col items-start gap-1.5 min-w-0">
                               <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-full">
@@ -692,7 +710,7 @@ export function StudentDrillDownDrawer({
                           </div>
                         </AccordionTrigger>
 
-                        <AccordionContent className="px-3.5 sm:px-4 pb-4 flex flex-col gap-2.5 border-0">
+                        <AccordionContent className="px-4 pb-4 flex flex-col gap-3 border-0">
                           <BandPositionBar score={isCriterionNA ? null : score} showLabel={false} height="sm" />
                           {diagnosticNote && (
                             <p className="text-xs text-muted-foreground leading-relaxed">
@@ -726,7 +744,7 @@ export function StudentDrillDownDrawer({
                       variant="link"
                       size="xs"
                       onClick={() => setActiveTab("history")}
-                      className="min-h-10 px-2 -my-2.5 font-semibold cursor-pointer"
+                      className="min-h-11 sm:min-h-8 px-2 -my-2.5 font-semibold cursor-pointer"
                     >
                       <span>View all {history.length}</span>
                       <ChevronRight data-icon="inline-end" aria-hidden="true" />
@@ -734,7 +752,7 @@ export function StudentDrillDownDrawer({
                   )}
                 </div>
 
-                <ItemGroup className="gap-2.5">
+                <ItemGroup className="gap-3">
                   {recentHistoryPreview.map((item) => (
                     <SubmissionHistoryItem
                       key={item.submissionId}
@@ -828,7 +846,7 @@ export function StudentDrillDownDrawer({
                 Graded Worksheets
               </h3>
 
-              <ItemGroup className="gap-2.5">
+              <ItemGroup className="gap-3">
                 {reversedHistory.map((item) => (
                   <SubmissionHistoryItem
                     key={item.submissionId}
@@ -870,7 +888,7 @@ function SubmissionHistoryItem({
           type="button"
           variant="ghost"
           onClick={() => onOpenSubmission(item.submissionId, item.activityId)}
-          aria-label={`View worksheet submission for "${item.targetText}", scored ${item.compositeScore != null ? `${item.compositeScore.toFixed(1)}%` : "—"}`}
+          aria-label={`View worksheet submission for "${item.targetText}", ${item.compositeScore != null ? `scored ${item.compositeScore.toFixed(1)}%` : "not yet scored"}`}
           className="group h-auto min-h-11 w-full justify-between bg-card text-left font-normal hover:bg-muted/50 cursor-pointer"
         />
       }
@@ -903,7 +921,7 @@ function SubmissionHistoryItem({
           <BandBadge score={item.compositeScore} size="sm" showDot={false} />
         </div>
         <ChevronRight
-          className="size-4 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-all motion-reduce:transform-none motion-reduce:transition-colors"
+          className="size-4 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-[transform,color] motion-reduce:transform-none motion-reduce:transition-colors"
           aria-hidden="true"
         />
       </ItemActions>

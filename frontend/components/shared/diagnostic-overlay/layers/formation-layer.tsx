@@ -20,12 +20,12 @@ interface FormationLayerProps {
 }
 
 const LETTER_ZONE_PALETTE = [
-  { fill: "rgba(26, 74, 43, 0.14)", stroke: "var(--band-4-text)", badgeBg: "var(--band-4-text)", text: "var(--band-4-text)" },
-  { fill: "rgba(20, 80, 73, 0.14)", stroke: "var(--color-brand-700)", badgeBg: "var(--color-brand-700)", text: "var(--color-brand-700)" },
-  { fill: "rgba(143, 74, 33, 0.14)", stroke: "var(--band-1-text)", badgeBg: "var(--band-1-text)", text: "var(--band-1-text)" },
-  { fill: "rgba(122, 78, 0, 0.14)", stroke: "var(--band-2-text)", badgeBg: "var(--band-2-text)", text: "var(--band-2-text)" },
-  { fill: "rgba(54, 84, 44, 0.14)", stroke: "var(--band-3-text)", badgeBg: "var(--band-3-text)", text: "var(--band-3-text)" },
-  { fill: "rgba(15, 61, 56, 0.14)", stroke: "var(--color-brand-800)", badgeBg: "var(--color-brand-800)", text: "var(--color-brand-800)" },
+  { fill: "color-mix(in srgb, var(--band-4-text) 14%, transparent)", stroke: "var(--band-4-text)", badgeBg: "var(--band-4-text)", badgeText: "var(--color-surface)" },
+  { fill: "color-mix(in srgb, var(--primary) 14%, transparent)", stroke: "var(--primary)", badgeBg: "var(--primary)", badgeText: "var(--primary-foreground)" },
+  { fill: "color-mix(in srgb, var(--band-1-text) 14%, transparent)", stroke: "var(--band-1-text)", badgeBg: "var(--band-1-text)", badgeText: "var(--color-surface)" },
+  { fill: "color-mix(in srgb, var(--band-2-text) 14%, transparent)", stroke: "var(--band-2-text)", badgeBg: "var(--band-2-text)", badgeText: "var(--color-surface)" },
+  { fill: "color-mix(in srgb, var(--band-3-text) 14%, transparent)", stroke: "var(--band-3-text)", badgeBg: "var(--band-3-text)", badgeText: "var(--color-surface)" },
+  { fill: "color-mix(in srgb, var(--chart-spacing) 14%, transparent)", stroke: "var(--chart-spacing)", badgeBg: "var(--chart-spacing)", badgeText: "var(--color-surface)" },
 ];
 
 interface FormationWordItemProps {
@@ -55,7 +55,8 @@ const FormationWordItem = memo(function FormationWordItem({
   const formationColor = isAttention
     ? OVERLAY_COLORS.needs_attention.stroke
     : OVERLAY_COLORS.proficient.stroke;
-  const pillBgColor = isAttention ? "var(--band-1-text)" : "var(--color-brand-700)";
+  const pillBgColor = isAttention ? "var(--band-1-text)" : "var(--primary)";
+  const pillTextColor = isAttention ? "var(--color-surface)" : "var(--primary-foreground)";
   const underlineY = y + h + 3;
   const underlineHeight = Math.max(
     4 * hitScale,
@@ -198,7 +199,7 @@ const FormationWordItem = memo(function FormationWordItem({
                   y={0}
                   dominantBaseline="central"
                   textAnchor="middle"
-                  fill="var(--color-surface)"
+                  fill={styleMeta.badgeText}
                   fontSize={11 * hitScale}
                   fontWeight="700"
                   fontFamily="var(--font-sans)"
@@ -260,7 +261,7 @@ const FormationWordItem = memo(function FormationWordItem({
             y={0}
             dominantBaseline="central"
             textAnchor="middle"
-            fill="var(--color-surface)"
+            fill={pillTextColor}
             fontSize={11 * hitScale}
             fontWeight="700"
             fontFamily="var(--font-sans)"

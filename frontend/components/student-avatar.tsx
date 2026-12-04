@@ -49,7 +49,9 @@ export function StudentAvatar({
           aria-hidden="true"
           className={cn("student-avatar-frame", borderTier === 5 && "student-avatar-frame-mastery")}
           style={{ "--avatar-frame": `url('/avatars/frames/tier-${borderTier}.svg')` } as CSSProperties}
-        />
+        >
+          {borderTier === 5 && <span className="student-avatar-frame-shimmer" />}
+        </span>
       )}
     </Avatar>
   );

@@ -23,12 +23,20 @@ export default async function TeacherLayout({
     redirect("/login");
   }
 
-  // Fetch teacher profile
-  const { data: teacherProfile } = await supabase
-    .from("teacher")
-    .select("full_name, school_name")
-    .eq("id", user.id)
-    .single();
+  // Fetch teacher profile, pending submissions count, and sidebar cookie in parallel
+  const [{ data: teacherProfile }, { count: pendingSubmissionsCount }, cookieStore] =
+    await Promise.all([
+      supabase
+        .from("teacher")
+        .select("full_name, school_name")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("activity_work_state")
+        .select("active_submission_id", { count: "exact", head: true })
+        .eq("work_status", "Turned in"),
+      cookies(),
+    ]);
 
   const fullName =
     teacherProfile?.full_name ||
@@ -41,13 +49,6 @@ export default async function TeacherLayout({
     (user.user_metadata?.school_name as string) ||
     undefined;
 
-  // Query pending submissions awaiting teacher review
-  const { count: pendingSubmissionsCount } = await supabase
-    .from("activity_work_state")
-    .select("active_submission_id", { count: "exact", head: true })
-    .eq("work_status", "Turned in");
-
-  const cookieStore = await cookies();
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (

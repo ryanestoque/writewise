@@ -50,20 +50,20 @@ export function useDashboardScores() {
   return useQuery({
     queryKey: ["dashboard-scores"],
     queryFn: async () => {
-      const { data: activeRows, error: activeError } = await supabase.from("active_submission")
-        .select("id");
-      if (activeError) throw activeError;
-      const activeIds = new Set((activeRows ?? []).map((row) => row.id));
-      // Roster remains visible for children with no active result.
-      const { data, error } = await supabase
-        .from("student")
-        .select(`
-          id,
-          full_name,
-          avatar_id,
-          section,
-          submissions:submission(
+      // Fetch roster and active completed submissions in parallel; roster stays visible for unrated students.
+      const [
+        { data: studentRows, error: studentsError },
+        { data: submissionRows, error: submissionsError },
+      ] = await Promise.all([
+        supabase
+          .from("student")
+          .select("id, full_name, avatar_id, section")
+          .order("full_name"),
+        supabase
+          .from("active_submission")
+          .select(`
             id,
+            student_id,
             created_at,
             status,
             activity:activity_id(
@@ -90,12 +90,27 @@ export function useDashboardScores() {
               baseline_alignment_score,
               composite_score
             )
-          )
-        `)
-        .order("full_name");
+          `)
+          .eq("status", "completed")
+          .order("created_at", { ascending: false }),
+      ]);
 
-      if (error) {
-        throw new Error(error.message);
+      if (studentsError) {
+        throw new Error(studentsError.message);
+      }
+      if (submissionsError) {
+        throw new Error(submissionsError.message);
+      }
+
+      const submissionsByStudent = new Map<string, NonNullable<typeof submissionRows>>();
+      for (const sub of submissionRows ?? []) {
+        if (!sub.student_id) continue;
+        const list = submissionsByStudent.get(sub.student_id);
+        if (list) {
+          list.push(sub);
+        } else {
+          submissionsByStudent.set(sub.student_id, [sub]);
+        }
       }
 
       const students: StudentScoreSummary[] = [];
@@ -112,22 +127,13 @@ export function useDashboardScores() {
         count: 0,
       };
 
-      for (const row of data || []) {
-        const studentSubmissions = Array.isArray(row.submissions) ? row.submissions : [];
-        // Filter only completed submissions that have either manual_score or measurement
-        const scoredSubmissions = studentSubmissions
-          .filter(
-            (s: { id: string; status: string; manual_score?: unknown; measurement?: unknown }) =>
-              activeIds.has(s.id)
-          )
-          .sort(
-            (a: { created_at: string }, b: { created_at: string }) =>
-              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-          );
+      for (const row of studentRows ?? []) {
+        const scoredSubmissions = submissionsByStudent.get(row.id) ?? [];
 
         // Find the latest completed submission that actually has scores
-        let latestWithScores: (typeof scoredSubmissions)[0] | null = null;
+        let latestWithScores: (typeof scoredSubmissions)[number] | null = null;
         for (const s of scoredSubmissions) {
+          if (!s.id || !s.created_at) continue;
           const m = Array.isArray(s.measurement) ? s.measurement[0] : s.measurement;
           const ms = Array.isArray(s.manual_score) ? s.manual_score[0] : s.manual_score;
           const computedComp = computeCompositeFromCriteria(m);
@@ -137,7 +143,7 @@ export function useDashboardScores() {
           }
         }
 
-        if (!latestWithScores) {
+        if (!latestWithScores || !latestWithScores.id || !latestWithScores.created_at) {
           students.push({
             studentId: row.id,
             fullName: row.full_name,

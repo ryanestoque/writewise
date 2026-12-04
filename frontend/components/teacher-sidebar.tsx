@@ -406,7 +406,7 @@ export function TeacherSidebar({ user, pendingSubmissionsCount }: TeacherSidebar
                     {user.email}
                   </span>
                 </div>
-                <ChevronsUpDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
+                <ChevronsUpDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" aria-hidden="true" />
               </DropdownMenuTrigger>
 
               <DropdownMenuContent

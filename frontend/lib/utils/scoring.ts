@@ -68,7 +68,9 @@ export interface RubricBandMeta {
   band: ScoreBand;
   label: string;
   shortLabel: string;
+  shortcutKey: string;
   score: string;
+  points: number;
   activeClass: string;
   badgeClass: string;
   dotColor: string;
@@ -79,7 +81,9 @@ export const RUBRIC_BANDS: RubricBandMeta[] = [
     band: "needs_improvement",
     label: "Needs Improvement",
     shortLabel: "Needs Imp.",
+    shortcutKey: "1",
     score: "12.5%",
+    points: 1,
     activeClass:
       "bg-band-1/20 text-band-1-text border-band-1 ring-2 ring-band-1/40 shadow-warm-sm font-semibold",
     badgeClass:
@@ -90,7 +94,9 @@ export const RUBRIC_BANDS: RubricBandMeta[] = [
     band: "developing",
     label: "Developing",
     shortLabel: "Developing",
+    shortcutKey: "2",
     score: "37.5%",
+    points: 2,
     activeClass:
       "bg-band-2/20 text-band-2-text border-band-2 ring-2 ring-band-2/40 shadow-warm-sm font-semibold",
     badgeClass:
@@ -101,7 +107,9 @@ export const RUBRIC_BANDS: RubricBandMeta[] = [
     band: "satisfactory",
     label: "Satisfactory",
     shortLabel: "Satisfactory",
+    shortcutKey: "3",
     score: "62.5%",
+    points: 3,
     activeClass:
       "bg-band-3/20 text-band-3-text border-band-3 ring-2 ring-band-3/40 shadow-warm-sm font-semibold",
     badgeClass:
@@ -112,7 +120,9 @@ export const RUBRIC_BANDS: RubricBandMeta[] = [
     band: "excellent",
     label: "Excellent",
     shortLabel: "Excellent",
+    shortcutKey: "4",
     score: "87.5%",
+    points: 4,
     activeClass:
       "bg-band-4/20 text-band-4-text border-band-4 ring-2 ring-band-4/40 shadow-warm-sm font-semibold",
     badgeClass:
@@ -120,6 +130,20 @@ export const RUBRIC_BANDS: RubricBandMeta[] = [
     dotColor: "bg-band-4",
   },
 ];
+
+export const BAND_NUMERIC_SCORES: Record<ScoreBand, number> = {
+  needs_improvement: 12.5,
+  developing: 37.5,
+  satisfactory: 62.5,
+  excellent: 87.5,
+};
+
+export const BAND_POINTS: Record<ScoreBand, number> = {
+  needs_improvement: 1,
+  developing: 2,
+  satisfactory: 3,
+  excellent: 4,
+};
 
 export const RUBRIC_CRITERIA: Array<{
   key:
@@ -148,6 +172,7 @@ export const RUBRIC_CRITERIA: Array<{
   | "baseline_alignment_score";
   name: string;
   shortName: string;
+  stepLabel: string;
   hint: string;
 }> = [
     {
@@ -157,6 +182,7 @@ export const RUBRIC_CRITERIA: Array<{
       scoreKey: "letter_formation_score",
       name: "1. Letter Formation",
       shortName: "Letter Formation",
+      stepLabel: "Formation",
       hint: "Proper cursive loops and complete stroke closures",
     },
     {
@@ -166,6 +192,7 @@ export const RUBRIC_CRITERIA: Array<{
       scoreKey: "size_consistency_score",
       name: "2. Size Consistency",
       shortName: "Size Consistency",
+      stepLabel: "Size",
       hint: "Proportion and height across 3-line penmanship ruling",
     },
     {
@@ -175,6 +202,7 @@ export const RUBRIC_CRITERIA: Array<{
       scoreKey: "spacing_score",
       name: "3. Spacing",
       shortName: "Spacing",
+      stepLabel: "Spacing",
       hint: "Inter-word rhythm and character separation spacing",
     },
     {
@@ -184,6 +212,7 @@ export const RUBRIC_CRITERIA: Array<{
       scoreKey: "slant_score",
       name: "4. Slant Angle",
       shortName: "Slant Angle",
+      stepLabel: "Slant",
       hint: "Uniform forward slant tilt across letter stems",
     },
     {
@@ -193,6 +222,7 @@ export const RUBRIC_CRITERIA: Array<{
       scoreKey: "baseline_alignment_score",
       name: "5. Baseline Alignment",
       shortName: "Baseline Alignment",
+      stepLabel: "Baseline",
       hint: "Letters resting stably along bottom ruling baseline",
     },
   ];
@@ -253,13 +283,29 @@ export const DIAGNOSTIC_NOTES: Record<
   },
 };
 
-export function getBandMeta(band?: ScoreBand | string | null): RubricBandMeta {
+export function getBandMeta(band?: ScoreBand | "not_applicable" | string | null): RubricBandMeta {
+  if (band === "not_applicable") {
+    return {
+      band: "not_applicable" as unknown as ScoreBand,
+      label: "N/A",
+      shortLabel: "N/A",
+      shortcutKey: "0",
+      score: "N/A",
+      points: 0,
+      activeClass:
+        "bg-muted text-foreground border-border ring-2 ring-border/60 shadow-xs font-semibold",
+      badgeClass: "bg-muted/60 text-muted-foreground border-border",
+      dotColor: "bg-muted-foreground",
+    };
+  }
   return (
     RUBRIC_BANDS.find((b) => b.band === band) ?? {
       band: "satisfactory",
       label: band || "Unrated",
       shortLabel: band || "Unrated",
+      shortcutKey: "",
       score: "—",
+      points: 0,
       activeClass: "",
       badgeClass: "bg-muted/60 text-muted-foreground border-border",
       dotColor: "bg-muted-foreground",

@@ -326,13 +326,14 @@ export function ClassTable({
   }
 
   return (
-    <div className={cn("flex flex-col gap-3.5", className)}>
+    <div className={cn("flex flex-col gap-4", className)}>
       {/* Search and Filter Controls */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="w-full sm:w-72">
             <SearchInput
               ref={searchInputRef}
+              aria-label="Search students by name or section"
               placeholder="Search student or section..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -344,6 +345,7 @@ export function ClassTable({
           {sections.length > 1 && (
             <div className="min-w-0">
               <FilterPills
+                ariaLabel="Filter by section"
                 items={sectionPills}
                 value={selectedSection}
                 onChange={onSectionChange}
@@ -371,7 +373,7 @@ export function ClassTable({
               variant="link"
               size="xs"
               onClick={onClearFilters}
-              className="shrink-0 min-h-[40px] sm:min-h-[36px] px-2 text-xs cursor-pointer"
+              className="shrink-0 min-h-11 sm:min-h-9 px-2 text-xs cursor-pointer"
             >
               Clear filters
             </Button>
@@ -380,11 +382,11 @@ export function ClassTable({
       </div>
 
       {/* Mobile Student Cards (<640px) — avoids horizontal scrolling a 9-column table on phones */}
-      <div className="sm:hidden flex flex-col gap-2.5">
+      <div className="sm:hidden flex flex-col gap-3">
         {/* Compact mobile sort bar */}
         <Field
           orientation="horizontal"
-          className="items-center gap-2.5 [&>[data-slot=field-label]]:flex-none"
+          className="items-center gap-3 [&>[data-slot=field-label]]:flex-none"
         >
           <FieldLabel
             htmlFor="mobile-student-sort"
@@ -462,7 +464,7 @@ export function ClassTable({
             </CardContent>
           </Card>
         ) : (
-          <ItemGroup className="gap-2.5 sm:hidden">
+          <ItemGroup className="gap-3 sm:hidden">
             {filteredStudents.map((student) => {
               const hasScores = student.scores.composite !== null;
               const lowestCriterion = hasScores
@@ -517,7 +519,7 @@ export function ClassTable({
                         <BandBadge score={student.scores.composite} size="sm" showDot={false} />
                       </div>
                     ) : (
-                      <span className="text-xs text-muted-foreground/70">Unrated</span>
+                      <span className="text-xs text-muted-foreground">Unrated</span>
                     )}
                     <ChevronRight className="size-4 text-muted-foreground/60 shrink-0" aria-hidden="true" />
                   </ItemActions>
@@ -554,7 +556,9 @@ export function ClassTable({
                       }
                       className={cn(
                         "text-xs font-semibold text-foreground py-3 select-none",
-                        col.isNumeric ? "text-right" : "text-left"
+                        col.isNumeric ? "text-right" : "text-left",
+                        col.field === "fullName" &&
+                          "sticky left-0 z-20 bg-[color-mix(in_srgb,var(--card),var(--muted)_40%)] border-r border-border/60 xl:static xl:border-r-0 xl:bg-transparent"
                       )}
                     >
                       <Tooltip>
@@ -572,7 +576,8 @@ export function ClassTable({
                             />
                           }
                         >
-                          <span>{col.label}</span>
+                          <span className="xl:hidden">{col.shortLabel}</span>
+                          <span className="hidden xl:inline">{col.label}</span>
                           {getSortIcon(col.field)}
                         </TooltipTrigger>
                         {col.description && (
@@ -631,8 +636,8 @@ export function ClassTable({
                         className="group cursor-pointer hover:bg-muted/30 transition-colors border-b border-border/60"
                       >
                         {/* Student Name — semantic Button keeps <tr> as a native table row for screen readers */}
-                        <TableCell className="py-3 px-4 font-medium">
-                          <div className="flex items-center gap-2.5 min-w-0">
+                        <TableCell className="sticky left-0 z-10 bg-card group-hover:bg-[color-mix(in_srgb,var(--card),var(--muted)_30%)] border-r border-border/60 xl:static xl:border-r-0 xl:bg-transparent xl:group-hover:bg-transparent py-3 px-4 font-medium transition-colors">
+                          <div className="flex items-center gap-3 min-w-0">
                             <BadgePopover studentId={student.studentId} studentName={student.fullName} avatarId={student.avatarId} />
                             <Button
                               type="button"
@@ -685,13 +690,13 @@ export function ClassTable({
                           {hasScores ? (
                             <ScoreCell score={student.scores.composite} />
                           ) : (
-                            <span className="text-xs text-muted-foreground/60 italic">Unrated</span>
+                            <span className="text-xs text-muted-foreground italic">Unrated</span>
                           )}
                         </TableCell>
 
                         {/* Action Chevron */}
                         <TableCell className="py-3 pr-4 pl-0 text-right">
-                          <ChevronRight className="size-4 text-muted-foreground/40 group-hover:text-foreground group-hover:translate-x-0.5 transition-all motion-reduce:transform-none motion-reduce:transition-colors inline-block" aria-hidden="true" />
+                          <ChevronRight className="size-4 text-muted-foreground/40 group-hover:text-foreground group-hover:translate-x-0.5 transition-[transform,color] motion-reduce:transform-none motion-reduce:transition-colors inline-block" aria-hidden="true" />
                         </TableCell>
                       </TableRow>
                     );
@@ -737,7 +742,7 @@ export function ClassTable({
 
 function ScoreCell({ score }: { score: number | null | undefined }) {
   if (score === null || score === undefined) {
-    return <span className="text-xs text-muted-foreground/50 tabular-nums">—</span>;
+    return <span className="text-xs text-muted-foreground tabular-nums">—</span>;
   }
 
   const meta = getBandMeta(getBandFromScore(score));

@@ -30,6 +30,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
 } from "lucide-react";
+import { useKeyboardShortcutsEnabled } from "@/lib/utils/keyboard";
 import { cn } from "@/lib/utils";
 
 export interface InspectorContextValue {
@@ -122,7 +123,12 @@ export function WorksheetImageInspector({
     height: number;
   } | null>(null);
   const naturalDimensions = imageDimensions ?? loadedDimensions;
+  const [shortcutsEnabled] = useKeyboardShortcutsEnabled();
   const [zoomScale, setZoomScale] = useState<number>(1);
+  const zoomScaleRef = useRef<number>(1);
+  useEffect(() => {
+    zoomScaleRef.current = zoomScale;
+  }, [zoomScale]);
   const [isLoupeActive, setIsLoupeActive] = useState<boolean>(false);
   const [isHighContrast, setIsHighContrast] = useState<boolean>(false);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({
@@ -133,23 +139,6 @@ export function WorksheetImageInspector({
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({
     x: 0,
     y: 0,
-  });
-  const [loupeState, setLoupeState] = useState<{
-    x: number;
-    y: number;
-    targetX: number;
-    targetY: number;
-    width: number;
-    height: number;
-    visible: boolean;
-  }>({
-    x: 0,
-    y: 0,
-    targetX: 0,
-    targetY: 0,
-    width: 0,
-    height: 0,
-    visible: false,
   });
   const [accessibilityNotice, setAccessibilityNotice] = useState<string>("");
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
@@ -192,14 +181,80 @@ export function WorksheetImageInspector({
     : undefined;
 
   const imageContainerRef = useRef<HTMLDivElement>(null);
+  const loupeLensRef = useRef<HTMLDivElement>(null);
+  const loupeImgRef = useRef<HTMLImageElement>(null);
   const containerRectRef = useRef<DOMRect | null>(null);
   const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartScaleRef = useRef<number>(1);
+  const pinchDidZoomRef = useRef<boolean>(false);
   const rafIdRef = useRef<number | null>(null);
-  const pendingLoupeRef = useRef<typeof loupeState | null>(null);
+  const pendingLoupeRef = useRef<{
+    x: number;
+    y: number;
+    targetX: number;
+    targetY: number;
+    width: number;
+    height: number;
+    visible: boolean;
+  } | null>(null);
   const pendingPanRef = useRef<{ x: number; y: number } | null>(null);
   const pendingZoomRef = useRef<number | null>(null);
+
+  const applyLoupeTransform = useCallback(
+    (
+      next: {
+        x: number;
+        y: number;
+        targetX: number;
+        targetY: number;
+        width: number;
+        height: number;
+        visible: boolean;
+      } | null
+    ) => {
+      const lensEl = loupeLensRef.current;
+      const imgEl = loupeImgRef.current;
+      if (!lensEl) return;
+      if (!next || !next.visible) {
+        lensEl.style.display = "none";
+        return;
+      }
+      lensEl.style.display = "block";
+      lensEl.style.transform = `translate3d(${next.x - 65}px, ${next.y - 65}px, 0)`;
+      if (imgEl) {
+        imgEl.style.width = `${next.width * 2.5}px`;
+        imgEl.style.height = `${next.height * 2.5}px`;
+        imgEl.style.transform = `translate3d(${-next.targetX * 2.5 + 65}px, ${-next.targetY * 2.5 + 65}px, 0)`;
+      }
+    },
+    []
+  );
+
+  const hideLoupe = useCallback(() => {
+    pendingLoupeRef.current = null;
+    applyLoupeTransform(null);
+  }, [applyLoupeTransform]);
+
+  const resetActivePointers = useCallback(() => {
+    activePointersRef.current.clear();
+    pinchStartDistRef.current = null;
+    pinchDidZoomRef.current = false;
+    containerRectRef.current = null;
+    setIsDragging(false);
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    pendingPanRef.current = null;
+    pendingZoomRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!isLoupeActive) {
+      hideLoupe();
+    }
+  }, [isLoupeActive, hideLoupe]);
 
   useEffect(() => {
     return () => {
@@ -356,23 +411,23 @@ export function WorksheetImageInspector({
         return;
       }
 
-      if (e.key === "+" || e.key === "=") {
+      if (shortcutsEnabled && (e.key === "+" || e.key === "=")) {
         e.preventDefault();
         handleZoomIn();
-      } else if (e.key === "-" || e.key === "_") {
+      } else if (shortcutsEnabled && (e.key === "-" || e.key === "_")) {
         e.preventDefault();
         handleZoomOut();
-      } else if (e.key === "0") {
+      } else if (shortcutsEnabled && e.key === "0") {
         // Yield "0" to active rubric editing (Spacing N/A) unless focus is inside the inspector
         if (document.querySelector('[data-rubric-editing="true"]') && !isFocusedInViewer) {
           return;
         }
         e.preventDefault();
         handleResetZoom();
-      } else if (e.key === "l" || e.key === "L") {
+      } else if (shortcutsEnabled && (e.key === "l" || e.key === "L")) {
         e.preventDefault();
         handleToggleLoupe();
-      } else if (e.key === "c" || e.key === "C") {
+      } else if (shortcutsEnabled && (e.key === "c" || e.key === "C")) {
         e.preventDefault();
         handleToggleContrast();
       } else if (zoomScale > 1 && isFocusedInViewer) {
@@ -403,6 +458,7 @@ export function WorksheetImageInspector({
   }, [
     showImageTools,
     keyboardScope,
+    shortcutsEnabled,
     zoomScale,
     handleZoomIn,
     handleZoomOut,
@@ -430,6 +486,7 @@ export function WorksheetImageInspector({
     if (count === 2) {
       // Two-finger gesture -> initialize pinch-to-zoom
       setIsDragging(false);
+      hideLoupe();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -439,6 +496,7 @@ export function WorksheetImageInspector({
       const dist = Math.hypot(pts[0].clientX - pts[1].clientX, pts[0].clientY - pts[1].clientY);
       pinchStartDistRef.current = dist;
       pinchStartScaleRef.current = zoomScale;
+      pinchDidZoomRef.current = false;
     } else if (count === 1) {
       // For single pointer: only capture pointer and drag when actively zoomed or loupe is active.
       // When at 1x fit zoom, allow native vertical swipe gestures to scroll the page.
@@ -447,6 +505,20 @@ export function WorksheetImageInspector({
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
           // Safe fallback if pointer capture unsupported
+        }
+        if (isLoupeActive && e.pointerType !== "mouse" && containerRectRef.current) {
+          const rect = containerRectRef.current;
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          applyLoupeTransform({
+            x: Math.max(65, Math.min(rect.width - 65, x)),
+            y: Math.max(65, Math.min(rect.height - 65, y - 95)),
+            targetX: x,
+            targetY: y,
+            width: rect.width,
+            height: rect.height,
+            visible: true,
+          });
         }
         if (zoomScale > 1) {
           setIsDragging(true);
@@ -460,7 +532,8 @@ export function WorksheetImageInspector({
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (activePointersRef.current.has(e.pointerId)) {
+    const isTrackedPointer = activePointersRef.current.has(e.pointerId);
+    if (isTrackedPointer) {
       activePointersRef.current.set(e.pointerId, {
         clientX: e.clientX,
         clientY: e.clientY,
@@ -471,8 +544,8 @@ export function WorksheetImageInspector({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
 
-    if (isLoupeActive) {
-      const isTouch = e.pointerType === "touch";
+    if (isLoupeActive && (e.pointerType === "mouse" || isTrackedPointer)) {
+      const isTouch = e.pointerType !== "mouse";
       const lensY = isTouch ? y - 95 : y;
       pendingLoupeRef.current = {
         x: Math.max(65, Math.min(rect.width - 65, x)),
@@ -493,6 +566,7 @@ export function WorksheetImageInspector({
       const factor = currentDist / pinchStartDistRef.current;
       const nextScale = Math.max(1, Math.min(2.5, +(pinchStartScaleRef.current * factor).toFixed(2)));
       pendingZoomRef.current = nextScale;
+      pinchDidZoomRef.current = true;
       if (nextScale === 1) {
         pendingPanRef.current = { x: 0, y: 0 };
       }
@@ -503,18 +577,17 @@ export function WorksheetImageInspector({
       };
     }
 
-    // Schedule updates on next animation frame for silky 60fps interaction
+    // Schedule updates on next animation frame for silky 60fps interaction without re-rendering inspector on loupe move
     if (rafIdRef.current === null) {
       rafIdRef.current = requestAnimationFrame(() => {
         rafIdRef.current = null;
         if (pendingLoupeRef.current) {
-          setLoupeState(pendingLoupeRef.current);
+          applyLoupeTransform(pendingLoupeRef.current);
           pendingLoupeRef.current = null;
         }
         if (pendingZoomRef.current !== null) {
           const next = pendingZoomRef.current;
           setZoomScale(next);
-          setAccessibilityNotice(`Pinch zoom ${Math.round(next * 100)} percent`);
           pendingZoomRef.current = null;
         }
         if (pendingPanRef.current) {
@@ -528,7 +601,9 @@ export function WorksheetImageInspector({
   const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     activePointersRef.current.delete(e.pointerId);
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
     } catch {
       // Safe fallback
     }
@@ -537,7 +612,7 @@ export function WorksheetImageInspector({
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
       if (pendingLoupeRef.current) {
-        setLoupeState(pendingLoupeRef.current);
+        applyLoupeTransform(pendingLoupeRef.current);
         pendingLoupeRef.current = null;
       }
       if (pendingZoomRef.current !== null) {
@@ -553,11 +628,18 @@ export function WorksheetImageInspector({
     const remaining = activePointersRef.current.size;
     if (remaining < 2) {
       pinchStartDistRef.current = null;
+      if (pinchDidZoomRef.current) {
+        pinchDidZoomRef.current = false;
+        setAccessibilityNotice(`Worksheet zoom set to ${Math.round(zoomScaleRef.current * 100)} percent`);
+      }
     }
 
     if (remaining === 0) {
       setIsDragging(false);
       containerRectRef.current = null;
+      if (e.pointerType !== "mouse") {
+        hideLoupe();
+      }
     } else if (remaining === 1 && zoomScale > 1) {
       // Transition back to single pointer dragging with remaining finger
       const pointer = Array.from(activePointersRef.current.values())[0];
@@ -570,14 +652,20 @@ export function WorksheetImageInspector({
   };
 
   const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
-    activePointersRef.current.delete(e.pointerId);
-    pinchStartDistRef.current = null;
-    containerRectRef.current = null;
-    setIsDragging(false);
-    if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Safe fallback
     }
+    hideLoupe();
+    resetActivePointers();
+  };
+
+  const handleLostPointerCapture = () => {
+    hideLoupe();
+    resetActivePointers();
   };
 
   const useImageToolsCollapsible = imageToolsDisclosure && showImageTools;
@@ -591,7 +679,7 @@ export function WorksheetImageInspector({
           size="sm"
           pressed={isHighContrast}
           onPressedChange={handleToggleContrast}
-          className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2.5 sm:px-2 text-xs rounded-lg gap-1.5 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:border-primary/30 aria-pressed:font-semibold"
+          className="h-11 md:h-8 min-h-11 md:min-h-0 px-2.5 md:px-2 text-xs rounded-lg gap-1.5 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:border-primary/30 aria-pressed:font-semibold"
           aria-label="Toggle high contrast ink enhancement (Key: C)"
           title="Enhance faint pencil ink (C)"
         >
@@ -604,7 +692,7 @@ export function WorksheetImageInspector({
           size="sm"
           pressed={isLoupeActive}
           onPressedChange={handleToggleLoupe}
-          className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2.5 sm:px-2 text-xs rounded-lg gap-1.5 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:border-primary/30 aria-pressed:font-semibold"
+          className="h-11 md:h-8 min-h-11 md:min-h-0 px-2.5 md:px-2 text-xs rounded-lg gap-1.5 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:border-primary/30 aria-pressed:font-semibold"
           aria-label="Toggle stroke magnify (Key: L)"
           title="Hover to magnify handwriting strokes (L)"
         >
@@ -621,7 +709,7 @@ export function WorksheetImageInspector({
           size="icon-sm"
           disabled={zoomScale <= 1}
           onClick={handleZoomOut}
-          className="size-11 sm:size-7"
+          className="size-11 md:size-8"
           aria-label="Zoom out (Key: -)"
           title="Zoom out (-)"
         >
@@ -633,7 +721,7 @@ export function WorksheetImageInspector({
           variant="outline"
           size="sm"
           onClick={handleResetZoom}
-          className="h-11 sm:h-7 px-2.5 sm:px-2 text-xs font-sans tabular-nums font-semibold"
+          className="h-11 md:h-8 px-2.5 md:px-2 text-xs font-sans tabular-nums font-semibold"
           title="Click to reset zoom (Key: 0)"
           aria-label={`Current zoom ${Math.round(zoomScale * 100)} percent. Click to reset (Shortcut: 0).`}
         >
@@ -646,7 +734,7 @@ export function WorksheetImageInspector({
           size="icon-sm"
           disabled={zoomScale >= 2.5}
           onClick={handleZoomIn}
-          className="size-11 sm:size-7"
+          className="size-11 md:size-8"
           aria-label="Zoom in (Key: +)"
           title="Zoom in (+)"
         >
@@ -670,14 +758,14 @@ export function WorksheetImageInspector({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                  className="h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
                 />
               }
             >
               <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
               <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
               {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
-                <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-semibold tabular-nums">
+                <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
                   {[
                     isHighContrast ? "Contrast" : null,
                     isLoupeActive ? "Magnify" : null,
@@ -689,15 +777,15 @@ export function WorksheetImageInspector({
               )}
               <ChevronDown
                 data-icon="inline-end"
-                className={cn("opacity-70 transition-transform duration-150", imageToolsExpanded && "rotate-180")}
+                className={cn("opacity-70 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
                 aria-hidden="true"
               />
             </CollapsibleTrigger>
             {!imageToolsExpanded && showShortcutsLegend && (
-              <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                <Kbd className="h-auto min-w-0 font-mono text-[10px] px-1 py-0.5 rounded bg-background border border-border">C</Kbd> ink ·{" "}
-                <Kbd className="h-auto min-w-0 font-mono text-[10px] px-1 py-0.5 rounded bg-background border border-border">L</Kbd> magnify ·{" "}
-                <Kbd className="h-auto min-w-0 font-mono text-[10px] px-1 py-0.5 rounded bg-background border border-border">+/-</Kbd> zoom
+              <span className="text-xs text-muted-foreground hidden sm:inline">
+                <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">C</Kbd> ink ·{" "}
+                <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">L</Kbd> magnify ·{" "}
+                <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">+/-</Kbd> zoom
               </span>
             )}
           </div>
@@ -769,7 +857,7 @@ export function WorksheetImageInspector({
               <span>Image tools</span>
               <ChevronDown
                 data-icon="inline-end"
-                className="text-muted-foreground transition-transform duration-200"
+                className="text-muted-foreground transition-transform duration-200 motion-reduce:transition-none"
                 aria-hidden="true"
               />
             </CollapsibleTrigger>
@@ -806,14 +894,14 @@ export function WorksheetImageInspector({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-11 sm:h-7 min-h-11 sm:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                      className="h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
                     />
                   }
                 >
                   <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
                   <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
                   {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
-                    <Badge variant="secondary" className="px-1.5 py-0 h-4 text-[10px] font-semibold tabular-nums">
+                    <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
                       {[
                         isHighContrast ? "Contrast" : null,
                         isLoupeActive ? "Magnify" : null,
@@ -825,7 +913,7 @@ export function WorksheetImageInspector({
                   )}
                   <ChevronDown
                     data-icon="inline-end"
-                    className={cn("opacity-70 transition-transform duration-150", imageToolsExpanded && "rotate-180")}
+                    className={cn("opacity-70 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
                     aria-hidden="true"
                   />
                 </CollapsibleTrigger>
@@ -857,13 +945,15 @@ export function WorksheetImageInspector({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handleLostPointerCapture}
+        onBlur={handleLostPointerCapture}
         onMouseEnter={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           containerRectRef.current = rect;
           if (isLoupeActive) {
             const x = e.clientX - rect.left;
             const y = e.clientY - rect.top;
-            setLoupeState({
+            applyLoupeTransform({
               x: Math.max(65, Math.min(rect.width - 65, x)),
               y: Math.max(65, Math.min(rect.height - 65, y)),
               targetX: x,
@@ -877,7 +967,7 @@ export function WorksheetImageInspector({
         onMouseLeave={() => {
           containerRectRef.current = null;
           setIsDragging(false);
-          setLoupeState((prev) => ({ ...prev, visible: false }));
+          hideLoupe();
         }}
         onDoubleClick={(e) => {
           if (e.target instanceof Element && e.target.closest("[role='button'], button")) {
@@ -981,7 +1071,7 @@ export function WorksheetImageInspector({
                     setFailedImageUrl(null);
                     onRetry();
                   }}
-                  className="min-h-11 sm:min-h-9"
+                  className="min-h-11 md:min-h-9"
                 >
                   <RotateCcw data-icon="inline-start" aria-hidden="true" />
                   <span>Retry loading photo</span>
@@ -991,17 +1081,17 @@ export function WorksheetImageInspector({
           </Empty>
         )}
 
-        {/* Stroke Magnifying Loupe Lens (Aria-Hidden to prevent duplicate reader announcements) */}
-        {isLoupeActive && loupeState.visible && imageUrl && (
+        {/* Stroke Magnifying Loupe Lens (Imperatively positioned at 60fps; aria-hidden) */}
+        {isLoupeActive && imageUrl && (
           <div
+            ref={loupeLensRef}
             aria-hidden="true"
             className="absolute left-0 top-0 size-[130px] rounded-full border-2 border-primary shadow-xl overflow-hidden pointer-events-none z-30 ring-2 ring-background/80 bg-background"
-            style={{
-              transform: `translate3d(${loupeState.x - 65}px, ${loupeState.y - 65}px, 0)`,
-            }}
+            style={{ display: "none" }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              ref={loupeImgRef}
               src={imageUrl}
               alt=""
               aria-hidden="true"
@@ -1009,9 +1099,6 @@ export function WorksheetImageInspector({
                 position: "absolute",
                 left: 0,
                 top: 0,
-                width: loupeState.width * 2.5,
-                height: loupeState.height * 2.5,
-                transform: `translate3d(${-loupeState.targetX * 2.5 + 65}px, ${-loupeState.targetY * 2.5 + 65}px, 0)`,
                 filter: isHighContrast
                   ? "contrast(1.4) brightness(0.92) saturate(0.6)"
                   : "none",
@@ -1035,7 +1122,7 @@ export function WorksheetImageInspector({
               e.stopPropagation();
               handleResetZoom();
             }}
-            className="absolute bottom-2.5 right-2.5 z-10 bg-background/95 text-foreground shadow-xs text-xs font-medium min-h-11 sm:min-h-9"
+            className="absolute bottom-2.5 right-2.5 z-10 bg-background/95 text-foreground shadow-xs text-xs font-medium min-h-11 md:min-h-9"
             title="Reset zoom & pan (Key: 0)"
           >
             <RotateCcw data-icon="inline-start" className="text-muted-foreground" aria-hidden="true" />

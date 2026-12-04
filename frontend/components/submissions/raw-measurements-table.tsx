@@ -474,7 +474,7 @@ export function RawMeasurementsTable({
                     onClick={() => onSelectCriterion(c.name)}
                     aria-pressed={isSelected}
                     aria-labelledby={`${titleId} ${valueId}`}
-                    className="w-full h-auto px-0 justify-between gap-2 text-left font-normal whitespace-normal hover:bg-transparent cursor-pointer rounded-lg touch-manipulation min-h-11 sm:min-h-0"
+                    className="w-full h-auto px-0 justify-between gap-2 text-left font-normal whitespace-normal hover:bg-transparent cursor-pointer rounded-lg touch-manipulation min-h-11 md:min-h-0"
                   >
                     <div className="min-w-0 flex items-center gap-2 flex-wrap">
                       <span id={titleId} className="font-semibold text-foreground truncate block">

@@ -234,7 +234,7 @@ export function FilterPills<T extends string = string>({
                   id={`${groupId}-pill-${item.id}`}
                   disabled={item.disabled}
                   className={cn(
-                    "relative h-auto min-h-10 gap-1.5 rounded-lg border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-[color,background-color,border-color,box-shadow] cursor-pointer touch-manipulation hover:bg-muted/60 hover:text-foreground sm:min-h-8",
+                    "relative h-auto min-h-11 gap-1.5 rounded-lg border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-[color,background-color,border-color,box-shadow] cursor-pointer touch-manipulation hover:bg-muted/60 hover:text-foreground sm:min-h-8",
                     "data-pressed:border-primary data-pressed:bg-primary data-pressed:font-semibold data-pressed:text-primary-foreground data-pressed:shadow-warm-sm data-pressed:hover:bg-primary data-pressed:hover:text-primary-foreground",
                     "after:absolute after:-inset-x-1 after:inset-y-0 after:content-['']",
                     pillClassName,

@@ -256,7 +256,7 @@ export function SubmissionRejectionCard({
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5 text-xs">
               {typeof structuredDetails?.detectedText === "string" && (
                 <div className="rounded-lg bg-background/75 px-3 py-2 flex flex-col gap-0.5">
-                  <dt className="text-[11px] font-medium text-foreground/70">
+                  <dt className="text-xs font-medium text-foreground/70">
                     Recognized text
                   </dt>
                   <dd className="font-sans text-xs text-foreground font-medium break-words">
@@ -266,7 +266,7 @@ export function SubmissionRejectionCard({
               )}
               {typeof structuredDetails?.expectedText === "string" && (
                 <div className="rounded-lg bg-background/75 px-3 py-2 flex flex-col gap-0.5">
-                  <dt className="text-[11px] font-medium text-foreground/70">
+                  <dt className="text-xs font-medium text-foreground/70">
                     Target text
                   </dt>
                   <dd className="font-sans text-xs text-foreground font-medium break-words">
@@ -313,7 +313,7 @@ export function SubmissionRejectionCard({
               type="button"
               variant="ghost"
               size="sm"
-              className="flex w-full min-h-11 sm:min-h-10 items-center justify-between rounded-none px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50"
+              className="flex w-full min-h-11 md:min-h-10 items-center justify-between rounded-none px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50"
             />
           }
         >
@@ -321,7 +321,7 @@ export function SubmissionRejectionCard({
           <ChevronDown
             data-icon="inline-end"
             className={cn(
-              "opacity-70 transition-transform duration-150",
+              "opacity-70 transition-transform duration-150 motion-reduce:transition-none",
               tipsOpen && "rotate-180"
             )}
             aria-hidden="true"

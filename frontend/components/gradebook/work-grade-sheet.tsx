@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 import { toast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -74,6 +74,7 @@ import { SubmissionCommentPicker } from "@/components/comments/submission-commen
 import { BandBadge } from "@/components/shared/band-badge";
 import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { getBandFromScore, PARENT_BAND_EXPLANATIONS } from "@/lib/utils/scoring";
+import { isBlockingOverlayOpen } from "@/lib/utils/keyboard";
 
 export function WorkGradeSheet({
   userId,
@@ -112,12 +113,13 @@ export function WorkGradeSheet({
       ? String(cell.points_override)
       : ""
   );
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<{ code?: string; message: string } | undefined>();
   const [view, setView] = useState<"work" | "comments">(initialView);
   const [confirmZero, setConfirmZero] = useState(false);
   const [confirmRelease, setConfirmRelease] = useState(false);
   const [savedDraft, setSavedDraft] = useState(false);
   const [showLifecycleDetails, setShowLifecycleDetails] = useState(false);
+  const courseworkHeadingId = useId();
 
   if (prevKey !== currentKey) {
     setPrevKey(currentKey);
@@ -135,13 +137,21 @@ export function WorkGradeSheet({
   useEffect(() => {
     if (!open || !onNavigateStudent) return;
     function handleKeyDown(event: KeyboardEvent) {
+      if (confirmZero || confirmRelease || isBlockingOverlayOpen()) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const targetEl = event.target as HTMLElement | null;
       if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement ||
-        (event.target instanceof HTMLElement && event.target.isContentEditable)
-      )
+        targetEl &&
+        (targetEl instanceof HTMLInputElement ||
+          targetEl instanceof HTMLTextAreaElement ||
+          targetEl instanceof HTMLSelectElement ||
+          targetEl.isContentEditable ||
+          targetEl.closest(
+            '[role="tablist"], [role="menu"], [role="listbox"], [role="alertdialog"]'
+          ))
+      ) {
         return;
+      }
 
       if (event.key === "ArrowLeft" || event.key === "k" || event.key === "K") {
         if (hasPrevStudent) {
@@ -157,7 +167,7 @@ export function WorkGradeSheet({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onNavigateStudent, hasPrevStudent, hasNextStudent]);
+  }, [open, onNavigateStudent, hasPrevStudent, hasNextStudent, confirmZero, confirmRelease]);
 
   if (!cell) return null;
   const target = { activityId: cell.activity_id, studentId: cell.student_id };
@@ -195,10 +205,14 @@ export function WorkGradeSheet({
       if (failure instanceof Error && failure.name === "AbortError") return;
       setError(
         failure instanceof ApiError && failure.code === "GRADE_REVISION_CONFLICT"
-          ? "This grade changed in another session. Please refresh grade data to continue."
+          ? {
+              code: failure.code,
+              message:
+                "This grade changed in another session. Please refresh grade data to continue.",
+            }
           : failure instanceof ApiError
-            ? failure.message
-            : "Could not save this work. Try again."
+            ? { code: failure.code, message: failure.message }
+            : { message: "Could not save this work. Try again." }
       );
     }
   }
@@ -281,7 +295,11 @@ export function WorkGradeSheet({
               <div className="flex items-center gap-2 shrink-0">
                 {onNavigateStudent && (hasPrevStudent || hasNextStudent) && (
                   <TooltipProvider delay={200}>
-                    <div className="flex items-center gap-1" aria-label="Step between students">
+                    <div
+                      role="group"
+                      className="flex items-center gap-1"
+                      aria-label="Step between students"
+                    >
                       <Tooltip>
                         <TooltipTrigger
                           render={
@@ -378,10 +396,13 @@ export function WorkGradeSheet({
                   <MessageSquare data-icon="inline-start" aria-hidden="true" />
                   <span>Comments</span>
                   {hasUnreadComments && view !== "comments" && (
-                    <span
-                      className="size-2 rounded-full bg-primary shrink-0"
-                      aria-label="Unread comments"
-                    />
+                    <>
+                      <span
+                        className="size-2 rounded-full bg-primary shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only"> (unread)</span>
+                    </>
                   )}
                 </TabsTrigger>
               </TabsList>
@@ -568,9 +589,9 @@ export function WorkGradeSheet({
 
                 {/* Coursework Points Section (Only when points_possible !== null) */}
                 {cell.points_possible !== null ? (
-                  <Card size="sm" className="shadow-warm-sm" aria-label="Coursework grading">
+                  <Card size="sm" className="shadow-warm-sm" aria-labelledby={courseworkHeadingId}>
                     <CardHeader>
-                      <CardTitle as="h3" className="text-sm font-semibold">
+                      <CardTitle id={courseworkHeadingId} as="h3" className="text-sm font-semibold">
                         Coursework Points
                       </CardTitle>
                       <CardDescription className="text-xs leading-relaxed">
@@ -611,9 +632,9 @@ export function WorkGradeSheet({
                         onSubmit={(event) => {
                           event.preventDefault();
                           if (!valid) {
-                            setError(
-                              `Enter points from 0 to ${cell.points_possible}, with up to two decimal places.`
-                            );
+                            setError({
+                              message: `Enter points from 0 to ${cell.points_possible}, with up to two decimal places.`,
+                            });
                             return;
                           }
                           void update({ points_override: override }, "Override saved as draft.");
@@ -626,7 +647,7 @@ export function WorkGradeSheet({
                             setError(undefined);
                             setSavedDraft(false);
                           }}
-                          error={error}
+                          error={error?.message}
                           label="Teacher point override"
                           disabled={pending}
                           hint={`Use 0 to ${cell.points_possible} points. An override persists across new attempts until cleared.`}
@@ -639,7 +660,12 @@ export function WorkGradeSheet({
                             className="min-h-10 sm:min-h-9"
                             disabled={pending || !valid}
                           >
-                            {savedDraft ? (
+                            {actions.updateWork.isPending ? (
+                              <>
+                                <Spinner data-icon="inline-start" aria-hidden="true" />
+                                Saving…
+                              </>
+                            ) : savedDraft ? (
                               <>
                                 <Check data-icon="inline-start" aria-hidden="true" />
                                 Saved
@@ -707,7 +733,7 @@ export function WorkGradeSheet({
                       </form>
 
                       {/* Conflict Recovery */}
-                      {error && error.includes("refresh grade data") && (
+                      {error?.code === "GRADE_REVISION_CONFLICT" && (
                         <div>
                           <Button
                             type="button"
@@ -755,7 +781,7 @@ export function WorkGradeSheet({
                             />
                           }
                         >
-                          {pending ? (
+                          {actions.releaseGrade.isPending ? (
                             <>
                               <Spinner data-icon="inline-start" aria-hidden="true" />
                               <span>Releasing…</span>
@@ -785,7 +811,7 @@ export function WorkGradeSheet({
                               disabled={pending}
                               onClick={() => void handleReleaseGrade()}
                             >
-                              {pending ? (
+                              {actions.releaseGrade.isPending ? (
                                 <>
                                   <Spinner data-icon="inline-start" aria-hidden="true" />
                                   <span>Releasing…</span>

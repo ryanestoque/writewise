@@ -2,7 +2,7 @@
 
 import { formatActivityDueAt } from "@/lib/utils/activity-deadlines";
 import { getBandFromScore, getBandMeta } from "@/lib/utils/scoring";
-import { memo, useState } from "react";
+import { memo } from "react";
 import { useShortcutKeys } from "@/hooks/use-shortcut-keys";
 import type { Activity } from "@/lib/hooks/use-activities";
 import type { ScoreBandInfo } from "@/lib/utils/submission-status";
@@ -10,7 +10,6 @@ import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Collapsible, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Kbd } from "@/components/ui/kbd";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
@@ -149,9 +148,7 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
   onToggleArchive,
 }: ActivityDetailHeroProps) {
   const { altKey } = useShortcutKeys();
-  const [isPromptExpanded, setIsPromptExpanded] = useState(false);
   const targetText = activity.target_text?.trim() ?? "";
-  const isLongPrompt = wordCount > 10 || targetText.includes("\n") || targetText.length > 60;
 
   const metadataContent = (
     <div className="text-muted-foreground text-xs flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -320,11 +317,7 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
             </AlertDescription>
           </Alert>
         )}
-        <Collapsible
-          open={isPromptExpanded}
-          onOpenChange={setIsPromptExpanded}
-          render={<section aria-label="Target text" className="mt-3.5 flex flex-col gap-2" />}
-        >
+        <section aria-label="Target text" className="mt-3.5 flex flex-col gap-2">
           {/* Standard print / non-cursive ground truth text with Copy vertically centered */}
           <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <p className="min-w-0 flex-1 text-sm font-medium text-foreground tracking-tight leading-relaxed break-words select-all">
@@ -353,29 +346,6 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
                   {hasCopiedPrompt ? "Copied" : "Copy target text"}
                 </span>
               </Button>
-              {isLongPrompt && (
-                <CollapsibleTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="min-h-11 sm:min-h-7 sm:h-7 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-                      title={isPromptExpanded ? "Collapse cursive preview" : "Expand cursive preview"}
-                    />
-                  }
-                >
-                  <ChevronDown
-                    data-icon="inline-start"
-                    className={cn(
-                      "transition-transform duration-200 motion-reduce:transition-none motion-reduce:transform-none",
-                      isPromptExpanded && "rotate-180"
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="text-[11px]">{isPromptExpanded ? "Collapse" : "Expand"}</span>
-                </CollapsibleTrigger>
-              )}
             </div>
           </div>
 
@@ -385,11 +355,8 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
             </p>
           )}
 
-          <WorksheetPrompt
-            text={activity.target_text}
-            preview={isLongPrompt && !isPromptExpanded}
-          />
-        </Collapsible>
+          <WorksheetPrompt text={activity.target_text} />
+        </section>
       </CardContent>
 
       <Separator className="my-3.5" />

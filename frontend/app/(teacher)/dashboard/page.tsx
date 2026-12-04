@@ -15,10 +15,16 @@ import {
   type SortDirection,
   type BandFilter,
 } from "@/components/dashboard/class-table";
-import { StudentDrillDownDrawer } from "@/components/dashboard/student-drill-down";
 import { StudentBadgeScope } from "@/components/badge-section";
 import { useTeacherModals } from "@/components/teacher-modals-provider";
 
+const StudentDrillDownDrawer = dynamic(
+  () =>
+    import("@/components/dashboard/student-drill-down").then(
+      (m) => m.StudentDrillDownDrawer
+    ),
+  { ssr: false }
+);
 const SubmissionDetailDialog = dynamic(
   () =>
     import("@/components/submissions/submission-detail-dialog").then(
@@ -79,7 +85,11 @@ export default function DashboardPage() {
   const isTableFiltered =
     searchQuery.trim() !== "" || selectedSection !== "all" || selectedBand !== "all";
 
-  const allStudents = data?.students ?? EMPTY_STUDENTS;
+  const allStudents = useMemo(() => data?.students ?? EMPTY_STUDENTS, [data?.students]);
+  const allStudentIds = useMemo(
+    () => allStudents.map(({ studentId }) => studentId),
+    [allStudents]
+  );
   const selectedStudent = allStudents.find(({ studentId }) => studentId === selectedStudentId) ?? null;
 
   const filteredAndSortedStudents = useMemo(() => {
@@ -319,10 +329,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Section 2: Student Performance Table */}
-      <StudentBadgeScope studentIds={[
-        ...filteredAndSortedStudents.map(({ studentId }) => studentId),
-        ...(selectedStudent ? [selectedStudent.studentId] : []),
-      ]}>
+      <StudentBadgeScope studentIds={allStudentIds}>
       <section className="flex flex-col gap-3 pt-2">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -348,20 +355,22 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Student Drill-Down Sheet Drawer */}
-      <StudentDrillDownDrawer
-        student={selectedStudent}
-        open={isDrawerOpen}
-        onOpenChange={setIsDrawerOpen}
-        onOpenSubmission={handleOpenSubmission}
-        onPreviousStudent={handlePreviousStudent}
-        onNextStudent={handleNextStudent}
-        studentPosition={
-          selectedStudentIndex >= 0
-            ? { current: selectedStudentIndex + 1, total: exportableStudents.length }
-            : null
-        }
-      />
+      {/* Student Drill-Down Sheet Drawer lazy-loaded on first inspection */}
+      {selectedStudentId && (
+        <StudentDrillDownDrawer
+          student={selectedStudent}
+          open={isDrawerOpen}
+          onOpenChange={setIsDrawerOpen}
+          onOpenSubmission={handleOpenSubmission}
+          onPreviousStudent={handlePreviousStudent}
+          onNextStudent={handleNextStudent}
+          studentPosition={
+            selectedStudentIndex >= 0
+              ? { current: selectedStudentIndex + 1, total: exportableStudents.length }
+              : null
+          }
+        />
+      )}
       </StudentBadgeScope>
 
       {/* Submission Detail Dialog lazy-loaded on first inspection */}
