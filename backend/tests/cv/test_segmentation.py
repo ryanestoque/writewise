@@ -821,3 +821,160 @@ def test_tight_word_gap_splits_when_expected_word_count_short():
     # Word 1 and Word 2 must be separated around x ~ 335
     assert result.lines[0].words[0].bbox[0] + result.lines[0].words[0].bbox[2] <= 340
     assert result.lines[0].words[1].bbox[0] >= 350
+
+
+def test_slanted_overhanging_ascenders_do_not_merge_adjacent_words():
+    """Forward-slanted ascenders overhanging a neighboring word's x-range must not fuse words."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Word 1 core body: x=120..300 (y=226..296)
+    for x in range(120, 296, 18):
+        cv2.line(binary, (x, 228), (x + 8, 294), 255, thickness=4)
+    cv2.line(binary, (120, 280), (300, 280), 255, thickness=4)
+    # Long forward-slanted 't'/'d' ascender tail overhanging x=300..365 ABOVE midline (y=145..205)
+    cv2.line(binary, (292, 228), (365, 148), 255, thickness=4)
+    cv2.line(binary, (330, 168), (378, 165), 255, thickness=3)
+
+    # Word 2 core body starts at x=355 (core gap = 55px = 0.69 * unit_height),
+    # even though Word 1's overhanging ascender reaches x=378!
+    for x in range(355, 540, 18):
+        cv2.line(binary, (x, 228), (x + 8, 294), 255, thickness=4)
+    cv2.line(binary, (355, 280), (540, 280), 255, thickness=4)
+
+    # Word 3 at x=620..800
+    for x in range(620, 795, 18):
+        cv2.line(binary, (x, 228), (x + 8, 294), 255, thickness=4)
+    cv2.line(binary, (620, 280), (800, 280), 255, thickness=4)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=3, validate_script=False)
+    assert result.total_word_count == 3
+    assert len(result.lines[0].words) == 3
+
+
+def test_tight_word_spacing_0_48_unit_height_segments_without_expected_count():
+    """Uniformly tight word spacing (~0.48 * unit_height) separates via bimodal thresholding."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # 3 words, each 4 vertical strokes (20px wide, 14px intra-word gaps -> word_w=122px),
+    # separated by tight 48px inter-word gaps (0.48 * unit_height)
+    word_w = 122
+    gap_px = 48
+    for idx in range(3):
+        sx = 120 + idx * (word_w + gap_px)
+        for k in range(4):
+            x0 = sx + k * 34
+            cv2.rectangle(binary, (x0, mid_y + 8), (x0 + 20, base_y - 6), 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    # No expected_word_count passed — pure geometric bimodal classification must find all 3 words
+    result = segment_lines_and_words(deskew, expected_word_count=None, validate_script=False)
+    assert result.total_word_count == 3
+    assert len(result.lines[0].words) == 3
+
+
+def test_floating_diacritics_attach_to_parent_word_and_do_not_inflate_count():
+    """Floating i-dots and t-crossbars attach to their parent word's bbox without adding words."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 600, 1200
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Word 1 ('it'): core x=150..290, floating i-dot at x=165, y=195 and t-bar at x=240..280, y=175
+    cv2.line(binary, (165, 224), (165, 294), 255, thickness=5)
+    cv2.line(binary, (165, 284), (255, 284), 255, thickness=4)
+    cv2.line(binary, (255, 160), (255, 294), 255, thickness=5)
+    cv2.circle(binary, (165, 195), 5, 255, thickness=-1)
+    cv2.line(binary, (238, 178), (278, 176), 255, thickness=4)
+
+    # Word 2 ('is'): core x=380..520, floating i-dot at x=395, y=195
+    cv2.line(binary, (395, 224), (395, 294), 255, thickness=5)
+    cv2.line(binary, (395, 284), (505, 284), 255, thickness=4)
+    cv2.rectangle(binary, (485, 226), (510, 294), 255, thickness=-1)
+    cv2.circle(binary, (395, 195), 5, 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    assert result.total_word_count == 2
+    # Diacritic y=195 (and t-bar y=176) included in Word 1's bbox
+    assert result.lines[0].words[0].bbox[1] <= 180
+    assert result.lines[0].words[1].bbox[1] <= 200
+
+
+def test_bridge_preserving_ruling_mask_keeps_baseline_ligature_connected():
+    """A cursive ligature touching baseline_y must not be severed into two words."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 600, 1200
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Printed baseline across page
+    cv2.line(binary, (40, base_y), (w - 40, base_y), 255, thickness=2)
+
+    # Single word whose two halves dip across baseline_y via a thick stroke bridge
+    cv2.rectangle(binary, (200, 250), (260, 348), 255, thickness=-1)
+    cv2.line(binary, (255, 332), (320, 348), 255, thickness=6)
+    cv2.line(binary, (320, 348), (345, 328), 255, thickness=6)
+    cv2.rectangle(binary, (340, 250), (410, 346), 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=1, validate_script=False)
+    assert result.total_word_count == 1

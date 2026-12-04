@@ -8,7 +8,7 @@
 
 import math
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -24,6 +24,7 @@ class PostSegmentationRejection(Exception):
     message: str
     detected_words: int
     expected_words: int
+    detected_text: Optional[str] = None
 
 
 @dataclass
@@ -471,12 +472,258 @@ def _find_best_tight_split_x(
     return None
 
 
+MIN_WORD_GAP_RATIO = 0.42
+MAX_WORD_GAP_RATIO = 0.95
+DEFAULT_WORD_GAP_RATIO = 0.60
+
+
+@dataclass
+class _CoreGroup:
+    """An ordered horizontal cluster of core-zone connected components + attached diacritics."""
+
+    core_x1: int
+    core_x2: int
+    full_x1: int
+    full_x2: int
+    full_y1: int
+    full_y2: int
+    component_labels: List[int] = field(default_factory=list)
+
+
+def _suppress_color_rulings(
+    proj_mask: np.ndarray,
+    band_color: Optional[np.ndarray],
+    band_gray: np.ndarray,
+) -> np.ndarray:
+    """Zero light chromatic blue/red ruling pixels in proj_mask while preserving dark ink."""
+    if band_color is None or band_color.ndim != 3 or band_color.shape[:2] != proj_mask.shape[:2]:
+        return proj_mask
+    h = proj_mask.shape[0]
+    v_ksize = max(9, int(h * 0.08))
+    if v_ksize % 2 == 0:
+        v_ksize += 1
+    v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, v_ksize))
+
+    b_ch, g_ch, r_ch = cv2.split(band_color)
+    red_diff = cv2.subtract(r_ch, cv2.max(g_ch, b_ch))
+    red_prom = cv2.subtract(red_diff, cv2.morphologyEx(red_diff, cv2.MORPH_OPEN, v_kernel))
+
+    blue_diff = cv2.subtract(b_ch, cv2.max(r_ch, g_ch))
+    blue_prom = cv2.subtract(blue_diff, cv2.morphologyEx(blue_diff, cv2.MORPH_OPEN, v_kernel))
+
+    chromatic_ruling = (red_prom >= 12) | (blue_prom >= 12)
+    light_pixels = band_gray > 75
+    out = proj_mask.copy()
+    out[chromatic_ruling & light_pixels] = 0
+    return out
+
+
+def _erase_ruling_strip_preserving_bridges(
+    proj_mask: np.ndarray,
+    band_top: int,
+    guidelines: Sequence[int],
+    unit_height: float,
+) -> np.ndarray:
+    """Erase horizontal ruling strips around guidelines while keeping crossing stroke bridges."""
+    out = proj_mask.copy()
+    sh = out.shape[0]
+    line_half = max(3, int(0.06 * unit_height))
+    bridge_reach = line_half + max(4, int(0.06 * unit_height))
+
+    for gy in guidelines:
+        rel_y = gy - band_top
+        if rel_y + line_half < 0 or rel_y - line_half >= sh:
+            continue
+        by1 = max(0, rel_y - line_half)
+        by2 = min(sh, rel_y + line_half + 1)
+        above_y1 = max(0, rel_y - bridge_reach)
+        above_y2 = max(0, rel_y - line_half)
+        below_y1 = min(sh, rel_y + line_half + 1)
+        below_y2 = min(sh, rel_y + bridge_reach + 1)
+
+        if above_y2 > above_y1 and below_y2 > below_y1:
+            has_above = np.any(out[above_y1:above_y2, :] > 0, axis=0)
+            has_below = np.any(out[below_y1:below_y2, :] > 0, axis=0)
+            bridge_mask = (has_above & has_below).astype(np.uint8)[None, :]
+            bridge = cv2.dilate(bridge_mask, np.ones((1, 5), np.uint8))[0] > 0
+
+            # Also preserve shallowly sloping or thick ligatures inside the ruling strip
+            # whose vertical ink height clearly exceeds the thin printed ruling thickness.
+            strip_col_h = np.sum(out[by1:by2, :] > 0, axis=0)
+            nonzero_cols = strip_col_h[strip_col_h > 0]
+            if len(nonzero_cols) > int(0.25 * out.shape[1]):
+                ruling_h = int(np.median(nonzero_cols))
+                thick_bridge = strip_col_h >= max(5, ruling_h + 2)
+                bridge = bridge | thick_bridge
+
+            out[by1:by2, ~bridge] = 0
+        else:
+            out[by1:by2, :] = 0
+    return out
+
+
+def _extract_line_core_groups(
+    proj_mask: np.ndarray,
+    band_top: int,
+    mid_y: int,
+    base_y: int,
+    unit_height: float,
+    img_w: int,
+) -> tuple[List[_CoreGroup], np.ndarray]:
+    """Extract ordered core-zone component groups and attach nearby floating diacritics."""
+    band_h, _ = proj_mask.shape[:2]
+    n_cc, labels, stats, _ = cv2.connectedComponentsWithStats((proj_mask > 0).astype(np.uint8))
+    if n_cc <= 1:
+        return [], labels
+
+    core_y1 = max(0, mid_y - band_top - int(0.15 * unit_height))
+    core_y2 = min(band_h, base_y - band_top + int(0.15 * unit_height))
+    min_speck = max(6, int(0.004 * (unit_height**2)))
+    min_core_px = max(6, int(0.01 * (unit_height**2)))
+    max_diacritic_area = max(40, int(0.15 * (unit_height**2)))
+
+    core_items: List[_CoreGroup] = []
+    floating_items: List[tuple[int, int, int, int, int]] = []  # (label, x1, x2, y1, y2)
+
+    for lbl in range(1, n_cc):
+        x = int(stats[lbl, cv2.CC_STAT_LEFT])
+        y = int(stats[lbl, cv2.CC_STAT_TOP])
+        w = int(stats[lbl, cv2.CC_STAT_WIDTH])
+        h = int(stats[lbl, cv2.CC_STAT_HEIGHT])
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+
+        if area < min_speck:
+            continue
+        if w > int(img_w * 0.85) or (w / max(1, h) > 12.0):
+            continue
+
+        comp_sub = labels[y : y + h, x : x + w] == lbl
+        cy1 = max(y, core_y1)
+        cy2 = min(y + h, core_y2)
+        core_px = 0
+        core_xs = np.array([], dtype=np.int64)
+        if cy2 > cy1:
+            core_slice = comp_sub[cy1 - y : cy2 - y, :]
+            _, core_xs = np.where(core_slice)
+            core_px = int(len(core_xs))
+
+        if core_px >= min_core_px:
+            cx1 = int(x + np.min(core_xs))
+            cx2 = int(x + np.max(core_xs) + 1)
+            core_items.append(
+                _CoreGroup(
+                    core_x1=cx1,
+                    core_x2=cx2,
+                    full_x1=x,
+                    full_x2=x + w,
+                    full_y1=y,
+                    full_y2=y + h,
+                    component_labels=[lbl],
+                )
+            )
+        elif area <= max_diacritic_area:
+            floating_items.append((lbl, x, x + w, y, y + h))
+
+    if not core_items:
+        return [], labels
+
+    # Sort by core-zone left edge and merge horizontally overlapping core components
+    core_items.sort(key=lambda g: (g.core_x1, g.core_x2))
+    overlap_tol = max(2, int(0.03 * unit_height))
+    merged_groups: List[_CoreGroup] = [core_items[0]]
+    for item in core_items[1:]:
+        prev = merged_groups[-1]
+        if item.core_x1 <= prev.core_x2 + overlap_tol:
+            prev.core_x2 = max(prev.core_x2, item.core_x2)
+            prev.full_x1 = min(prev.full_x1, item.full_x1)
+            prev.full_x2 = max(prev.full_x2, item.full_x2)
+            prev.full_y1 = min(prev.full_y1, item.full_y1)
+            prev.full_y2 = max(prev.full_y2, item.full_y2)
+            prev.component_labels.extend(item.component_labels)
+        else:
+            merged_groups.append(item)
+
+    # Attach floating diacritics (i-dots, t-bars) to nearest horizontally compatible group
+    max_attach_dist = max(10, int(0.30 * unit_height))
+    for lbl, fx1, fx2, fy1, fy2 in floating_items:
+        best_grp: Optional[_CoreGroup] = None
+        best_dist = max_attach_dist + 1
+        for grp in merged_groups:
+            if fx2 >= grp.full_x1 and fx1 <= grp.full_x2:
+                dist = 0
+            else:
+                dist = min(abs(fx1 - grp.full_x2), abs(grp.full_x1 - fx2))
+            if dist < best_dist:
+                best_dist = dist
+                best_grp = grp
+        if best_grp is not None and best_dist <= max_attach_dist:
+            best_grp.full_x1 = min(best_grp.full_x1, fx1)
+            best_grp.full_x2 = max(best_grp.full_x2, fx2)
+            best_grp.full_y1 = min(best_grp.full_y1, fy1)
+            best_grp.full_y2 = max(best_grp.full_y2, fy2)
+            best_grp.component_labels.append(lbl)
+
+    return merged_groups, labels
+
+
+def _compute_worksheet_split_threshold(all_norm_gaps: Sequence[float]) -> float:
+    """Compute a worksheet-wide 1D bimodal threshold separating intra-word vs inter-word gaps."""
+    non_fissure = sorted(g for g in all_norm_gaps if g >= 0.08)
+    if not non_fissure:
+        return DEFAULT_WORD_GAP_RATIO
+    if len(non_fissure) == 1:
+        return (
+            MIN_WORD_GAP_RATIO if non_fissure[0] >= MIN_WORD_GAP_RATIO else DEFAULT_WORD_GAP_RATIO
+        )
+    if non_fissure[-1] < MIN_WORD_GAP_RATIO:
+        return DEFAULT_WORD_GAP_RATIO
+
+    vals = np.asarray(non_fissure, dtype=np.float64)
+    best_var = float("inf")
+    best_split_idx = -1
+    for split_idx in range(1, len(vals)):
+        low = vals[:split_idx]
+        high = vals[split_idx:]
+        within_var = float(np.var(low) * len(low) + np.var(high) * len(high))
+        if within_var < best_var:
+            best_var = within_var
+            best_split_idx = split_idx
+
+    if best_split_idx > 0:
+        low_cluster = vals[:best_split_idx]
+        high_cluster = vals[best_split_idx:]
+        low_mean = float(np.mean(low_cluster))
+        high_mean = float(np.mean(high_cluster))
+
+        if non_fissure[0] >= MIN_WORD_GAP_RATIO:
+            # When all gaps exceed MIN_WORD_GAP_RATIO, treat the lower cluster as
+            # intra-word letter gaps only if it forms a repeated cluster with an
+            # unmistakable (>= 2.5x) jump to the inter-word cluster.
+            is_bimodal = (
+                len(low_cluster) >= 2
+                and high_mean >= 2.5 * low_mean
+                and high_mean >= MIN_WORD_GAP_RATIO
+            )
+            if is_bimodal:
+                midpoint = 0.5 * (float(low_cluster[-1]) + float(high_cluster[0]))
+                return float(max(MIN_WORD_GAP_RATIO, min(MAX_WORD_GAP_RATIO, midpoint)))
+            return MIN_WORD_GAP_RATIO
+
+        if high_mean >= 1.6 * max(low_mean, 0.12) and high_mean >= MIN_WORD_GAP_RATIO:
+            midpoint = 0.5 * (float(low_cluster[-1]) + float(high_cluster[0]))
+            return float(max(MIN_WORD_GAP_RATIO, min(MAX_WORD_GAP_RATIO, midpoint)))
+
+    return DEFAULT_WORD_GAP_RATIO
+
+
 def segment_lines_and_words(
     deskew: DeskewResult,
     expected_word_count: Optional[int] = None,
     word_gap_multiplier: float = 2.5,
     validate_script: bool = True,
     validate_guidelines: bool = True,
+    target_words: Optional[Sequence[str]] = None,
+    transcribe_fn: Optional[Callable[[np.ndarray, Optional[np.ndarray]], str]] = None,
 ) -> SegmentationResult:
     """Segment deskewed worksheet image into text lines and word crops.
 
@@ -488,12 +735,15 @@ def segment_lines_and_words(
         Expected number of words from activity target text. If provided,
         triggers the Post-Segmentation Gate (§5.3).
     word_gap_multiplier : float, default=2.5
-        Multiplier on median column-gap width to differentiate word boundaries
-        from intra-word (letter) gaps (§5.2).
+        Retained for API compatibility; gap classification uses bimodal worksheet thresholding.
     validate_script : bool, default=True
         Whether to enforce cursive connectivity validation (§5.4).
     validate_guidelines : bool, default=True
         Whether to enforce guideline presence and off-guidelines validation (§5.0, §5.2b).
+    target_words : Sequence[str], optional
+        Target prompt words (sets expected_word_count when omitted).
+    transcribe_fn : Callable, optional
+        Optional handwriting transcription callback for downstream reconciliation.
 
     Returns
     -------
@@ -505,6 +755,9 @@ def segment_lines_and_words(
     PostSegmentationRejection
         If post-segmentation gate fails.
     """
+    if expected_word_count is None and target_words:
+        expected_word_count = len(target_words)
+
     img_h, img_w = deskew.binary.shape
     n_rulings = len(deskew.baseline_y)
 
@@ -539,14 +792,22 @@ def segment_lines_and_words(
     line_proj_masks: dict[int, np.ndarray] = {}
     total_words = 0
 
-    # Detect and mask vertical margin lines (common on notebook/worksheet pages)
+    # Detect and mask vertical margin lines (common on notebook/worksheet pages).
+    # Require the line to span well beyond a single writing line so tall ascenders
+    # or vertical stems on short canvases are never mistaken for page margins.
+    med_line_h = (
+        float(np.median([b - t for t, b in zip(deskew.topline_y, deskew.baseline_y)]))
+        if n_rulings > 0
+        else 0.0
+    )
+    min_v_margin_len = max(120, int(img_h * 0.25), int(1.8 * med_line_h))
     v_margin_mask = np.zeros((img_h, img_w), dtype=np.uint8)
     v_lines = cv2.HoughLinesP(
         deskew.binary,
         rho=1,
         theta=np.pi / 180,
         threshold=max(30, int(img_h * 0.10)),
-        minLineLength=max(50, int(img_h * 0.15)),
+        minLineLength=min_v_margin_len,
         maxLineGap=max(15, int(img_h * 0.05)),
     )
     if v_lines is not None:
@@ -564,6 +825,26 @@ def segment_lines_and_words(
             v_margin_mask = cv2.dilate(
                 v_margin_mask, cv2.getStructuringElement(cv2.MORPH_RECT, (dilate_w, 1))
             )
+
+    has_color = deskew.color is not None and deskew.color.shape[:2] == deskew.binary.shape[:2]
+
+    # Pass 1: Clean each line's projection mask, extract core-zone component groups,
+    # and pool normalized inter-group core gaps across the entire worksheet.
+    row_states: List[
+        Tuple[
+            int,
+            int,
+            int,
+            int,
+            int,
+            int,
+            float,
+            np.ndarray,
+            List[_CoreGroup],
+            Optional[np.ndarray],
+        ]
+    ] = []
+    all_worksheet_norm_gaps: List[float] = []
 
     for i in range(n_rulings):
         top_y = deskew.topline_y[i]
@@ -599,11 +880,7 @@ def segment_lines_and_words(
         if band_bottom <= band_top:
             continue
 
-        band_binary = deskew.binary[band_top:band_bottom, :].copy()
-        band_height = band_bottom - band_top
-
-        # §5.2: Create a projection mask by ignoring the continuous horizontal guide line rows
-        proj_mask = band_binary.copy()
+        proj_mask = deskew.binary[band_top:band_bottom, :].copy()
 
         # Suppress extreme border extremities (shadows/page edges touching image margins)
         proj_mask[:, : int(0.01 * img_w)] = 0
@@ -613,17 +890,17 @@ def segment_lines_and_words(
         if np.any(v_margin_mask):
             proj_mask[v_margin_mask[band_top:band_bottom, :] > 0] = 0
 
-        line_mask_half = max(3, int(0.06 * unit_height))
-        for gy in (top_y, mid_y, base_y):
-            rel_y = gy - band_top
-            y_min_line = max(0, rel_y - line_mask_half)
-            y_max_line = min(proj_mask.shape[0], rel_y + line_mask_half + 1)
-            if y_min_line < proj_mask.shape[0] and y_max_line > 0:
-                proj_mask[y_min_line:y_max_line, :] = 0
+        # Color-aware ruling suppression + bridge-preserving ruling strip erasure
+        band_color = deskew.color[band_top:band_bottom, :] if has_color else None
+        band_gray = deskew.gray[band_top:band_bottom, :]
+        proj_mask = _suppress_color_rulings(proj_mask, band_color, band_gray)
+        proj_mask = _erase_ruling_strip_preserving_bridges(
+            proj_mask, band_top, (top_y, mid_y, base_y), unit_height
+        )
 
         # Suppress wide, thin horizontal ruling remnants that survive row slicing,
-        # without erasing tall letter bodies or wide strokes.
-        h_len = max(35, int(unit_height * 0.65))
+        # without erasing tall letter bodies or cursive baseline ligatures.
+        h_len = max(120, int(img_w * 0.22))
         h_lines = cv2.morphologyEx(
             proj_mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (h_len, 1))
         )
@@ -656,6 +933,55 @@ def segment_lines_and_words(
         # Minimum line ink: Skip empty ruling rows early
         min_line_ink = max(40, int(0.12 * (unit_height**2)))
         if np.sum(proj_mask > 0) < min_line_ink:
+            row_states.append(
+                (i, band_top, band_bottom, top_y, mid_y, base_y, unit_height, proj_mask, [], None)
+            )
+            continue
+
+        core_groups, cc_labels = _extract_line_core_groups(
+            proj_mask=proj_mask,
+            band_top=band_top,
+            mid_y=mid_y,
+            base_y=base_y,
+            unit_height=unit_height,
+            img_w=img_w,
+        )
+        for k in range(len(core_groups) - 1):
+            gap_px = core_groups[k + 1].core_x1 - core_groups[k].core_x2
+            if gap_px > 0:
+                all_worksheet_norm_gaps.append(gap_px / unit_height)
+
+        row_states.append(
+            (
+                i,
+                band_top,
+                band_bottom,
+                top_y,
+                mid_y,
+                base_y,
+                unit_height,
+                proj_mask,
+                core_groups,
+                cc_labels,
+            )
+        )
+
+    split_threshold_ratio = _compute_worksheet_split_threshold(all_worksheet_norm_gaps)
+
+    # Pass 2: Group consecutive _CoreGroup items into words using split_threshold_ratio
+    for (
+        i,
+        band_top,
+        band_bottom,
+        top_y,
+        mid_y,
+        base_y,
+        unit_height,
+        proj_mask,
+        core_groups,
+        cc_labels,
+    ) in row_states:
+        if not core_groups or cc_labels is None:
             line_segments.append(
                 LineSegment(
                     line_index=i,
@@ -671,106 +997,70 @@ def segment_lines_and_words(
             )
             continue
 
-        # Vertical ink projection across columns
-        proj = np.sum(proj_mask > 0, axis=0)
-
-        ink_threshold = max(3, int(0.05 * unit_height))
-        min_run_width = max(2, int(0.04 * unit_height))
-        ink_runs = _find_ink_runs(proj, ink_threshold=ink_threshold, min_run_width=min_run_width)
-
-        if not ink_runs:
-            line_segments.append(
-                LineSegment(
-                    line_index=i,
-                    row_band=(band_top, band_bottom),
-                    topline_y=top_y,
-                    midline_y=mid_y,
-                    baseline_y=base_y,
-                    words=[],
-                    word_gaps=[],
-                    raw_word_gaps=[],
-                    intra_word_gaps=[],
-                )
-            )
-            continue
-
-        # Extract gaps between consecutive ink runs
-        gaps: List[Tuple[int, int, int]] = []  # (gap_start, gap_end, width)
-        for idx in range(len(ink_runs) - 1):
-            g_start = ink_runs[idx][1]
-            g_end = ink_runs[idx + 1][0]
-            g_width = g_end - g_start
-            gaps.append((g_start, g_end, g_width))
-
-        # Classify gaps into word boundaries vs intra-word gaps (§5.2)
-        word_boundaries: List[int] = []
-        # In cursive penmanship, word gaps are at least ~0.70x guideline unit height,
-        # whereas intra-word letter connectors and ligatures are <= 0.55x.
-        min_word_gap = max(35.0, 0.70 * unit_height)
-        if gaps:
-            gap_widths = [g[2] for g in gaps]
-            # Exclude tiny noise fissures (< 0.08 * unit_height) when
-            # computing median intra-word gap
-            min_fissure = max(4, int(0.08 * unit_height))
-            non_fissure_gaps = [w for w in gap_widths if w >= min_fissure]
-
-            # Intra-word reference gap (gaps smaller than the minimum word gap)
-            intra_candidates = [w for w in non_fissure_gaps if w < min_word_gap]
-            if intra_candidates:
-                baseline_intra_gap = float(np.median(intra_candidates))
-                split_threshold = max(word_gap_multiplier * baseline_intra_gap, min_word_gap)
+        band_height = band_bottom - band_top
+        clusters: List[Tuple[List[_CoreGroup], List[int]]] = []
+        cur_cluster: List[_CoreGroup] = [core_groups[0]]
+        cur_intra_gaps: List[int] = []
+        for k in range(len(core_groups) - 1):
+            gap_px = core_groups[k + 1].core_x1 - core_groups[k].core_x2
+            gap_norm = gap_px / unit_height
+            if gap_norm < split_threshold_ratio or gap_px < 12:
+                cur_cluster.append(core_groups[k + 1])
+                if gap_px > 0:
+                    cur_intra_gaps.append(gap_px)
             else:
-                # When no small intra-word gaps exist (e.g. cursive words with continuous
-                # ligatures), any gap that meets or exceeds min_word_gap is a word boundary.
-                split_threshold = min_word_gap
+                clusters.append((cur_cluster, cur_intra_gaps))
+                cur_cluster = [core_groups[k + 1]]
+                cur_intra_gaps = []
+        clusters.append((cur_cluster, cur_intra_gaps))
 
-            # Candidate word boundaries must exceed both split_threshold and min_word_gap
-            candidate_indices = [
-                g_idx for g_idx, g_width in enumerate(gap_widths) if g_width >= split_threshold
-            ]
-
-            # If expected_word_count is known and this is a single active line,
-            # constrain to at most expected_word_count - 1 widest boundaries
-            if expected_word_count and expected_word_count > 1 and n_rulings == 1:
-                max_boundaries = expected_word_count - 1
-                if len(candidate_indices) > max_boundaries:
-                    sorted_by_width = sorted(
-                        candidate_indices, key=lambda idx: gap_widths[idx], reverse=True
-                    )
-                    candidate_indices = sorted(sorted_by_width[:max_boundaries])
-
-            word_boundaries = candidate_indices
-
-        # Group ink runs into words
         words_in_line: List[WordSegment] = []
         line_word_gaps: List[float] = []
         line_raw_word_gaps: List[int] = []
         line_all_intra_gaps: List[float] = []
 
-        current_word_runs = [ink_runs[0]]
-        current_word_intra_gaps: List[int] = []
-
-        def _create_word_segment(
-            runs: List[Tuple[int, int]], intra_gaps: List[int]
+        def _create_word_segment_from_cluster(
+            cluster: List[_CoreGroup],
+            cluster_intra_gaps: List[int],
+            *,
+            row_idx: int = i,
+            row_band_top: int = band_top,
+            row_band_bottom: int = band_bottom,
+            row_band_height: int = band_height,
+            row_top_y: int = top_y,
+            row_mid_y: int = mid_y,
+            row_base_y: int = base_y,
+            row_unit_h: float = unit_height,
+            row_proj_mask: np.ndarray = proj_mask,
+            row_cc_labels: np.ndarray = cc_labels,
+            row_words: List[WordSegment] = words_in_line,
         ) -> Optional[WordSegment]:
-            word_x1 = runs[0][0]
-            word_x2 = runs[-1][1]
+            member_labels = [lbl for grp in cluster for lbl in grp.component_labels]
+            if not member_labels:
+                return None
 
-            # Find tight ink bounding box using proj_mask ink
-            word_ink = proj_mask[:, word_x1:word_x2]
-            ys, xs = np.where(word_ink > 0)
-            if len(xs) > 0:
-                bbox_x = int(word_x1 + np.min(xs))
-                bbox_y = int(band_top + np.min(ys))
-                bbox_w = int(np.max(xs) - np.min(xs) + 1)
-                bbox_h = int(np.max(ys) - np.min(ys) + 1)
-                ink_pixel_count = len(xs)
-            else:
-                bbox_x = int(word_x1)
-                bbox_y = int(band_top)
-                bbox_w = int(word_x2 - word_x1)
-                bbox_h = int(band_bottom - band_top)
-                ink_pixel_count = 0
+            cl_x1 = min(grp.full_x1 for grp in cluster)
+            cl_x2 = max(grp.full_x2 for grp in cluster)
+            cl_y1 = min(grp.full_y1 for grp in cluster)
+            cl_y2 = max(grp.full_y2 for grp in cluster)
+
+            sub_labels = row_cc_labels[cl_y1:cl_y2, cl_x1:cl_x2]
+            word_sub_mask = np.isin(sub_labels, member_labels)
+            ys_local, xs_local = np.where(word_sub_mask)
+            if len(xs_local) == 0:
+                return None
+
+            ys = ys_local + cl_y1
+            xs = xs_local + cl_x1
+            bbox_x = int(np.min(xs))
+            bbox_y = int(row_band_top + np.min(ys))
+            bbox_w = int(np.max(xs) - np.min(xs) + 1)
+            bbox_h = int(np.max(ys) - np.min(ys) + 1)
+            ink_pixel_count = int(len(xs))
+
+            # Build per-word band mask containing only this word's component labels
+            word_ink = np.zeros((row_band_height, bbox_w), dtype=np.uint8)
+            word_ink[ys, xs - bbox_x] = 255
 
             # 1. Filter out full-width line artifacts (uncut ruling remnants or borders)
             if bbox_w > int(img_w * 0.85) or (bbox_w / max(1, bbox_h) > 12.0):
@@ -778,25 +1068,25 @@ def segment_lines_and_words(
 
             # 2. Filter out straight vertical margins, preserving tall cursive letters.
             # Aspect ratio alone also matches letters with ascenders and descenders (e.g. f).
-            if (bbox_h / max(1, bbox_w) > 3.0) and (bbox_h > int(0.65 * band_height)):
+            if (bbox_h / max(1, bbox_w) > 3.0) and (bbox_h > int(0.65 * row_band_height)):
                 row_counts = np.bincount(ys)
                 ink_rows = np.flatnonzero(row_counts)
                 row_centers = np.bincount(ys, weights=xs)[ink_rows] / row_counts[ink_rows]
                 # Remove linear tilt: a margin remains straight even in an angled photo.
                 straight_centers = np.polyval(np.polyfit(ink_rows, row_centers, 1), ink_rows)
                 curvature = float(np.sqrt(np.mean((row_centers - straight_centers) ** 2)))
-                if curvature < max(2.0, 0.04 * unit_height):
+                if curvature < max(2.0, 0.04 * row_unit_h):
                     return None
 
             # 3. Filter out low-density noise clouds across blank lines
             density = ink_pixel_count / max(1, bbox_w * bbox_h)
-            if bbox_w > int(0.5 * unit_height) and density < 0.08:
+            if bbox_w > int(0.5 * row_unit_h) and density < 0.08:
                 return None
 
             # 4. Filter out tiny dust / noise specks
-            min_w = max(10, int(0.12 * unit_height))
-            min_h = max(8, int(0.10 * unit_height))
-            min_area = max(20, int(0.06 * (unit_height**2)))
+            min_w = max(10, int(0.12 * row_unit_h))
+            min_h = max(8, int(0.10 * row_unit_h))
+            min_area = max(20, int(0.06 * (row_unit_h**2)))
             if bbox_w < min_w or bbox_h < min_h or ink_pixel_count < min_area:
                 return None
 
@@ -807,44 +1097,46 @@ def segment_lines_and_words(
                 return None
 
             # 6. Candidate must intersect the ruling line's core zone.
-            # Every valid cursive word has letter bodies resting in the core zone.
-            # Stray ascenders or descender tails lack body ink in this line's core zone.
-            core_y1 = max(0, mid_y - band_top - int(0.05 * unit_height))
-            core_y2 = min(proj_mask.shape[0], base_y - band_top + int(0.05 * unit_height))
+            core_y1 = max(0, row_mid_y - row_band_top - int(0.05 * row_unit_h))
+            core_y2 = min(
+                row_proj_mask.shape[0], row_base_y - row_band_top + int(0.05 * row_unit_h)
+            )
             if core_y2 > core_y1:
                 core_ink = np.sum(word_ink[core_y1:core_y2, :] > 0)
-                if core_ink < max(12, int(0.03 * (unit_height**2))):
+                if core_ink < max(12, int(0.03 * (row_unit_h**2))):
                     return None
 
             # 6b. Reject descender tails or upper-zone overhangs entering from above midline
             # without substantive body ink reaching the lower core zone of this ruling line.
-            upper_y1 = max(0, top_y - band_top - int(0.05 * unit_height))
-            upper_y2 = max(upper_y1, mid_y - band_top - int(0.05 * unit_height))
-            lower_y1 = max(0, mid_y - band_top + int(0.35 * unit_height))
-            lower_y2 = min(proj_mask.shape[0], base_y - band_top + int(0.10 * unit_height))
+            upper_y1 = max(0, row_top_y - row_band_top - int(0.05 * row_unit_h))
+            upper_y2 = max(upper_y1, row_mid_y - row_band_top - int(0.05 * row_unit_h))
+            lower_y1 = max(0, row_mid_y - row_band_top + int(0.35 * row_unit_h))
+            lower_y2 = min(
+                row_proj_mask.shape[0], row_base_y - row_band_top + int(0.10 * row_unit_h)
+            )
             if upper_y2 > upper_y1 and lower_y2 > lower_y1:
                 upper_ink = int(np.sum(word_ink[upper_y1:upper_y2, :] > 0))
                 lower_core_ink = int(np.sum(word_ink[lower_y1:lower_y2, :] > 0))
-                min_upper_ink = max(12, int(0.03 * (unit_height**2)))
-                min_lower_ink = max(8, int(0.015 * (unit_height**2)))
+                min_upper_ink = max(12, int(0.03 * (row_unit_h**2)))
+                min_lower_ink = max(8, int(0.015 * (row_unit_h**2)))
                 if upper_ink >= min_upper_ink and (
                     lower_core_ink < min_lower_ink or lower_core_ink < 0.15 * upper_ink
                 ):
                     return None
 
             # 6c. Reject deep descenders physically connected across prev_base_y to row i-1
-            if i > 0 and _is_descender_bleed_from_above(
+            if row_idx > 0 and _is_descender_bleed_from_above(
                 deskew_binary=deskew.binary,
                 bbox_x=bbox_x,
                 bbox_y=bbox_y,
                 bbox_w=bbox_w,
                 bbox_h=bbox_h,
-                prev_mid_y=deskew.midline_y[i - 1],
-                prev_base_y=deskew.baseline_y[i - 1],
-                curr_top_y=top_y,
-                curr_mid_y=mid_y,
-                curr_base_y=base_y,
-                unit_height=unit_height,
+                prev_mid_y=deskew.midline_y[row_idx - 1],
+                prev_base_y=deskew.baseline_y[row_idx - 1],
+                curr_top_y=row_top_y,
+                curr_mid_y=row_mid_y,
+                curr_base_y=row_base_y,
+                unit_height=row_unit_h,
             ):
                 return None
 
@@ -860,12 +1152,26 @@ def segment_lines_and_words(
             # 7. Filter out faint ghost text (bleed-through from reverse side of paper)
             if np.any(binary_crop > 0):
                 mean_ink_gray = float(np.mean(gray_crop[binary_crop > 0]))
-                if mean_ink_gray > 125 and ink_pixel_count < int(0.15 * (unit_height**2)):
+                if mean_ink_gray > 125 and ink_pixel_count < int(0.15 * (row_unit_h**2)):
                     return None
 
-            norm_intra = [round(g / unit_height, 3) for g in intra_gaps]
+            intra_gaps = [g for g in cluster_intra_gaps if g > 0]
+            if not intra_gaps:
+                ink_threshold = max(5, int(0.10 * row_unit_h))
+                min_run_width = max(2, int(0.04 * row_unit_h))
+                sub_proj = np.sum(word_ink > 0, axis=0)
+                sub_runs = _find_ink_runs(
+                    sub_proj, ink_threshold=ink_threshold, min_run_width=min_run_width
+                )
+                intra_gaps = [
+                    sub_runs[idx + 1][0] - sub_runs[idx][1]
+                    for idx in range(len(sub_runs) - 1)
+                    if sub_runs[idx + 1][0] - sub_runs[idx][1] > 0
+                ]
+
+            norm_intra = [round(g / row_unit_h, 3) for g in intra_gaps]
             return WordSegment(
-                word_index=total_words + len(words_in_line),
+                word_index=total_words + len(row_words),
                 bbox=(bbox_x, bbox_y, bbox_w, bbox_h),
                 gray_crop=gray_crop,
                 binary_crop=binary_crop,
@@ -873,24 +1179,8 @@ def segment_lines_and_words(
                 raw_intra_word_gaps=intra_gaps,
             )
 
-        for g_idx, (g_start, g_end, g_width) in enumerate(gaps):
-            if g_idx in word_boundaries:
-                # Finish current word
-                word_seg = _create_word_segment(current_word_runs, current_word_intra_gaps)
-                if word_seg is not None:
-                    line_all_intra_gaps.extend(word_seg.intra_word_gaps)
-                    words_in_line.append(word_seg)
-
-                # Start next word
-                current_word_runs = [ink_runs[g_idx + 1]]
-                current_word_intra_gaps = []
-            else:
-                current_word_runs.append(ink_runs[g_idx + 1])
-                current_word_intra_gaps.append(g_width)
-
-        # Add the final word in the line
-        if current_word_runs:
-            word_seg = _create_word_segment(current_word_runs, current_word_intra_gaps)
+        for cluster, cluster_intra_gaps in clusters:
+            word_seg = _create_word_segment_from_cluster(cluster, cluster_intra_gaps)
             if word_seg is not None:
                 line_all_intra_gaps.extend(word_seg.intra_word_gaps)
                 words_in_line.append(word_seg)
