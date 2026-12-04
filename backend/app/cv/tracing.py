@@ -10,6 +10,9 @@ from typing import List, Optional
 import cv2
 import numpy as np
 
+from app.cv.alignment import char_width_prior
+from app.ml.htr import ctc_forced_align
+
 
 @dataclass
 class LetterZone:
@@ -198,29 +201,40 @@ def extract_stroke_svg_paths(
     return svg_paths
 
 
+def _snap_split_to_valley(
+    smoothed: np.ndarray,
+    target_split: float,
+    search_start: int,
+    search_end: int,
+) -> int:
+    """Snap a target split x-position to a nearby projection valley if one actually exists."""
+    target_idx = int(round(target_split))
+    if search_end <= search_start:
+        return target_idx
+
+    window = smoothed[search_start:search_end]
+    min_offset = int(np.argmin(window))
+    min_val = float(window[min_offset])
+    clamped_target = max(search_start, min(search_end - 1, target_idx))
+    target_val = float(smoothed[clamped_target])
+
+    # Only snap away from the prior/CTC split when the valley is genuinely deeper
+    if target_val > 0 and min_val < target_val * 0.92:
+        return search_start + min_offset
+    return clamped_target
+
+
 def segment_word_letter_zones(
     binary_crop: np.ndarray,
     word_bbox: List[int],
     expected_text: Optional[str] = None,
+    ctc_probs: Optional[np.ndarray] = None,
+    effective_width_ratio: float = 1.0,
 ) -> List[LetterZone]:
     """Segment word crop into letter zones relative to the absolute worksheet canvas.
 
-    Uses vertical projection profile with 1D Gaussian smoothing to find natural
-    cursive ligature valleys between connected characters.
-
-    Parameters
-    ----------
-    binary_crop : np.ndarray
-        Binary crop where ink > 0.
-    word_bbox : List[int]
-        Word bounding box [x0, y0, w, h] on worksheet canvas.
-    expected_text : Optional[str]
-        Target prompt word text (e.g. "banana").
-
-    Returns
-    -------
-    List[LetterZone]
-        List of letter zones with character labels and canvas bounding boxes.
+    Uses CTC forced alignment (when ``ctc_probs`` are available from SimpleHTR) or
+    cursive character-width priors, snapped to vertical ink-projection valleys.
     """
     if not expected_text or len(expected_text) == 0 or len(word_bbox) < 4:
         return []
@@ -228,18 +242,42 @@ def segment_word_letter_zones(
     x0, y0, w_box, h_box = word_bbox[:4]
     n_letters = len(expected_text)
 
+    ctc_spans = (
+        ctc_forced_align(
+            probs=ctc_probs,
+            target_text=expected_text,
+            effective_width_ratio=effective_width_ratio,
+        )
+        if ctc_probs is not None
+        else None
+    )
+
+    if ctc_spans is not None:
+        fracs = [0.0] + [s["x_end_frac"] for s in ctc_spans]
+        peak_ts: List[Optional[int]] = [s["peak_t"] for s in ctc_spans]
+        confidences: List[float] = [float(s["confidence"]) for s in ctc_spans]
+    else:
+        weights = [char_width_prior(ch) for ch in expected_text]
+        total_w = max(1e-6, sum(weights))
+        fracs = [0.0]
+        acc = 0.0
+        for w_val in weights:
+            acc += w_val
+            fracs.append(acc / total_w)
+        peak_ts = [None] * n_letters
+        confidences = [0.92] * n_letters
+
     if binary_crop is None or binary_crop.size == 0 or cv2.countNonZero(binary_crop) == 0:
-        # Fallback to uniform horizontal partitioning across word bbox
-        char_w = w_box / float(n_letters)
         zones: List[LetterZone] = []
         for i, char in enumerate(expected_text):
-            x_min = int(round(x0 + i * char_w))
-            x_max = int(round(x0 + (i + 1) * char_w))
+            x_min = int(round(x0 + fracs[i] * w_box))
+            x_max = int(round(x0 + fracs[i + 1] * w_box))
             zones.append(
                 LetterZone(
                     char=char,
                     bbox=[x_min, y0, max(1, x_max - x_min), h_box],
-                    confidence=0.90,
+                    confidence=confidences[i] if ctc_spans is not None else 0.90,
+                    peak_t=peak_ts[i],
                 )
             )
         return zones
@@ -263,27 +301,27 @@ def segment_word_letter_zones(
         kernel_size += 1
     smoothed = cv2.GaussianBlur(proj.reshape(1, -1), (kernel_size, 1), 0).flatten()
 
-    # 3. Proportionally partition word span and snap boundaries to local projection minima (valleys)
-    initial_char_w = span / float(n_letters)
+    # 3. Map target fractions (CTC or width priors) into [x_start, x_end] and snap to valleys
     boundaries = [x_start]
+    snap_ratio = 0.15 if ctc_spans is not None else 0.25
+    min_step = max(3, int(span * 0.03))
 
-    curr_x = x_start
     for i in range(n_letters - 1):
-        target_split = curr_x + initial_char_w
-        search_radius = int(initial_char_w * 0.30)
-        search_start = max(curr_x + 5, int(target_split - search_radius))
-        search_end = min(w_crop - 1, int(target_split + search_radius))
+        target_split = x_start + fracs[i + 1] * span
+        approx_letter_w = (fracs[i + 2] - fracs[i]) * 0.5 * span
+        search_radius = max(2, int(approx_letter_w * snap_ratio))
+        remaining_needed = (n_letters - 1 - i) * min_step
+        search_start = max(boundaries[-1] + min_step, int(target_split - search_radius))
+        search_end = min(x_end - remaining_needed, int(target_split + search_radius))
 
         if search_end > search_start:
-            local_min_offset = int(np.argmin(smoothed[search_start:search_end]))
-            snapped_split = search_start + local_min_offset
+            snapped_split = _snap_split_to_valley(smoothed, target_split, search_start, search_end)
         else:
-            snapped_split = int(round(target_split))
+            snapped_split = max(boundaries[-1] + 1, min(x_end - 1, int(round(target_split))))
 
         boundaries.append(snapped_split)
-        curr_x = snapped_split
 
-    boundaries.append(x_end)
+    boundaries.append(max(boundaries[-1] + 1, x_end))
 
     # 4. Construct LetterZone objects in absolute canvas coordinates
     zones: List[LetterZone] = []
@@ -298,7 +336,8 @@ def segment_word_letter_zones(
             LetterZone(
                 char=char,
                 bbox=[canvas_x, y0, canvas_w, h_box],
-                confidence=0.92,
+                confidence=confidences[i],
+                peak_t=peak_ts[i],
             )
         )
 

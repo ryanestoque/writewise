@@ -14,13 +14,14 @@ from app.api.submission_lifecycle import lifecycle_rpc
 from app.core.config import settings
 from app.core.image_hardening import validate_and_harden_image
 from app.core.supabase import supabase_client
+from app.cv.alignment import align_words_to_targets
 from app.cv.pipeline import run_cv_pipeline
 from app.cv.quality_gate import QualityGateRejection
 from app.cv.segmentation import PostSegmentationRejection
 from app.cv.tracing import segment_word_letter_zones
 from app.diagnostic.engine import generate_diagnostic_overlay
 from app.ml.exceptions import ModelInferenceError
-from app.ml.htr import predict_word_text, verify_target_text
+from app.ml.htr import predict_word_with_probs, verify_target_text
 from app.ml.inference import run_letter_formation_inference
 from app.scoring import get_score_provider
 
@@ -113,6 +114,145 @@ def _delete_submission_artifacts(submissions: list[dict[str, Any]], actor_id: st
         ) from exc
 
     return deleted_ids
+
+
+def _annotate_raw_output_words(
+    raw_output: dict[str, Any],
+    target_text: str,
+    ml_result: Any,
+    binary_crops: list[Any],
+    word_transcriptions: list[str],
+    word_ctc_probs: list[Any],
+    word_width_ratios: list[float],
+) -> list[dict[str, Any]]:
+    """Attach CNN scores, aligned target words, casing notes, and letter zones to raw_output."""
+    target_words = target_text.split() if target_text else []
+    word_bboxes = [
+        word["bbox"]
+        for line in raw_output.get("lines", [])
+        for word in line.get("words", [])
+        if word.get("bbox")
+    ]
+    total_word_entries = sum(len(line.get("words", [])) for line in raw_output.get("lines", []))
+    alignments = (
+        align_words_to_targets(
+            word_bboxes=word_bboxes,
+            target_words=target_words,
+            transcriptions=word_transcriptions if word_transcriptions else None,
+        )
+        if target_words and len(word_bboxes) == total_word_entries
+        else []
+    )
+
+    casing_mismatches: list[dict[str, Any]] = []
+    crop_idx = 0
+    for line in raw_output.get("lines", []):
+        for word in line.get("words", []):
+            if ml_result and crop_idx < len(ml_result.word_scores):
+                ws = ml_result.word_scores[crop_idx]
+                word["letter_formation_score"] = round(ws.letter_formation_score, 2)
+                word["saliency_polygons"] = ws.saliency_polygons
+            else:
+                word["letter_formation_score"] = None
+                word["saliency_polygons"] = []
+
+            alignment = alignments[crop_idx] if crop_idx < len(alignments) else None
+            if alignment is not None:
+                word["alignment_status"] = alignment.match_type
+                expected_word_text = (
+                    alignment.target_word if alignment.match_type == "matched" else None
+                )
+            elif target_words:
+                expected_word_text = (
+                    target_words[crop_idx] if crop_idx < len(target_words) else None
+                )
+            elif crop_idx < len(word_transcriptions):
+                expected_word_text = word_transcriptions[crop_idx]
+            else:
+                expected_word_text = None
+
+            if crop_idx < len(word_transcriptions):
+                transcribed = word_transcriptions[crop_idx]
+                word["transcription"] = transcribed
+                if expected_word_text:
+                    is_case_diff = (
+                        transcribed != expected_word_text
+                        and transcribed.lower() == expected_word_text.lower()
+                    )
+                    is_initial_cap_diff = (
+                        len(transcribed) > 0
+                        and len(expected_word_text) > 0
+                        and expected_word_text[0].isupper()
+                        and transcribed[0].islower()
+                        and expected_word_text[0].lower() == transcribed[0].lower()
+                    )
+                    if is_case_diff:
+                        casing_note = (
+                            f"Target text expects '{expected_word_text}', "
+                            f"but recognized '{transcribed}'."
+                        )
+                        word["casing_note"] = casing_note
+                        casing_mismatches.append(
+                            {
+                                "word_index": crop_idx,
+                                "expected": expected_word_text,
+                                "detected": transcribed,
+                                "note": casing_note,
+                            }
+                        )
+                    elif is_initial_cap_diff:
+                        exp_char = expected_word_text[0]
+                        det_char = transcribed[0]
+                        casing_note = (
+                            f"Expected capital '{exp_char}' in '{expected_word_text}', "
+                            f"but recognized lowercase '{det_char}'."
+                        )
+                        word["casing_note"] = casing_note
+                        casing_mismatches.append(
+                            {
+                                "word_index": crop_idx,
+                                "expected": expected_word_text,
+                                "detected": transcribed,
+                                "note": casing_note,
+                            }
+                        )
+
+            binary_crop = (
+                binary_crops[crop_idx] if binary_crops and crop_idx < len(binary_crops) else None
+            )
+            ctc_probs = (
+                word_ctc_probs[crop_idx]
+                if word_ctc_probs and crop_idx < len(word_ctc_probs)
+                else None
+            )
+            width_ratio = (
+                word_width_ratios[crop_idx]
+                if word_width_ratios and crop_idx < len(word_width_ratios)
+                else 1.0
+            )
+            if expected_word_text and word.get("bbox"):
+                zones = segment_word_letter_zones(
+                    binary_crop=binary_crop,
+                    word_bbox=word["bbox"],
+                    expected_text=expected_word_text,
+                    ctc_probs=ctc_probs,
+                    effective_width_ratio=width_ratio,
+                )
+                word["letter_zones"] = [
+                    {
+                        "char": z.char,
+                        "bbox": z.bbox,
+                        "confidence": z.confidence,
+                        "peak_t": z.peak_t,
+                    }
+                    for z in zones
+                ]
+            else:
+                word["letter_zones"] = []
+
+            crop_idx += 1
+
+    return casing_mismatches
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=SubmissionCreateResponse)
@@ -275,21 +415,23 @@ async def create_submission(
             },
         }
 
-    # 6b. Run HTR text verification against target prompt
+    # 6b. Run HTR text verification against target prompt (single pass with CTC probs)
     htr_detected_text: str | None = None
     htr_similarity: float | None = None
     word_transcriptions: list[str] = []
+    word_ctc_probs: list[Any] = []
+    word_width_ratios: list[float] = []
 
     if pipeline_result and pipeline_result.word_crops:
         has_masks = len(pipeline_result.binary_crops) == len(pipeline_result.word_crops)
-        masks = pipeline_result.binary_crops if has_masks else None
-        if masks:
-            word_transcriptions = [
-                predict_word_text(crop, binary_mask=mask)
-                for crop, mask in zip(pipeline_result.word_crops, masks)
-            ]
-        else:
-            word_transcriptions = [predict_word_text(crop) for crop in pipeline_result.word_crops]
+        masks = (
+            pipeline_result.binary_crops if has_masks else [None] * len(pipeline_result.word_crops)
+        )
+        for crop, mask in zip(pipeline_result.word_crops, masks):
+            text, probs, width_ratio = predict_word_with_probs(crop, binary_mask=mask)
+            word_transcriptions.append(text)
+            word_ctc_probs.append(probs)
+            word_width_ratios.append(width_ratio)
         htr_detected_text = " ".join(w for w in word_transcriptions if w)
 
     if rejection and rejection["code"] == "SEGMENTATION_COUNT_MISMATCH" and htr_detected_text:
@@ -301,6 +443,7 @@ async def create_submission(
             target_text=target_text,
             binary_masks=pipeline_result.binary_crops if pipeline_result.binary_crops else None,
             similarity_threshold=0.65,
+            detected_words=word_transcriptions,
         )
         htr_detected_text = detected_text
         htr_similarity = round(similarity, 3)
@@ -407,100 +550,15 @@ async def create_submission(
     aggregate = measurement_data.aggregate
     raw_output = measurement_data.to_dict()
 
-    # Attach per-word scores, HTR transcriptions, and letter_zones to lines/words in raw_output
-    # and add letter_formation to aggregate in raw_output (ML_PIPELINE §11)
-    target_words = target_text.split() if target_text else []
-    casing_mismatches: list[dict[str, Any]] = []
-    crop_idx = 0
-    for line in raw_output.get("lines", []):
-        for word in line.get("words", []):
-            if crop_idx < len(ml_result.word_scores):
-                ws = ml_result.word_scores[crop_idx]
-                word["letter_formation_score"] = round(ws.letter_formation_score, 2)
-                word["saliency_polygons"] = ws.saliency_polygons
-            else:
-                word["letter_formation_score"] = None
-                word["saliency_polygons"] = []
-
-            expected_word_text = None
-            if crop_idx < len(target_words):
-                expected_word_text = target_words[crop_idx]
-            elif crop_idx < len(word_transcriptions):
-                expected_word_text = word_transcriptions[crop_idx]
-
-            if crop_idx < len(word_transcriptions):
-                transcribed = word_transcriptions[crop_idx]
-                word["transcription"] = transcribed
-                if expected_word_text:
-                    is_case_diff = (
-                        transcribed != expected_word_text
-                        and transcribed.lower() == expected_word_text.lower()
-                    )
-                    is_initial_cap_diff = (
-                        len(transcribed) > 0
-                        and len(expected_word_text) > 0
-                        and expected_word_text[0].isupper()
-                        and transcribed[0].islower()
-                        and expected_word_text[0].lower() == transcribed[0].lower()
-                    )
-                    if is_case_diff:
-                        casing_note = (
-                            f"Target text expects '{expected_word_text}', "
-                            f"but recognized '{transcribed}'."
-                        )
-                        word["casing_note"] = casing_note
-                        casing_mismatches.append(
-                            {
-                                "word_index": crop_idx,
-                                "expected": expected_word_text,
-                                "detected": transcribed,
-                                "note": casing_note,
-                            }
-                        )
-                    elif is_initial_cap_diff:
-                        exp_char = expected_word_text[0]
-                        det_char = transcribed[0]
-                        casing_note = (
-                            f"Expected capital '{exp_char}' in '{expected_word_text}', "
-                            f"but recognized lowercase '{det_char}'."
-                        )
-                        word["casing_note"] = casing_note
-                        casing_mismatches.append(
-                            {
-                                "word_index": crop_idx,
-                                "expected": expected_word_text,
-                                "detected": transcribed,
-                                "note": casing_note,
-                            }
-                        )
-
-            # Generate letter zones for letter-level tracing overlay
-            binary_crop = (
-                pipeline_result.binary_crops[crop_idx]
-                if pipeline_result
-                and pipeline_result.binary_crops
-                and crop_idx < len(pipeline_result.binary_crops)
-                else None
-            )
-            if expected_word_text and word.get("bbox"):
-                zones = segment_word_letter_zones(
-                    binary_crop=binary_crop,
-                    word_bbox=word["bbox"],
-                    expected_text=expected_word_text,
-                )
-                word["letter_zones"] = [
-                    {
-                        "char": z.char,
-                        "bbox": z.bbox,
-                        "confidence": z.confidence,
-                        "peak_t": z.peak_t,
-                    }
-                    for z in zones
-                ]
-            else:
-                word["letter_zones"] = []
-
-            crop_idx += 1
+    casing_mismatches = _annotate_raw_output_words(
+        raw_output=raw_output,
+        target_text=target_text,
+        ml_result=ml_result,
+        binary_crops=pipeline_result.binary_crops or [],
+        word_transcriptions=word_transcriptions,
+        word_ctc_probs=word_ctc_probs,
+        word_width_ratios=word_width_ratios,
+    )
 
     if htr_detected_text:
         raw_output["detected_text"] = htr_detected_text

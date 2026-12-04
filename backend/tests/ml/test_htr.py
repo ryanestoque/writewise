@@ -152,3 +152,58 @@ class TestVerifyTargetText:
         assert levenshtein_similarity("Saara Eliana Ibaq", "Saara Eliana Ibag") >= 0.65
         # Severe garble -> < 0.65
         assert levenshtein_similarity("baoria Eliarar Sloagy", "Saara Eliana Ibag") < 0.65
+
+
+class TestCTCForcedAlignment:
+    """Tests for CTC forced alignment and single-pass prob prediction."""
+
+    def test_ctc_forced_align_extracts_non_uniform_letter_spans(self):
+        from app.ml.htr import ctc_forced_align
+
+        vocab = ["[UNK]", "t", "h", "e", "m", "i"]
+        # 20 timesteps, 6 vocab tokens + 1 blank (idx 6)
+        # Wide 'm' (6 frames), narrow 'i' (2 frames), medium 't' (4 frames) -> target "mit"
+        probs = np.full((20, 7), 0.01, dtype=np.float32)
+        # Padding region on right (last 4 frames are blank because effective_width_ratio = 0.8)
+        probs[0:7, 4] = 0.90  # 'm' across frames 0..6
+        probs[7:9, 6] = 0.90  # blank
+        probs[9:11, 5] = 0.90  # 'i' across frames 9..10
+        probs[11:12, 6] = 0.90  # blank
+        probs[12:16, 1] = 0.90  # 't' across frames 12..15
+        probs[16:20, 6] = 0.90  # right padding blanks
+
+        aligned = ctc_forced_align(
+            probs=probs,
+            target_text="mit",
+            vocabulary=vocab,
+            effective_width_ratio=0.8,
+        )
+        assert aligned is not None
+        assert len(aligned) == 3
+        assert [a["char"] for a in aligned] == ["m", "i", "t"]
+
+        # Fractions must be monotonic, cover [0, 1], and reflect 'm' > 't' > 'i'
+        spans = [a["x_end_frac"] - a["x_start_frac"] for a in aligned]
+        assert aligned[0]["x_start_frac"] == pytest.approx(0.0)
+        assert aligned[-1]["x_end_frac"] == pytest.approx(1.0)
+        assert spans[0] > spans[2] > spans[1]
+        assert aligned[0]["peak_t"] in range(0, 7)
+        assert aligned[1]["peak_t"] in range(9, 11)
+        assert aligned[2]["peak_t"] in range(12, 16)
+        assert all(a["confidence"] >= 0.8 for a in aligned)
+
+    def test_ctc_forced_align_returns_none_when_sequence_too_short(self):
+        from app.ml.htr import ctc_forced_align
+
+        vocab = ["[UNK]", "a", "b", "c", "d"]
+        probs = np.full((2, 6), 0.1, dtype=np.float32)
+        assert ctc_forced_align(probs, "abcd", vocab, effective_width_ratio=1.0) is None
+
+    def test_predict_word_with_probs_stub_returns_empty_and_none(self):
+        from app.ml.htr import predict_word_with_probs
+
+        crop = _make_fake_crop(100, 40)
+        text, probs, ratio = predict_word_with_probs(crop)
+        assert text == ""
+        assert probs is None
+        assert 0.0 < ratio <= 1.0

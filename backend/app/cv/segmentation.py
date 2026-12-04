@@ -248,6 +248,229 @@ def _find_ink_runs(
     return runs
 
 
+def _is_descender_bleed_from_above(
+    deskew_binary: np.ndarray,
+    bbox_x: int,
+    bbox_y: int,
+    bbox_w: int,
+    bbox_h: int,
+    prev_mid_y: int,
+    prev_base_y: int,
+    curr_top_y: int,
+    curr_mid_y: int,
+    curr_base_y: int,
+    unit_height: float,
+) -> bool:
+    """Return True if >= 70% of candidate word ink connects across prev_base_y to row i-1."""
+    img_h, img_w = deskew_binary.shape[:2]
+    pad_x = max(8, int(0.25 * unit_height))
+    sx1 = max(0, bbox_x - pad_x)
+    sx2 = min(img_w, bbox_x + bbox_w + pad_x)
+    sy1 = max(0, prev_mid_y)
+    sy2 = min(img_h, max(bbox_y + bbox_h, curr_base_y + int(0.10 * unit_height)))
+    if sy2 <= sy1 or sx2 <= sx1 or prev_base_y <= sy1:
+        return False
+
+    slice_bin = (deskew_binary[sy1:sy2, sx1:sx2] > 0).astype(np.uint8) * 255
+
+    # Suppress horizontal ruling lines while preserving vertical/diagonal stroke bridges
+    line_half = max(2, int(0.05 * unit_height))
+    bridge_reach = line_half + max(4, int(0.06 * unit_height))
+    sh, sw = slice_bin.shape
+    for gy in (prev_base_y, curr_top_y, curr_mid_y, curr_base_y):
+        ry = gy - sy1
+        if ry + line_half < 0 or ry - line_half >= sh:
+            continue
+        by1 = max(0, ry - line_half)
+        by2 = min(sh, ry + line_half + 1)
+        above_y1 = max(0, ry - bridge_reach)
+        above_y2 = max(0, ry - line_half)
+        below_y1 = min(sh, ry + line_half + 1)
+        below_y2 = min(sh, ry + bridge_reach + 1)
+
+        if above_y2 > above_y1 and below_y2 > below_y1:
+            has_above = np.any(slice_bin[above_y1:above_y2, :] > 0, axis=0)
+            has_below = np.any(slice_bin[below_y1:below_y2, :] > 0, axis=0)
+            # Dilate bridge columns by 2px horizontally to tolerate slanted strokes
+            bridge_mask = (has_above & has_below).astype(np.uint8)[None, :]
+            bridge = cv2.dilate(bridge_mask, np.ones((1, 5), np.uint8))[0] > 0
+            slice_bin[by1:by2, ~bridge] = 0
+        else:
+            slice_bin[by1:by2, :] = 0
+
+    n_cc, labels, _, _ = cv2.connectedComponentsWithStats(slice_bin)
+    if n_cc <= 1:
+        return False
+
+    # Labels present inside line i-1's core zone (above prev_base_y)
+    prev_core_end = max(1, (prev_base_y - sy1) - max(2, int(0.05 * unit_height)))
+    above_labels = set(np.unique(labels[:prev_core_end, :])) - {0}
+    if not above_labels:
+        return False
+
+    # Candidate word mask in slice coordinates
+    cy1 = max(0, bbox_y - sy1)
+    cy2 = min(sh, bbox_y + bbox_h - sy1)
+    cx1 = max(0, bbox_x - sx1)
+    cx2 = min(sw, bbox_x + bbox_w - sx1)
+    cand_labels = labels[cy1:cy2, cx1:cx2]
+    cand_ink = cand_labels > 0
+    total_cand_ink = int(np.sum(cand_ink))
+    if total_cand_ink == 0:
+        return False
+
+    connected_ink = int(np.sum(np.isin(cand_labels, list(above_labels))))
+    return (connected_ink / total_cand_ink) >= 0.70
+
+
+def _make_word_from_span(
+    proj_mask: np.ndarray,
+    deskew: DeskewResult,
+    band_top: int,
+    band_bottom: int,
+    top_y: int,
+    mid_y: int,
+    base_y: int,
+    x_start: int,
+    x_end: int,
+    word_index: int,
+    unit_height: float,
+    img_w: int,
+    img_h: int,
+    v_margin_mask: np.ndarray | None = None,
+) -> Optional[WordSegment]:
+    """Build a filtered WordSegment for a horizontal span [x_start, x_end) on a line."""
+    word_ink = proj_mask[:, x_start:x_end]
+    ys, xs = np.where(word_ink > 0)
+    if len(xs) == 0:
+        return None
+
+    bbox_x = int(x_start + np.min(xs))
+    bbox_y = int(band_top + np.min(ys))
+    bbox_w = int(np.max(xs) - np.min(xs) + 1)
+    bbox_h = int(np.max(ys) - np.min(ys) + 1)
+    ink_pixel_count = len(xs)
+
+    if bbox_w > int(img_w * 0.85) or (bbox_w / max(1, bbox_h) > 12.0):
+        return None
+
+    min_w = max(10, int(0.12 * unit_height))
+    min_h = max(8, int(0.10 * unit_height))
+    min_area = max(20, int(0.06 * (unit_height**2)))
+    if bbox_w < min_w or bbox_h < min_h or ink_pixel_count < min_area:
+        return None
+
+    core_y1 = max(0, mid_y - band_top - int(0.05 * unit_height))
+    core_y2 = min(proj_mask.shape[0], base_y - band_top + int(0.05 * unit_height))
+    if core_y2 > core_y1:
+        if np.sum(word_ink[core_y1:core_y2, :] > 0) < max(12, int(0.03 * (unit_height**2))):
+            return None
+
+    bbox_x = max(0, min(img_w - 1, bbox_x))
+    bbox_y = max(0, min(img_h - 1, bbox_y))
+    bbox_w = max(1, min(img_w - bbox_x, bbox_w))
+    bbox_h = max(1, min(img_h - bbox_y, bbox_h))
+
+    gray_crop = deskew.gray[bbox_y : bbox_y + bbox_h, bbox_x : bbox_x + bbox_w]
+    binary_crop = deskew.binary[bbox_y : bbox_y + bbox_h, bbox_x : bbox_x + bbox_w]
+
+    # Recompute intra-word gaps within this span
+    ink_threshold = max(3, int(0.05 * unit_height))
+    min_run_width = max(2, int(0.04 * unit_height))
+    sub_proj = np.sum(proj_mask[:, bbox_x : bbox_x + bbox_w] > 0, axis=0)
+    sub_runs = _find_ink_runs(sub_proj, ink_threshold=ink_threshold, min_run_width=min_run_width)
+    raw_intra = [sub_runs[idx + 1][0] - sub_runs[idx][1] for idx in range(len(sub_runs) - 1)]
+    norm_intra = [round(g / unit_height, 3) for g in raw_intra]
+
+    return WordSegment(
+        word_index=word_index,
+        bbox=(bbox_x, bbox_y, bbox_w, bbox_h),
+        gray_crop=gray_crop,
+        binary_crop=binary_crop,
+        intra_word_gaps=norm_intra,
+        raw_intra_word_gaps=raw_intra,
+    )
+
+
+def _find_best_tight_split_x(
+    proj_mask: np.ndarray,
+    word: WordSegment,
+    unit_height: float,
+    median_word_w: float,
+    num_total_words: int,
+) -> Optional[Tuple[int, float]]:
+    """Find an interior gap or deep valley inside an abnormally wide word to split merged words.
+
+    Returns (split_x_canvas, score) or None.
+    """
+    bx, _, bw, _ = word.bbox
+    if num_total_words >= 2:
+        min_candidate_w = max(2.2 * unit_height, 1.45 * median_word_w)
+    else:
+        min_candidate_w = 3.2 * unit_height
+
+    if bw < min_candidate_w:
+        return None
+
+    ink_threshold = max(3, int(0.05 * unit_height))
+    min_run_width = max(2, int(0.04 * unit_height))
+    min_side_w = max(16, int(0.45 * unit_height))
+
+    sub_proj = np.sum(proj_mask[:, bx : bx + bw] > 0, axis=0)
+    runs = _find_ink_runs(sub_proj, ink_threshold=ink_threshold, min_run_width=min_run_width)
+
+    # Pass A: clear gaps (proj <= ink_threshold) inside [min_side_w .. bw - min_side_w]
+    interior_gaps: List[Tuple[int, int, int]] = []
+    all_non_fissure: List[int] = []
+    min_fissure = max(3, int(0.05 * unit_height))
+    for idx in range(len(runs) - 1):
+        g_start = runs[idx][1]
+        g_end = runs[idx + 1][0]
+        g_w = g_end - g_start
+        if g_w >= min_fissure:
+            all_non_fissure.append(g_w)
+        if g_start >= min_side_w and (bw - g_end) >= min_side_w:
+            interior_gaps.append((g_start, g_end, g_w))
+
+    min_tight_gap = max(14, int(0.20 * unit_height))
+    if interior_gaps:
+        widest = max(interior_gaps, key=lambda g: g[2])
+        others = [g for g in all_non_fissure if g != widest[2]]
+        # Keep duplicate widest widths if multiple equal gaps exist
+        if all_non_fissure.count(widest[2]) > 1:
+            others.append(widest[2])
+        med_other = float(np.median(others)) if others else 0.0
+        if widest[2] >= min_tight_gap and (med_other <= 0 or widest[2] >= 2.0 * med_other):
+            split_x = bx + (widest[0] + widest[1]) // 2
+            return split_x, widest[2] / unit_height
+
+    # Pass B: low-ink valleys (e.g. a thin cursive exit tail touching the next word)
+    if num_total_words >= 2 and bw < max(2.6 * unit_height, 1.55 * median_word_w):
+        return None
+
+    valley_thresh = max(ink_threshold + 2, int(0.08 * unit_height))
+    valley_runs = _find_ink_runs(
+        (sub_proj <= valley_thresh).astype(np.int32) * 2,
+        ink_threshold=1,
+        min_run_width=max(4, int(0.05 * unit_height)),
+    )
+    interior_valleys = [
+        (vs, ve, ve - vs) for vs, ve in valley_runs if vs >= min_side_w and (bw - ve) >= min_side_w
+    ]
+    if not interior_valleys:
+        return None
+
+    widest_v = max(interior_valleys, key=lambda v: v[2])
+    other_vs = [ve - vs for vs, ve in valley_runs if (vs, ve, ve - vs) != widest_v]
+    med_v = float(np.median(other_vs)) if other_vs else 0.0
+    min_valley_w = max(14, int(0.22 * unit_height))
+    if widest_v[2] >= min_valley_w and (med_v <= 0 or widest_v[2] >= 2.0 * med_v):
+        split_x = bx + (widest_v[0] + widest_v[1]) // 2
+        return split_x, (widest_v[2] / unit_height) * 0.8
+
+    return None
+
+
 def segment_lines_and_words(
     deskew: DeskewResult,
     expected_word_count: Optional[int] = None,
@@ -313,6 +536,7 @@ def segment_lines_and_words(
             )
 
     line_segments: List[LineSegment] = []
+    line_proj_masks: dict[int, np.ndarray] = {}
     total_words = 0
 
     # Detect and mask vertical margin lines (common on notebook/worksheet pages)
@@ -608,6 +832,22 @@ def segment_lines_and_words(
                 ):
                     return None
 
+            # 6c. Reject deep descenders physically connected across prev_base_y to row i-1
+            if i > 0 and _is_descender_bleed_from_above(
+                deskew_binary=deskew.binary,
+                bbox_x=bbox_x,
+                bbox_y=bbox_y,
+                bbox_w=bbox_w,
+                bbox_h=bbox_h,
+                prev_mid_y=deskew.midline_y[i - 1],
+                prev_base_y=deskew.baseline_y[i - 1],
+                curr_top_y=top_y,
+                curr_mid_y=mid_y,
+                curr_base_y=base_y,
+                unit_height=unit_height,
+            ):
+                return None
+
             # Safe boundary clamping
             bbox_x = max(0, min(img_w - 1, bbox_x))
             bbox_y = max(0, min(img_h - 1, bbox_y))
@@ -677,7 +917,97 @@ def segment_lines_and_words(
                 intra_word_gaps=line_all_intra_gaps,
             )
         )
+        line_proj_masks[i] = proj_mask
         total_words += len(words_in_line)
+
+    # §5.2c Secondary tight-word split pass when expected_word_count indicates merged words
+    if expected_word_count is not None and 0 < total_words < expected_word_count:
+        while total_words < expected_word_count:
+            all_widths = [w.bbox[2] for seg in line_segments for w in seg.words]
+            if not all_widths:
+                break
+            median_w = float(np.median(all_widths))
+            best_candidate: Optional[Tuple[LineSegment, int, int, float]] = None
+
+            for seg in line_segments:
+                pm = line_proj_masks.get(seg.line_index)
+                if pm is None:
+                    continue
+                u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
+                for w_idx, w_seg in enumerate(seg.words):
+                    found = _find_best_tight_split_x(
+                        proj_mask=pm,
+                        word=w_seg,
+                        unit_height=u_h,
+                        median_word_w=median_w,
+                        num_total_words=total_words,
+                    )
+                    if found is not None:
+                        split_x, score = found
+                        if best_candidate is None or score > best_candidate[3]:
+                            best_candidate = (seg, w_idx, split_x, score)
+
+            if best_candidate is None:
+                break
+
+            target_seg, w_idx, split_x, _ = best_candidate
+            pm = line_proj_masks[target_seg.line_index]
+            u_h = max(1.0, float(target_seg.baseline_y - target_seg.midline_y))
+            orig_word = target_seg.words[w_idx]
+            ox, _, ow, _ = orig_word.bbox
+            left_word = _make_word_from_span(
+                proj_mask=pm,
+                deskew=deskew,
+                band_top=target_seg.row_band[0],
+                band_bottom=target_seg.row_band[1],
+                top_y=target_seg.topline_y,
+                mid_y=target_seg.midline_y,
+                base_y=target_seg.baseline_y,
+                x_start=ox,
+                x_end=split_x,
+                word_index=orig_word.word_index,
+                unit_height=u_h,
+                img_w=img_w,
+                img_h=img_h,
+            )
+            right_word = _make_word_from_span(
+                proj_mask=pm,
+                deskew=deskew,
+                band_top=target_seg.row_band[0],
+                band_bottom=target_seg.row_band[1],
+                top_y=target_seg.topline_y,
+                mid_y=target_seg.midline_y,
+                base_y=target_seg.baseline_y,
+                x_start=split_x,
+                x_end=ox + ow,
+                word_index=orig_word.word_index + 1,
+                unit_height=u_h,
+                img_w=img_w,
+                img_h=img_h,
+            )
+            if left_word is None or right_word is None:
+                break
+
+            target_seg.words[w_idx : w_idx + 1] = [left_word, right_word]
+            target_seg.raw_word_gaps = [
+                max(
+                    0,
+                    target_seg.words[k + 1].bbox[0]
+                    - (target_seg.words[k].bbox[0] + target_seg.words[k].bbox[2]),
+                )
+                for k in range(len(target_seg.words) - 1)
+            ]
+            target_seg.word_gaps = [round(g / u_h, 3) for g in target_seg.raw_word_gaps]
+            target_seg.intra_word_gaps = [
+                ig for w_item in target_seg.words for ig in w_item.intra_word_gaps
+            ]
+
+            running_idx = 0
+            for seg in line_segments:
+                for w_item in seg.words:
+                    w_item.word_index = running_idx
+                    running_idx += 1
+            total_words = running_idx
 
     # §5.2b Off-guidelines placement check:
     # If guidelines exist but insufficient words were found inside them, check whether handwriting

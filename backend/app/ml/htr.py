@@ -166,34 +166,13 @@ def suppress_notebook_rulings(
     return gray
 
 
-def preprocess_word_crop_htr(
+def _preprocess_word_crop_htr_with_ratio(
     crop: np.ndarray,
     binary_mask: Optional[np.ndarray] = None,
     target_width: int = HTR_IMAGE_WIDTH,
     target_height: int = HTR_IMAGE_HEIGHT,
-) -> np.ndarray:
-    """Preprocess a single word crop for SimpleHTR inference.
-
-    Resizes with aspect-ratio preservation to height 32, pads width to 128 with white (255),
-    and normalizes to [0, 1].
-
-    Parameters
-    ----------
-    crop : np.ndarray
-        Grayscale or binary crop.
-    binary_mask : Optional[np.ndarray], default=None
-        Optional binary mask (ink > 0) to isolate handwriting strokes and eliminate
-        horizontal notebook ruling lines and paper shadows.
-    target_width : int, default=128
-        Target image width.
-    target_height : int, default=32
-        Target image height.
-
-    Returns
-    -------
-    np.ndarray
-        Preprocessed image of shape (target_width, target_height, 1) normalized to float32.
-    """
+) -> Tuple[np.ndarray, float]:
+    """Preprocess a single word crop for SimpleHTR and return (tensor, effective_width_ratio)."""
     # 0. Suppress notebook ruling lines before thresholding and aspect-ratio scaling
     crop = suppress_notebook_rulings(crop, binary_mask=binary_mask)
 
@@ -202,7 +181,7 @@ def preprocess_word_crop_htr(
 
     h, w = crop.shape[:2]
     if h == 0 or w == 0:
-        return np.ones((target_width, target_height, 1), dtype=np.float32)
+        return np.ones((target_width, target_height, 1), dtype=np.float32), 1.0
 
     # If binary mask is provided (where ink > 0), isolate ink strokes on white background
     # to prevent blue/red notebook lines from creating solid black bars after Otsu
@@ -219,7 +198,7 @@ def preprocess_word_crop_htr(
 
     # Scale to target height preserving aspect ratio
     scale = target_height / max(h, 1)
-    new_w = min(int(w * scale), target_width)
+    new_w = max(1, min(int(w * scale), target_width))
     resized = cv2.resize(crop, (new_w, target_height), interpolation=cv2.INTER_AREA)
 
     # Pad width to target_width with 255 (white background)
@@ -230,7 +209,28 @@ def preprocess_word_crop_htr(
     transposed = np.transpose(padded, (1, 0))
     normalized = transposed.astype(np.float32) / 255.0
 
-    return np.expand_dims(normalized, axis=-1)
+    effective_ratio = float(new_w) / float(max(1, target_width))
+    return np.expand_dims(normalized, axis=-1), effective_ratio
+
+
+def preprocess_word_crop_htr(
+    crop: np.ndarray,
+    binary_mask: Optional[np.ndarray] = None,
+    target_width: int = HTR_IMAGE_WIDTH,
+    target_height: int = HTR_IMAGE_HEIGHT,
+) -> np.ndarray:
+    """Preprocess a single word crop for SimpleHTR inference.
+
+    Resizes with aspect-ratio preservation to height 32, pads width to 128 with white (255),
+    and normalizes to [0, 1].
+    """
+    processed, _ = _preprocess_word_crop_htr_with_ratio(
+        crop,
+        binary_mask=binary_mask,
+        target_width=target_width,
+        target_height=target_height,
+    )
+    return processed
 
 
 def ctc_greedy_decode(probs: np.ndarray, vocabulary: list[str]) -> str:
@@ -265,38 +265,155 @@ def ctc_greedy_decode(probs: np.ndarray, vocabulary: list[str]) -> str:
     return "".join(chars).strip()
 
 
+def predict_word_with_probs(
+    crop: np.ndarray,
+    binary_mask: Optional[np.ndarray] = None,
+    vocabulary: Optional[list[str]] = None,
+) -> Tuple[str, Optional[np.ndarray], float]:
+    """Transcribe a single word crop and also return CTC probabilities and width ratio.
+
+    Returns
+    -------
+    Tuple[str, Optional[np.ndarray], float]
+        (transcribed_text, ctc_probs_or_None_in_stub, effective_width_ratio)
+    """
+    vocab = vocabulary or _vocabulary
+    processed, effective_ratio = _preprocess_word_crop_htr_with_ratio(crop, binary_mask=binary_mask)
+
+    if is_htr_stub_mode() or _htr_model is None:
+        return "", None, effective_ratio
+
+    batch_input = np.expand_dims(processed, axis=0)
+    preds = _htr_model.predict(batch_input, verbose=0)[0]
+    text = ctc_greedy_decode(preds, vocab)
+    return text, preds, effective_ratio
+
+
+def ctc_forced_align(
+    probs: np.ndarray,
+    target_text: str,
+    vocabulary: Optional[list[str]] = None,
+    effective_width_ratio: float = 1.0,
+) -> Optional[list[dict[str, Any]]]:
+    """Run CTC Viterbi forced alignment of target_text onto softmax probabilities.
+
+    Returns per-character normalized horizontal spans ``x_start_frac`` / ``x_end_frac``
+    within the active (unpadded) word crop width, plus ``peak_t`` and ``confidence``.
+    """
+    if probs is None or probs.ndim != 2 or not target_text:
+        return None
+
+    vocab = vocabulary or _vocabulary
+    T, num_classes = probs.shape
+    blank_idx = num_classes - 1
+    vocab_lookup = {tok: idx for idx, tok in enumerate(vocab)}
+
+    target_indices: list[int] = []
+    for ch in target_text:
+        if ch in vocab_lookup:
+            target_indices.append(vocab_lookup[ch])
+        elif ch.lower() in vocab_lookup:
+            target_indices.append(vocab_lookup[ch.lower()])
+        elif ch.upper() in vocab_lookup:
+            target_indices.append(vocab_lookup[ch.upper()])
+        else:
+            target_indices.append(0)
+
+    L = len(target_indices)
+    min_frames = L + sum(1 for k in range(1, L) if target_indices[k] == target_indices[k - 1])
+    T_active = min(T, max(1, int(round(T * max(0.05, min(1.0, effective_width_ratio))))))
+    if T_active < min_frames:
+        return None
+
+    # Standard CTC expanded sequence: [blank, c0, blank, c1, ..., blank]
+    S = 2 * L + 1
+    expanded = [blank_idx if s % 2 == 0 else target_indices[s // 2] for s in range(S)]
+    log_probs = np.log(np.clip(probs[:T_active], 1e-12, 1.0))
+
+    neg_inf = -1e18
+    dp = np.full((T_active, S), neg_inf, dtype=np.float64)
+    back = np.zeros((T_active, S), dtype=np.int32)
+
+    dp[0, 0] = float(log_probs[0, expanded[0]])
+    dp[0, 1] = float(log_probs[0, expanded[1]])
+
+    for t in range(1, T_active):
+        for s in range(S):
+            best_prev_s = s
+            best_score = dp[t - 1, s]
+            if s > 0 and dp[t - 1, s - 1] > best_score:
+                best_score = dp[t - 1, s - 1]
+                best_prev_s = s - 1
+            if (
+                s >= 2
+                and expanded[s] != blank_idx
+                and expanded[s] != expanded[s - 2]
+                and dp[t - 1, s - 2] > best_score
+            ):
+                best_score = dp[t - 1, s - 2]
+                best_prev_s = s - 2
+
+            if best_score > neg_inf / 2:
+                dp[t, s] = best_score + float(log_probs[t, expanded[s]])
+                back[t, s] = best_prev_s
+
+    end_state = S - 1 if dp[T_active - 1, S - 1] >= dp[T_active - 1, S - 2] else S - 2
+    if dp[T_active - 1, end_state] <= neg_inf / 2:
+        return None
+
+    path = [0] * T_active
+    curr = end_state
+    for t in range(T_active - 1, -1, -1):
+        path[t] = curr
+        curr = int(back[t, curr])
+
+    # Extract [t_start, t_end], peak_t, and confidence per character state (2*i + 1)
+    char_spans: list[tuple[int, int, int, float]] = []
+    for i in range(L):
+        state_idx = 2 * i + 1
+        frames = [t for t, st in enumerate(path) if st == state_idx]
+        if not frames:
+            return None
+        t_start = frames[0]
+        t_end = frames[-1]
+        c_idx = target_indices[i]
+        seg_probs = probs[t_start : t_end + 1, c_idx]
+        rel_peak = int(np.argmax(seg_probs))
+        peak_t = t_start + rel_peak
+        conf = float(seg_probs[rel_peak])
+        char_spans.append((t_start, t_end, peak_t, conf))
+
+    # Build contiguous [0.0, 1.0] horizontal boundaries placing splits midway between char spans
+    boundaries = [0.0]
+    for i in range(L - 1):
+        mid_frame = 0.5 * ((char_spans[i][1] + 0.5) + (char_spans[i + 1][0] + 0.5))
+        frac = max(boundaries[-1] + 1e-4, min(1.0 - 1e-4, mid_frame / float(T_active)))
+        boundaries.append(frac)
+    boundaries.append(1.0)
+
+    results: list[dict[str, Any]] = []
+    for i, ch in enumerate(target_text):
+        _, _, peak_t, conf = char_spans[i]
+        results.append(
+            {
+                "char": ch,
+                "x_start_frac": boundaries[i],
+                "x_end_frac": boundaries[i + 1],
+                "peak_t": peak_t,
+                "confidence": round(conf, 3),
+            }
+        )
+    return results
+
+
 def predict_word_text(
     crop: np.ndarray,
     binary_mask: Optional[np.ndarray] = None,
     vocabulary: Optional[list[str]] = None,
 ) -> str:
-    """Transcribe a single word crop using the HTR model.
-
-    Parameters
-    ----------
-    crop : np.ndarray
-        Word crop image.
-    binary_mask : Optional[np.ndarray], default=None
-        Binary mask to isolate ink from background rulings.
-    vocabulary : Optional[list[str]]
-        Vocabulary list. Defaults to DEFAULT_VOCABULARY.
-
-    Returns
-    -------
-    str
-        Transcribed word text.
-    """
-    vocab = vocabulary or _vocabulary
-
-    if is_htr_stub_mode() or _htr_model is None:
-        # In stub mode, return placeholder
-        return ""
-
-    processed = preprocess_word_crop_htr(crop, binary_mask=binary_mask)
-    batch_input = np.expand_dims(processed, axis=0)
-
-    preds = _htr_model.predict(batch_input, verbose=0)[0]
-    return ctc_greedy_decode(preds, vocab)
+    """Transcribe a single word crop using the HTR model."""
+    text, _, _ = predict_word_with_probs(crop, binary_mask=binary_mask, vocabulary=vocabulary)
+    return text
 
 
 # Standard cursive loop/stroke confusion pairs between elementary handwriting and IAM adult priors
@@ -367,6 +484,7 @@ def verify_target_text(
     binary_masks: Optional[list[np.ndarray]] = None,
     similarity_threshold: float = 0.65,
     min_word_similarity: float = 0.60,
+    detected_words: Optional[list[str]] = None,
 ) -> Tuple[bool, str, float]:
     """Transcribe word crops and verify match against expected activity target text.
 
@@ -402,11 +520,12 @@ def verify_target_text(
         # Stub mode in test environment: accept by default for mock test pipelines
         return True, target_text, 1.0
 
-    has_valid_masks = binary_masks is not None and len(binary_masks) == len(word_crops)
-    masks = binary_masks if has_valid_masks else [None] * len(word_crops)
-    detected_words = [
-        predict_word_text(crop, binary_mask=mask) for crop, mask in zip(word_crops, masks)
-    ]
+    if detected_words is None:
+        has_valid_masks = binary_masks is not None and len(binary_masks) == len(word_crops)
+        masks = binary_masks if has_valid_masks else [None] * len(word_crops)
+        detected_words = [
+            predict_word_text(crop, binary_mask=mask) for crop, mask in zip(word_crops, masks)
+        ]
     detected_text = " ".join(w for w in detected_words if w)
 
     if not detected_text:

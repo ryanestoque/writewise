@@ -726,3 +726,98 @@ def test_continuous_ruling_rejects_descenders_grazing_next_midline():
     assert result2.total_word_count == 2
     assert len(result2.lines[0].words) == 1
     assert len(result2.lines[1].words) == 1
+
+
+def test_deep_descender_connected_to_previous_line_does_not_spawn_ghost_word():
+    """A deep descender loop from row 0 reaching into row 1's core zone must not
+    create a phantom second word on row 1 when it connects back to row 0's word.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 1400, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Row 0: top=200, mid=280, base=360 (unit_height = 80)
+    # Row 1: top=360, mid=440, base=520
+    toplines = [200, 360]
+    midlines = [280, 440]
+    baselines = [360, 520]
+
+    # Word 'fox' on Row 0: x=700..940, body in [280..360]
+    for x in range(700, 940, 14):
+        cv2.line(binary, (x, 285), (x + 8, 358), 255, thickness=4)
+    cv2.line(binary, (700, 340), (940, 340), 255, thickness=4)
+
+    # Deep 'f' descender reaching all the way into Row 1's lower core zone (y=495)
+    cv2.line(binary, (730, 355), (725, 495), 255, thickness=4)
+    cv2.ellipse(binary, (740, 470), (15, 25), 0, 0, 360, 255, 4)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+        deskew_angle=0.0,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=1, validate_script=False)
+    assert result.total_word_count == 1
+    assert len(result.lines[0].words) == 1
+    assert result.lines[1].words == []
+
+
+def test_tight_word_gap_splits_when_expected_word_count_short():
+    """Two tightly spaced cursive words ('the' and 'quick') with a gap below 0.70*unit_height
+    should be split into 2 words when expected_word_count indicates a merged word.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 800, 1600
+    binary = np.zeros((h, w), dtype=np.uint8)
+    top_y, mid_y, base_y = 200, 300, 400  # unit_height = 100
+
+    # Word 1 ('the'): x=100..320 (220px wide), internal letter spacing ~10px
+    for stem_x in range(100, 315, 22):
+        cv2.rectangle(binary, (stem_x, mid_y + 10), (stem_x + 12, base_y - 5), 255, thickness=-1)
+    cv2.line(binary, (100, base_y - 12), (320, base_y - 12), 255, thickness=4)
+
+    # Tight inter-word gap of 36px (0.36 * unit_height < 0.70 * unit_height)
+    # Word 2 ('quick'): x=358..660 (302px wide)
+    for stem_x in range(358, 655, 22):
+        cv2.rectangle(binary, (stem_x, mid_y + 10), (stem_x + 12, base_y - 5), 255, thickness=-1)
+    cv2.line(binary, (358, base_y - 12), (660, base_y - 12), 255, thickness=4)
+
+    # Word 3 ('brown'): normal gap of 120px -> x=780..1020
+    for stem_x in range(780, 1015, 22):
+        cv2.rectangle(binary, (stem_x, mid_y + 10), (stem_x + 12, base_y - 5), 255, thickness=-1)
+    cv2.line(binary, (780, base_y - 12), (1020, base_y - 12), 255, thickness=4)
+
+    # Word 4 ('fox'): normal gap of 120px -> x=1140..1310
+    for stem_x in range(1140, 1305, 22):
+        cv2.rectangle(binary, (stem_x, mid_y + 10), (stem_x + 12, base_y - 5), 255, thickness=-1)
+    cv2.line(binary, (1140, base_y - 12), (1310, base_y - 12), 255, thickness=4)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+        deskew_angle=0.0,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=4, validate_script=False)
+    assert result.total_word_count == 4
+    assert len(result.lines[0].words) == 4
+    # Word 1 and Word 2 must be separated around x ~ 335
+    assert result.lines[0].words[0].bbox[0] + result.lines[0].words[0].bbox[2] <= 340
+    assert result.lines[0].words[1].bbox[0] >= 350
