@@ -61,6 +61,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { BandBadge } from "@/components/shared/band-badge";
+import { HorizontalScrollRail } from "@/components/shared/horizontal-scroll-rail";
 import { cn } from "@/lib/utils";
 import { useScrolled } from "@/hooks/use-scrolled";
 import {
@@ -220,7 +221,7 @@ function UrgentPracticeBanner({
                 variant="link"
                 size="xs"
                 onClick={onNavigateToWrite}
-                className="hidden sm:inline-flex h-auto p-0 font-medium cursor-pointer text-xs"
+                className="hidden sm:inline-flex relative h-auto p-0 font-medium cursor-pointer text-xs touch-manipulation after:absolute after:-inset-2 after:content-['']"
               >
                 + {urgentActivities.length - 1} more
               </Button>
@@ -393,7 +394,11 @@ export function ProgressPageContent() {
       commentActivityMatch &&
       getParentActivityStatus(commentActivityMatch, now).canSend
   );
-  const childGradebook = useChildGradebook(userId, selectedChildId, Boolean(userId && selectedChildId));
+  const childGradebook = useChildGradebook(
+    userId,
+    selectedChildId,
+    Boolean(userId && selectedChildId && notificationTargetData?.view === "comments")
+  );
   const targetActivityId = notificationTargetData?.activityId;
   const parentTeacherName = useMemo(() => {
     const groups = childGradebook.data?.groups;
@@ -543,51 +548,50 @@ export function ProgressPageContent() {
         }}
         className="w-full gap-0 flex flex-col"
       >
-        {/* Fixed Sub-Navbar directly below the main navbar (top-14) with 1px upward overlap to prevent subpixel seams */}
+        {/* Sticky Sub-Navbar directly below the main navbar (top-14) with 1px upward overlap to prevent subpixel seams */}
         <div
           data-scrolled={isScrolled}
-          className="fixed top-[calc(3.5rem-1px)] left-0 right-0 z-30 h-[calc(2.75rem+1px)] pt-px w-full border-b border-border/80 bg-background transition-[border-color,box-shadow] duration-200 ease-out data-[scrolled=true]:border-border data-[scrolled=true]:shadow-warm print:hidden"
+          className="sticky top-[calc(3.5rem-1px)] z-30 min-h-[calc(2.75rem+1px)] pt-px w-full border-b border-border/80 bg-background transition-[border-color,box-shadow] duration-200 ease-out data-[scrolled=true]:border-border data-[scrolled=true]:shadow-warm print:hidden"
         >
-          <div className="h-full w-full px-4 sm:px-6">
-            <TabsList
-              variant="line"
-              aria-label={`${firstName}'s portal sections`}
-              className="w-full grid grid-cols-4 sm:w-fit sm:flex h-auto -mb-px gap-0 sm:gap-2 rounded-none bg-transparent p-0"
-            >
-              <TabsTrigger
-                value="overview"
-                className="min-h-11 max-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-4 py-0 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
+          <div className="w-full px-4 sm:px-6">
+            <HorizontalScrollRail>
+              <TabsList
+                variant="line"
+                aria-label={`${firstName}'s portal sections`}
+                className="w-max min-w-full sm:min-w-0 sm:w-fit flex justify-between sm:justify-start h-auto -mb-px gap-1 sm:gap-2 rounded-none bg-transparent p-0"
               >
-                <span>Recent</span>
-              </TabsTrigger>
+                <TabsTrigger
+                  value="overview"
+                  className="flex-1 min-w-max sm:flex-initial min-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
+                >
+                  <span>Recent</span>
+                </TabsTrigger>
 
-              <TabsTrigger
-                value="to-write"
-                className="min-h-11 max-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-4 py-0 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
-              >
-                <span>Practice</span>
-                <PracticeTabCountBadge takeHomeActivities={takeHomeActivities} />
-              </TabsTrigger>
+                <TabsTrigger
+                  value="to-write"
+                  className="flex-1 min-w-max sm:flex-initial min-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
+                >
+                  <span>Practice</span>
+                  <PracticeTabCountBadge takeHomeActivities={takeHomeActivities} />
+                </TabsTrigger>
 
-              <TabsTrigger
-                value="progress"
-                className="min-h-11 max-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-4 py-0 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
-              >
-                <span>Progress</span>
-              </TabsTrigger>
+                <TabsTrigger
+                  value="progress"
+                  className="flex-1 min-w-max sm:flex-initial min-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
+                >
+                  <span>Progress</span>
+                </TabsTrigger>
 
-              <TabsTrigger
-                value="grades"
-                className="min-h-11 max-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-4 py-0 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
-              >
-                <span>Grades</span>
-              </TabsTrigger>
-            </TabsList>
+                <TabsTrigger
+                  value="grades"
+                  className="flex-1 min-w-max sm:flex-initial min-h-11 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap rounded-none touch-manipulation data-active:text-primary data-active:after:bg-primary"
+                >
+                  <span>Grades</span>
+                </TabsTrigger>
+              </TabsList>
+            </HorizontalScrollRail>
           </div>
         </div>
-
-        {/* Layout spacer matching fixed sub-navbar height */}
-        <div aria-hidden="true" className="h-11 shrink-0 print:hidden" />
 
         {/* Main Content Area */}
         <div className="w-full px-4 sm:px-6 py-6 flex flex-col gap-6 pb-16">
@@ -644,7 +648,13 @@ export function ProgressPageContent() {
               <AlertTitle>Growth badges are unavailable for that child</AlertTitle>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 <p>Choose a linked child to view their growth badges.</p>
-                <Button type="button" size="sm" variant="outline" onClick={() => dismissNotificationTarget()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => dismissNotificationTarget()}
+                  className="h-11 sm:h-9 cursor-pointer touch-manipulation"
+                >
                   Dismiss
                 </Button>
               </AlertDescription>
@@ -752,7 +762,7 @@ export function ProgressPageContent() {
                 size="sm"
                 aria-haspopup="dialog"
                 onClick={() => openCursiveGuide()}
-                className="rounded-full text-xs font-medium text-foreground border-border/80 bg-background hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10 cursor-pointer touch-manipulation transition-colors shadow-2xs"
+                className="h-11 sm:h-8 px-3 rounded-full text-xs font-medium text-foreground border-border/80 bg-background hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10 cursor-pointer touch-manipulation transition-colors shadow-warm-sm"
               >
                 <PenTool data-icon="inline-start" className="text-primary" aria-hidden="true" />
                 <span>Cursive Guide</span>

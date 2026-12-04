@@ -33,7 +33,6 @@ import {
   Item,
   ItemActions,
   ItemContent,
-  ItemTitle,
 } from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LatestSubmissionSkeleton } from "@/components/parent/parent-portal-skeletons";
@@ -369,7 +368,7 @@ export function LatestSubmissionCard({
                 variant="outline"
                 size="sm"
                 aria-haspopup="dialog"
-                className="h-11 sm:h-8 px-3 rounded-full text-xs font-medium text-foreground border-border/80 bg-background hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10 cursor-pointer touch-manipulation transition-colors shadow-2xs"
+                className="h-11 sm:h-8 px-3 rounded-full text-xs font-medium text-foreground border-border/80 bg-background hover:text-primary hover:border-primary/40 hover:bg-primary/5 active:bg-primary/10 cursor-pointer touch-manipulation transition-colors shadow-warm-sm"
                 onClick={onOpenRubric}
               >
                 <HelpCircle data-icon="inline-start" className="text-primary" aria-hidden="true" />
@@ -388,20 +387,19 @@ export function LatestSubmissionCard({
               <Item
                 key={key}
                 size="sm"
-                className="group h-auto flex-nowrap rounded-none border-0 px-4 sm:px-6 py-3.5 min-h-12 w-full justify-between text-left font-normal whitespace-normal cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring last:rounded-b-xl"
-                render={
+                className="group relative h-auto flex-nowrap rounded-none border-0 px-4 sm:px-6 py-3.5 min-h-12 w-full justify-between text-left font-normal whitespace-normal transition-colors hover:bg-muted/40 has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-ring last:rounded-b-xl"
+              >
+                <ItemContent className="flex-row flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={() => openWorksheetForCriterion(key, "details")}
                     aria-haspopup="dialog"
-                  />
-                }
-              >
-                <ItemContent className="flex-row flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
-                  <ItemTitle className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                    aria-describedby={`skill-row-actions-${key}`}
+                    className="h-auto p-0 font-semibold text-sm leading-snug text-foreground group-hover:text-primary hover:bg-transparent focus-visible:ring-0 focus-visible:border-transparent cursor-pointer touch-manipulation text-left whitespace-normal transition-colors after:absolute after:inset-0 after:content-['']"
+                  >
                     {label}
-                  </ItemTitle>
+                  </Button>
                   {isTop && (
                     <span className="text-xs font-medium text-band-4-text">
                       Top strength
@@ -413,7 +411,7 @@ export function LatestSubmissionCard({
                     </span>
                   )}
                 </ItemContent>
-                <ItemActions className="gap-2.5 shrink-0">
+                <ItemActions id={`skill-row-actions-${key}`} className="gap-2.5 shrink-0">
                   <BandBadge band={band} score={score} size="sm" showDot />
                   {score != null && (
                     <span className="font-sans tabular-nums text-xs sm:text-sm font-semibold text-foreground min-w-[2.5rem] text-right">

@@ -66,9 +66,12 @@ export function LatestSubmissionSkeleton({
         <CardContent className="md:col-span-7 flex min-w-0 flex-col justify-center gap-4 p-5 sm:p-6">
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 flex flex-col gap-2">
-                <Skeleton className="h-6 sm:h-7 w-3/4 max-w-sm rounded-md" />
-                <Skeleton className="h-4 w-44 sm:w-56 rounded-md" />
+              <div className="min-w-0 flex-1 flex items-start gap-2.5">
+                <Skeleton className="size-8 rounded-full shrink-0" />
+                <div className="min-w-0 flex-1 flex flex-col gap-2">
+                  <Skeleton className="h-6 sm:h-7 w-3/4 max-w-sm rounded-md" />
+                  <Skeleton className="h-4 w-44 sm:w-56 rounded-md" />
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <Skeleton className="h-6 w-24 rounded-full" />
@@ -459,12 +462,12 @@ export function ParentPortalPageSkeleton({
         </div>
       )}
 
-      {/* Fixed Sub-Navbar matching ProgressPageContent TabsList */}
+      {/* Sticky Sub-Navbar matching ProgressPageContent TabsList */}
       <div
         aria-hidden="true"
-        className="fixed top-[calc(3.5rem-1px)] left-0 right-0 z-30 h-[calc(2.75rem+1px)] pt-px w-full border-b border-border/80 bg-background print:hidden"
+        className="sticky top-[calc(3.5rem-1px)] z-30 min-h-[calc(2.75rem+1px)] pt-px w-full border-b border-border/80 bg-background print:hidden"
       >
-        <div className="h-full w-full px-4 sm:px-6 flex items-center">
+        <div className="h-11 w-full px-4 sm:px-6 flex items-center">
           <div className="w-full grid grid-cols-4 sm:w-fit sm:flex gap-2">
             {["w-14", "w-16", "w-16", "w-14"].map((width, idx) => (
               <div key={idx} className="flex items-center justify-center sm:px-3 py-1">
@@ -475,16 +478,16 @@ export function ParentPortalPageSkeleton({
         </div>
       </div>
 
-      {/* Layout spacer matching fixed sub-navbar height */}
-      <div aria-hidden="true" className="h-11 shrink-0 print:hidden" />
-
       {/* Main Content Canvas (full width, matching DESIGN.md Full-Width Canvas Rule) */}
       <div aria-hidden="true" className="w-full px-4 sm:px-6 py-6 flex flex-col gap-6 pb-16">
         {/* Page Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-col gap-1.5 min-w-0">
-            <Skeleton className="h-8 sm:h-9 w-56 sm:w-72 rounded-md" />
-            <Skeleton className="h-4 w-28 rounded-md" />
+          <div className="flex items-center gap-3 min-w-0">
+            <Skeleton className="size-10 rounded-full shrink-0" />
+            <div className="flex flex-col gap-1.5 min-w-0">
+              <Skeleton className="h-8 sm:h-9 w-56 sm:w-72 rounded-md" />
+              <Skeleton className="h-4 w-28 rounded-md" />
+            </div>
           </div>
           <Skeleton className="h-11 sm:h-9 w-28 rounded-lg shrink-0" />
         </div>

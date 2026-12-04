@@ -88,14 +88,15 @@ export function useGradebookActions(userId: string) {
   return { updateWork, releaseGrade, assignZeroMissing, excuseStudents };
 }
 
-export function useActiveGradebookAccount(userId: string) {
+export function useActiveGradebookAccount(userId: string, enabled = true) {
   const [account, setAccount] = useState<string | null>(userId);
   useEffect(() => {
+    if (!enabled) return;
     const { data } = createClient().auth.onAuthStateChange((_event, session) => {
       setAccount(session?.user.id ?? null);
     });
     return () => data.subscription.unsubscribe();
-  }, [userId]);
+  }, [userId, enabled]);
   return account === userId;
 }
 
@@ -110,8 +111,13 @@ function retryGradebook(count: number, error: Error) {
   return count < 2;
 }
 
-export function useSectionGradebook(userId: string, sectionId: string | null) {
-  const active = useActiveGradebookAccount(userId);
+export function useSectionGradebook(
+  userId: string,
+  sectionId: string | null,
+  accountActive?: boolean
+) {
+  const watchedActive = useActiveGradebookAccount(userId, accountActive === undefined);
+  const active = accountActive ?? watchedActive;
   const query = useQuery<SectionGradebook>({
     queryKey: ["gradebook", userId, "section", sectionId],
     enabled: active && !!userId && !!sectionId,

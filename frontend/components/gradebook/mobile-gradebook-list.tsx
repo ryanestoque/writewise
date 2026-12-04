@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
@@ -185,6 +185,10 @@ function MobileStudentGradeCard({
   onOpenCell: (cell: GradebookCell) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const cellByActivity = useMemo(
+    () => new Map(row.cells.map((entry) => [entry.activity_id, entry])),
+    [row.cells]
+  );
   const shouldCollapse = !isSingleActivityFiltered && activities.length > INLINE_ACTIVITY_LIMIT;
   const primaryActivities = shouldCollapse
     ? activities.slice(0, INLINE_ACTIVITY_LIMIT)
@@ -227,7 +231,7 @@ function MobileStudentGradeCard({
       <CardContent className="flex flex-col gap-2">
         <ItemGroup className="gap-2">
           {primaryActivities.map((act) => {
-            const work = row.cells.find((entry) => entry.activity_id === act.id);
+            const work = cellByActivity.get(act.id);
             return (
               <MobileActivityRow
                 key={act.id}
@@ -253,7 +257,7 @@ function MobileStudentGradeCard({
             <CollapsibleContent>
               <ItemGroup className="gap-2">
                 {overflowActivities.map((act) => {
-                  const work = row.cells.find((entry) => entry.activity_id === act.id);
+                  const work = cellByActivity.get(act.id);
                   return (
                     <MobileActivityRow
                       key={act.id}

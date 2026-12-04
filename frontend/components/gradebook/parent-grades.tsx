@@ -317,36 +317,38 @@ export function ParentGrades({
                       >
                         <ItemContent className="min-w-0 w-full sm:w-auto flex-1 gap-0">
                           {onInspectActivity ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              onClick={() =>
-                                onInspectActivity({
-                                  activityId: activity.id,
-                                  submissionId: cell.active_submission_id,
-                                })
-                              }
-                              aria-describedby={`parent-grade-meta-${activity.id}`}
-                              className="group h-auto flex w-full sm:w-auto items-center justify-between gap-3 min-h-11 sm:min-h-0 text-left font-normal whitespace-normal rounded-md py-1.5 sm:py-1 -mx-1.5 px-1.5 hover:bg-muted/50 sm:hover:bg-transparent cursor-pointer touch-manipulation sm:after:absolute sm:after:inset-0 sm:after:content-['']"
-                            >
-                              <div className="min-w-0 flex flex-col gap-0.5">
-                                <h4 className="font-sans text-sm font-medium text-foreground group-hover/row:text-primary transition-colors break-words">
-                                  {activity.title}
-                                </h4>
-                                <p id={`parent-grade-meta-${activity.id}`} className="text-muted-foreground text-xs">
-                                  <span className="sm:hidden">
-                                    {statusText} · <span className="tabular-nums">{pointsLabel}</span>
+                            <div className="min-w-0 flex flex-col gap-0.5 py-1.5 sm:py-1">
+                              <h4 className="font-sans text-sm font-medium text-foreground break-words">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    onInspectActivity({
+                                      activityId: activity.id,
+                                      submissionId: cell.active_submission_id,
+                                    })
+                                  }
+                                  aria-describedby={`parent-grade-meta-${activity.id}`}
+                                  className="group h-auto flex w-full sm:w-auto items-center justify-between gap-3 min-h-11 sm:min-h-0 text-left font-medium whitespace-normal rounded-md py-1.5 sm:py-0 -mx-1.5 px-1.5 -my-1.5 sm:my-0 hover:bg-muted/50 sm:hover:bg-transparent cursor-pointer touch-manipulation after:absolute after:inset-0 after:content-['']"
+                                >
+                                  <span className="min-w-0 group-hover/row:text-primary transition-colors break-words">
+                                    {activity.title}
                                   </span>
-                                  <span className="hidden sm:inline">
-                                    {statusText}
-                                  </span>
-                                </p>
-                              </div>
-                              <ChevronRight
-                                className="sm:hidden size-4 shrink-0 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-transform motion-reduce:transition-none"
-                                aria-hidden="true"
-                              />
-                            </Button>
+                                  <ChevronRight
+                                    className="sm:hidden size-4 shrink-0 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-transform motion-reduce:transition-none"
+                                    aria-hidden="true"
+                                  />
+                                </Button>
+                              </h4>
+                              <p id={`parent-grade-meta-${activity.id}`} className="text-muted-foreground text-xs">
+                                <span className="sm:hidden">
+                                  {statusText} · <span className="tabular-nums">{pointsLabel}</span>
+                                </span>
+                                <span className="hidden sm:inline">
+                                  {statusText}
+                                </span>
+                              </p>
+                            </div>
                           ) : (
                             <div className="flex flex-col gap-0.5 py-1.5 sm:py-1">
                               <h4 className="font-sans text-sm font-medium text-foreground break-words">

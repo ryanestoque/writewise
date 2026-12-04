@@ -117,7 +117,13 @@ export function AvatarPickerPopover({ value, trigger, onSelect }: AvatarPickerPo
           <Alert variant="destructive">
             <AlertDescription>
               <p>Couldn’t load the avatar choices.</p>
-              <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+                className="h-11 sm:h-9 cursor-pointer touch-manipulation"
+              >
                 Try again
               </Button>
             </AlertDescription>

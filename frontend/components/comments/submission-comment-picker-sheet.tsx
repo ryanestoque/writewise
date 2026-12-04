@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import { useCommentAccountId } from "@/lib/hooks/use-comments";
+import { useChildGradebook } from "@/lib/hooks/use-gradebook";
 import type { CommentWorksheetContext, WorkCommentScope } from "@/lib/comments/types";
 import { CommentSheetContent } from "./comment-sheet-shell";
 import { SubmissionCommentPicker } from "./submission-comment-picker";
@@ -118,6 +119,7 @@ export function WorkCommentsButton({
             activeSubmissionId={activeSubmissionId}
             studentName={studentName}
             teacherName={teacherName}
+            audience={audience}
             worksheetContext={wrappedContext}
           />
         )}
@@ -131,22 +133,40 @@ function PickerContent({
   activeSubmissionId,
   studentName,
   teacherName,
+  audience,
   worksheetContext,
 }: {
   scope: WorkCommentScope;
   activeSubmissionId: string | null;
   studentName?: string;
   teacherName?: string;
+  audience: "parent" | "teacher";
   worksheetContext?: CommentWorksheetContext;
 }) {
   const userId = useCommentAccountId();
+  const gradebook = useChildGradebook(
+    userId ?? "",
+    scope.studentId,
+    Boolean(userId && audience === "parent" && !teacherName)
+  );
+  const resolvedTeacherName = useMemo(() => {
+    if (teacherName) return teacherName;
+    const groups = gradebook.data?.groups;
+    if (!groups || groups.length === 0) return undefined;
+    const match =
+      groups.find((g) => g.activities.some((a) => a.id === scope.activityId)) ?? groups[0];
+    const raw = match?.teacher_name?.trim();
+    if (!raw) return undefined;
+    return raw.toLowerCase().startsWith("teacher") ? raw : `Teacher ${raw.split(/\s+/)[0]}`;
+  }, [teacherName, gradebook.data, scope.activityId]);
+
   return userId ? (
     <SubmissionCommentPicker
       userId={userId}
       scope={scope}
       activeSubmissionId={activeSubmissionId}
       studentName={studentName}
-      teacherName={teacherName}
+      teacherName={resolvedTeacherName}
       worksheetContext={worksheetContext}
       open
     />

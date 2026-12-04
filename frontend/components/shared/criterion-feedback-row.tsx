@@ -78,12 +78,12 @@ export function CriterionFeedbackRow({
 
   const headerContent = (
     <>
-      <div className="min-w-0 flex-1 text-left">
+      <span className="min-w-0 flex-1 text-left block">
         <span className="block text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
           {displayLabel}
         </span>
         {hasSubtitle && (
-          <div className="mt-0.5 flex items-center gap-x-2 gap-y-1 flex-wrap">
+          <span className="mt-0.5 flex items-center gap-x-2 gap-y-1 flex-wrap">
             {highlightBadge === "top_strength" && (
               <span className="text-xs font-medium text-band-4-text">
                 Top strength
@@ -95,11 +95,11 @@ export function CriterionFeedbackRow({
               </span>
             )}
             {subtitleMeta}
-          </div>
+          </span>
         )}
-      </div>
+      </span>
 
-      <div className="shrink-0 flex items-center gap-2">
+      <span className="shrink-0 flex items-center gap-2">
         <BandBadge band={band} score={score} notApplicable={isNotApplicable} size="sm" showDot />
         {score != null && (
           <span className="text-xs font-semibold font-sans tabular-nums text-muted-foreground min-w-[2.25rem] text-right">
@@ -115,7 +115,7 @@ export function CriterionFeedbackRow({
             aria-hidden="true"
           />
         )}
-      </div>
+      </span>
     </>
   );
 

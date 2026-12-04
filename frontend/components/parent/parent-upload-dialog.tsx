@@ -738,9 +738,9 @@ function ParentUploadFlow({
             {step === 1 && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-heading font-semibold text-foreground">
+                  <h3 className="text-sm font-heading font-semibold text-foreground">
                     Select a practice worksheet
-                  </span>
+                  </h3>
                 </div>
 
                 {activitiesLoading ? (

@@ -89,6 +89,7 @@ export function WorkGradeSheet({
   studentPosition = null,
   hasUnreadComments = false,
   onNavigateStudent,
+  accountActive,
 }: {
   userId: string;
   cell: GradebookCell | null;
@@ -102,6 +103,7 @@ export function WorkGradeSheet({
   studentPosition?: { current: number; total: number } | null;
   hasUnreadComments?: boolean;
   onNavigateStudent?: (direction: "prev" | "next") => void;
+  accountActive?: boolean;
 }) {
   const actions = useGradebookActions(userId);
   const client = useQueryClient();
@@ -857,6 +859,7 @@ export function WorkGradeSheet({
                           userId={userId}
                           cell={cell}
                           studentName={studentName}
+                          accountActive={accountActive}
                         />
                       )}
                     </AccordionContent>

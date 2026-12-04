@@ -68,8 +68,6 @@ export function GradebookBulkDialog({
   const [error, setError] = useState("");
   const [crossSectionAcknowledged, setCrossSectionAcknowledged] = useState(false);
 
-  const isMultiSectionRelease = operation === "release" && totalSectionsCount > 1;
-
   // Query gradebooks of other sections when in multi-section release mode
   const sectionQueries = useQueries({
     queries: (sections ?? []).map((sec) => ({
@@ -84,6 +82,10 @@ export function GradebookBulkDialog({
       enabled: open && operation === "release" && !!userId && !!sec.id && totalSectionsCount > 1,
     })),
   });
+
+  const sectionQuerySignature = sectionQueries
+    .map((q) => `${q.status}:${q.dataUpdatedAt}`)
+    .join("|");
 
   const sectionManifest = useMemo(() => {
     if (!sections || sections.length === 0) {
@@ -153,12 +155,15 @@ export function GradebookBulkDialog({
         isLoading: false,
       };
     });
-  }, [sections, sectionId, sectionName, eligibleCount, sectionQueries, activityId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sections, sectionId, sectionName, eligibleCount, sectionQuerySignature, activityId]);
 
   const assignedSections = useMemo(
     () => sectionManifest.filter((s) => s.isAssigned),
     [sectionManifest]
   );
+
+  const isMultiSectionRelease = operation === "release" && assignedSections.length > 1;
 
   const anySectionLoading = useMemo(
     () => assignedSections.some((s) => s.isLoading),
@@ -295,7 +300,7 @@ export function GradebookBulkDialog({
               <AlertDialogAction disabled={isConfirmDisabled} onClick={() => void save()}>
                 {pending ? (
                   <>
-                    <Spinner data-icon="inline-start" />
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
                     {operation === "zero" ? "Marking uncollected…" : "Excusing work…"}
                   </>
                 ) : operation === "zero" ? (
@@ -318,7 +323,7 @@ export function GradebookBulkDialog({
         if (!pending) onOpenChange(value);
       }}
     >
-      <ResponsiveModalContent className="w-[calc(100%-1.5rem)] max-w-lg sm:max-w-[500px] max-h-[min(90dvh,calc(100dvh-2rem))] flex flex-col p-5 sm:p-6 rounded-2xl sm:rounded-3xl gap-0 overflow-hidden shadow-warm">
+      <ResponsiveModalContent className="w-[calc(100%-1.5rem)] max-w-lg sm:max-w-[500px] max-h-[min(90dvh,calc(100dvh-2rem))] flex flex-col p-5 sm:p-6 rounded-2xl gap-0 overflow-hidden shadow-warm">
         <ResponsiveModalHeader className="pb-4 shrink-0 text-left">
           <ResponsiveModalTitle className="font-heading text-lg font-medium tracking-tight text-foreground">
             Release grades to parents
@@ -369,7 +374,7 @@ export function GradebookBulkDialog({
                     <div className="flex items-center gap-2 shrink-0">
                       {sec.isLoading ? (
                         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                          <Spinner className="size-3" />
+                          <Spinner className="size-3" aria-hidden="true" />
                           Checking…
                         </span>
                       ) : sec.readyCount > 0 ? (
@@ -377,7 +382,7 @@ export function GradebookBulkDialog({
                           variant="outline"
                           className="border-band-4/30 bg-band-4/15 text-band-4-text tabular-nums"
                         >
-                          <CheckCircle2 data-icon="inline-start" aria-hidden="true" />
+                          <span className="size-1.5 rounded-full bg-band-4 shrink-0" aria-hidden="true" />
                           {sec.readyCount} ready to publish
                         </Badge>
                       ) : (
@@ -474,7 +479,7 @@ export function GradebookBulkDialog({
         )}
         </ResponsiveModalBody>
 
-        <ResponsiveModalFooter className="flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-4 pt-4 border-t border-border/60 shrink-0">
+        <ResponsiveModalFooter className="flex-col-reverse sm:flex-row sm:justify-end gap-2 md:mt-4 md:pt-4 md:border-t md:border-border/60 shrink-0">
           {isZeroReadyTotal ? (
             <Button onClick={() => onOpenChange(false)} className="h-10 sm:h-9 rounded-lg font-medium">
               Back to gradebook
@@ -488,7 +493,7 @@ export function GradebookBulkDialog({
                 <Button disabled={isConfirmDisabled} onClick={() => void save()} className="h-10 sm:h-9 rounded-lg font-medium">
                   {pending ? (
                     <>
-                      <Spinner data-icon="inline-start" />
+                      <Spinner data-icon="inline-start" aria-hidden="true" />
                       Releasing…
                     </>
                   ) : (

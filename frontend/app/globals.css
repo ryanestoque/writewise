@@ -298,13 +298,23 @@
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
   }
 
-  /* Disable disorienting translational movement and large keyframe shifts */
+  /* Disable disorienting translational movement and scale shifts without overriding Floating UI / drawer positioning transforms */
   .animate-in,
   .animate-out,
   .slide-in-from-top-1,
   .slide-in-from-bottom-1,
   .slide-in-from-left-1,
-  .slide-in-from-right-1,
+  .slide-in-from-right-1 {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    animation-duration: 150ms !important;
+    transition-duration: 150ms !important;
+  }
+
   [data-state="open"],
   [data-state="closed"],
   [data-open],
@@ -313,7 +323,6 @@
   [data-ending-style] {
     animation-duration: 150ms !important;
     transition-duration: 150ms !important;
-    transform: none !important;
   }
 
   /* Ensure smooth scrolling does not induce motion vertigo */

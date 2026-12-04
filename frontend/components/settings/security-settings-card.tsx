@@ -324,7 +324,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
         <Card className="gap-0 pb-0">
           <form onSubmit={handlePasswordUpdate} noValidate aria-busy={isSubmitting} className="flex flex-col">
             <CardHeader className="pb-4">
-              <CardTitle as="h3">Password & Security</CardTitle>
+              <CardTitle as="h3">Change password</CardTitle>
               <CardDescription>
                 Verify your current password before setting a new one.
               </CardDescription>

@@ -17,12 +17,15 @@ export function WorkGradeDetails({
   userId,
   cell,
   studentName,
+  accountActive,
 }: {
   userId: string;
   cell: GradebookCell;
   studentName?: string;
+  accountActive?: boolean;
 }) {
-  const active = useActiveGradebookAccount(userId);
+  const watchedActive = useActiveGradebookAccount(userId, accountActive === undefined);
+  const active = accountActive ?? watchedActive;
   const query = useQuery({
     queryKey: ["gradebook", userId, "work-details", cell.activity_id, cell.student_id],
     enabled: active,

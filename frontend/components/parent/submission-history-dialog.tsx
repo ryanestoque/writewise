@@ -361,6 +361,7 @@ export function PastWorksheetsSection({
           bands={selectedItemForView.bands}
           guideLines={selectedItemForView.guideLines}
           overlay={selectedItemForView.overlay}
+          returnNote={selectedItemForView.returnNote}
         />
       )}
     </section>

@@ -70,7 +70,13 @@ export function BadgeCollection({ studentId }: { studentId: string }) {
       <Alert variant="destructive">
         <AlertDescription className="flex flex-col items-start gap-2">
           <p>Couldn’t load growth badges.</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => void retry?.()}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void retry?.()}
+            className="h-11 sm:h-9 cursor-pointer touch-manipulation"
+          >
             Try again
           </Button>
         </AlertDescription>
@@ -182,7 +188,13 @@ export function BadgeSection({
             <Alert variant="destructive">
               <AlertDescription className="flex flex-col items-start gap-2">
                 <p>Couldn’t load growth badges.</p>
-                <Button type="button" size="sm" variant="outline" onClick={() => void retry?.()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void retry?.()}
+                  className="h-11 sm:h-9 cursor-pointer touch-manipulation"
+                >
                   Try again
                 </Button>
               </AlertDescription>

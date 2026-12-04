@@ -126,15 +126,14 @@ export function WorksheetImageInspector({
   const [shortcutsEnabled] = useKeyboardShortcutsEnabled();
   const [zoomScale, setZoomScale] = useState<number>(1);
   const zoomScaleRef = useRef<number>(1);
-  useEffect(() => {
-    zoomScaleRef.current = zoomScale;
-  }, [zoomScale]);
   const [isLoupeActive, setIsLoupeActive] = useState<boolean>(false);
   const [isHighContrast, setIsHighContrast] = useState<boolean>(false);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({
     x: 0,
     y: 0,
   });
+  const panOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isPinching, setIsPinching] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({
     x: 0,
@@ -184,6 +183,7 @@ export function WorksheetImageInspector({
   const loupeLensRef = useRef<HTMLDivElement>(null);
   const loupeImgRef = useRef<HTMLImageElement>(null);
   const containerRectRef = useRef<DOMRect | null>(null);
+  const lastLoupeSizeRef = useRef<{ width: number; height: number } | null>(null);
   const activePointersRef = useRef<Map<number, { clientX: number; clientY: number }>>(new Map());
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartScaleRef = useRef<number>(1);
@@ -218,13 +218,20 @@ export function WorksheetImageInspector({
       if (!lensEl) return;
       if (!next || !next.visible) {
         lensEl.style.display = "none";
+        lastLoupeSizeRef.current = null;
         return;
       }
       lensEl.style.display = "block";
       lensEl.style.transform = `translate3d(${next.x - 65}px, ${next.y - 65}px, 0)`;
       if (imgEl) {
-        imgEl.style.width = `${next.width * 2.5}px`;
-        imgEl.style.height = `${next.height * 2.5}px`;
+        if (
+          lastLoupeSizeRef.current?.width !== next.width ||
+          lastLoupeSizeRef.current?.height !== next.height
+        ) {
+          imgEl.style.width = `${next.width * 2.5}px`;
+          imgEl.style.height = `${next.height * 2.5}px`;
+          lastLoupeSizeRef.current = { width: next.width, height: next.height };
+        }
         imgEl.style.transform = `translate3d(${-next.targetX * 2.5 + 65}px, ${-next.targetY * 2.5 + 65}px, 0)`;
       }
     },
@@ -241,6 +248,7 @@ export function WorksheetImageInspector({
     pinchStartDistRef.current = null;
     pinchDidZoomRef.current = false;
     containerRectRef.current = null;
+    setIsPinching(false);
     setIsDragging(false);
     if (rafIdRef.current !== null) {
       cancelAnimationFrame(rafIdRef.current);
@@ -268,29 +276,35 @@ export function WorksheetImageInspector({
     isError || (imageUrl && failedImageUrl === imageUrl)
   );
 
-  const handleZoomIn = useCallback(() => {
-    setZoomScale((prev) => {
-      const next = Math.min(2.5, +(prev + 0.5).toFixed(1));
-      setAccessibilityNotice(`Worksheet magnified to ${Math.round(next * 100)} percent`);
-      return next;
-    });
+  const applyZoomScale = useCallback((next: number) => {
+    zoomScaleRef.current = next;
+    setZoomScale(next);
   }, []);
+
+  const applyPanOffset = useCallback((next: { x: number; y: number }) => {
+    panOffsetRef.current = next;
+    setPanOffset(next);
+  }, []);
+
+  const handleZoomIn = useCallback(() => {
+    const next = Math.min(2.5, +(zoomScaleRef.current + 0.5).toFixed(1));
+    applyZoomScale(next);
+    setAccessibilityNotice(`Worksheet magnified to ${Math.round(next * 100)} percent`);
+  }, [applyZoomScale]);
 
   const handleZoomOut = useCallback(() => {
-    setZoomScale((prev) => {
-      const next = Math.max(1, +(prev - 0.5).toFixed(1));
-      if (next === 1) setPanOffset({ x: 0, y: 0 });
-      setAccessibilityNotice(`Worksheet zoom decreased to ${Math.round(next * 100)} percent`);
-      return next;
-    });
-  }, []);
+    const next = Math.max(1, +(zoomScaleRef.current - 0.5).toFixed(1));
+    applyZoomScale(next);
+    if (next === 1) applyPanOffset({ x: 0, y: 0 });
+    setAccessibilityNotice(`Worksheet zoom decreased to ${Math.round(next * 100)} percent`);
+  }, [applyPanOffset, applyZoomScale]);
 
   const handleResetZoom = useCallback(() => {
-    setZoomScale(1);
-    setPanOffset({ x: 0, y: 0 });
+    applyZoomScale(1);
+    applyPanOffset({ x: 0, y: 0 });
     setIsLoupeActive(false);
     setAccessibilityNotice("Worksheet zoom and position reset to fit view");
-  }, []);
+  }, [applyPanOffset, applyZoomScale]);
 
   const handleToggleLoupe = useCallback(() => {
     setIsLoupeActive((prev) => {
@@ -314,17 +328,19 @@ export function WorksheetImageInspector({
 
   // Keyboard pan helper (Arrow keys when zoomed)
   const handleKeyPan = useCallback((dx: number, dy: number) => {
-    setPanOffset((prev) => ({
+    const prev = panOffsetRef.current;
+    applyPanOffset({
       x: Math.max(-400, Math.min(400, prev.x + dx)),
       y: Math.max(-400, Math.min(400, prev.y + dy)),
-    }));
-  }, []);
+    });
+  }, [applyPanOffset]);
 
   // Auto-center a specific point on the image when magnified (e.g. focused annotation)
   const centerPoint = useCallback(
     (point: { x: number; y: number; imageWidth: number; imageHeight: number }) => {
       const container = imageContainerRef.current;
-      if (!container || zoomScale <= 1 || point.imageWidth <= 0 || point.imageHeight <= 0) return;
+      const currentZoom = zoomScaleRef.current;
+      if (!container || currentZoom <= 1 || point.imageWidth <= 0 || point.imageHeight <= 0) return;
 
       const rect = container.getBoundingClientRect();
       const containerW = rect.width;
@@ -352,12 +368,12 @@ export function WorksheetImageInspector({
       const dxFromCenter = pixelX - containerW / 2;
       const dyFromCenter = pixelY - containerH / 2;
 
-      const targetX = Math.max(-400, Math.min(400, -dxFromCenter * zoomScale));
-      const targetY = Math.max(-400, Math.min(400, -dyFromCenter * zoomScale));
+      const targetX = Math.max(-400, Math.min(400, -dxFromCenter * currentZoom));
+      const targetY = Math.max(-400, Math.min(400, -dyFromCenter * currentZoom));
 
-      setPanOffset({ x: Math.round(targetX), y: Math.round(targetY) });
+      applyPanOffset({ x: Math.round(targetX), y: Math.round(targetY) });
     },
-    [zoomScale]
+    [applyPanOffset]
   );
 
   const inspectorContextValue = useMemo<InspectorContextValue>(
@@ -484,23 +500,28 @@ export function WorksheetImageInspector({
     const count = activePointersRef.current.size;
 
     if (count === 2) {
-      // Two-finger gesture -> initialize pinch-to-zoom
+      // Two-finger gesture -> initialize pinch-to-zoom and lock all active pointers
+      setIsPinching(true);
       setIsDragging(false);
       hideLoupe();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Safe fallback if pointer capture unsupported
+      for (const pointerId of activePointersRef.current.keys()) {
+        try {
+          if (!e.currentTarget.hasPointerCapture(pointerId)) {
+            e.currentTarget.setPointerCapture(pointerId);
+          }
+        } catch {
+          // Safe fallback if pointer capture unsupported
+        }
       }
       const pts = Array.from(activePointersRef.current.values());
       const dist = Math.hypot(pts[0].clientX - pts[1].clientX, pts[0].clientY - pts[1].clientY);
       pinchStartDistRef.current = dist;
-      pinchStartScaleRef.current = zoomScale;
+      pinchStartScaleRef.current = zoomScaleRef.current;
       pinchDidZoomRef.current = false;
     } else if (count === 1) {
       // For single pointer: only capture pointer and drag when actively zoomed or loupe is active.
       // When at 1x fit zoom, allow native vertical swipe gestures to scroll the page.
-      if (zoomScale > 1 || isLoupeActive) {
+      if (zoomScaleRef.current > 1 || isLoupeActive) {
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -520,11 +541,11 @@ export function WorksheetImageInspector({
             visible: true,
           });
         }
-        if (zoomScale > 1) {
+        if (zoomScaleRef.current > 1) {
           setIsDragging(true);
           setDragStart({
-            x: e.clientX - panOffset.x,
-            y: e.clientY - panOffset.y,
+            x: e.clientX - panOffsetRef.current.x,
+            y: e.clientY - panOffsetRef.current.y,
           });
         }
       }
@@ -570,7 +591,7 @@ export function WorksheetImageInspector({
       if (nextScale === 1) {
         pendingPanRef.current = { x: 0, y: 0 };
       }
-    } else if (count === 1 && isDragging && zoomScale > 1) {
+    } else if (count === 1 && isDragging && zoomScaleRef.current > 1) {
       pendingPanRef.current = {
         x: Math.max(-500, Math.min(500, e.clientX - dragStart.x)),
         y: Math.max(-500, Math.min(500, e.clientY - dragStart.y)),
@@ -586,12 +607,11 @@ export function WorksheetImageInspector({
           pendingLoupeRef.current = null;
         }
         if (pendingZoomRef.current !== null) {
-          const next = pendingZoomRef.current;
-          setZoomScale(next);
+          applyZoomScale(pendingZoomRef.current);
           pendingZoomRef.current = null;
         }
         if (pendingPanRef.current) {
-          setPanOffset(pendingPanRef.current);
+          applyPanOffset(pendingPanRef.current);
           pendingPanRef.current = null;
         }
       });
@@ -616,17 +636,18 @@ export function WorksheetImageInspector({
         pendingLoupeRef.current = null;
       }
       if (pendingZoomRef.current !== null) {
-        setZoomScale(pendingZoomRef.current);
+        applyZoomScale(pendingZoomRef.current);
         pendingZoomRef.current = null;
       }
       if (pendingPanRef.current) {
-        setPanOffset(pendingPanRef.current);
+        applyPanOffset(pendingPanRef.current);
         pendingPanRef.current = null;
       }
     }
 
     const remaining = activePointersRef.current.size;
     if (remaining < 2) {
+      setIsPinching(false);
       pinchStartDistRef.current = null;
       if (pinchDidZoomRef.current) {
         pinchDidZoomRef.current = false;
@@ -640,12 +661,12 @@ export function WorksheetImageInspector({
       if (e.pointerType !== "mouse") {
         hideLoupe();
       }
-    } else if (remaining === 1 && zoomScale > 1) {
-      // Transition back to single pointer dragging with remaining finger
+    } else if (remaining === 1 && zoomScaleRef.current > 1) {
+      // Transition back to single pointer dragging with remaining finger using latest ref values
       const pointer = Array.from(activePointersRef.current.values())[0];
       setDragStart({
-        x: pointer.clientX - panOffset.x,
-        y: pointer.clientY - panOffset.y,
+        x: pointer.clientX - panOffsetRef.current.x,
+        y: pointer.clientY - panOffsetRef.current.y,
       });
       setIsDragging(true);
     }
@@ -973,10 +994,10 @@ export function WorksheetImageInspector({
           if (e.target instanceof Element && e.target.closest("[role='button'], button")) {
             return;
           }
-          if (zoomScale > 1) {
+          if (zoomScaleRef.current > 1) {
             handleResetZoom();
           } else {
-            setZoomScale(1.75);
+            applyZoomScale(1.75);
             setAccessibilityNotice("Worksheet magnified to 175 percent");
           }
         }}
@@ -984,7 +1005,7 @@ export function WorksheetImageInspector({
         className={cn(
           "relative w-full mx-auto rounded-xl sm:rounded-2xl border border-border/80 bg-muted/30 overflow-hidden flex items-center justify-center select-none",
           !flatFrame && "shadow-warm",
-          isLoupeActive || zoomScale > 1 ? "touch-none" : "touch-pan-y",
+          isLoupeActive || isPinching || zoomScale > 1 ? "touch-none" : "touch-pan-y",
           "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           aspectRatioClass ?? "max-h-[min(640px,calc(100svh-12rem))] min-h-[280px] sm:min-h-[320px]",
           isLoupeActive
@@ -1095,6 +1116,7 @@ export function WorksheetImageInspector({
               src={imageUrl}
               alt=""
               aria-hidden="true"
+              decoding="async"
               style={{
                 position: "absolute",
                 left: 0,

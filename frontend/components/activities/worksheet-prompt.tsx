@@ -30,7 +30,7 @@ export function WorksheetPrompt({
               prompt
                 ? // impeccable-disable-next-line design-system-font-size -- optical alignment to 48px baseline ruling grid
                   "font-cursive text-foreground/90 text-[32px]/[48px] font-medium sm:text-[34px]/[48px] md:text-[36px]/[48px]"
-                : "font-sans text-muted-foreground/70 text-base italic sm:text-lg"
+                : "font-sans text-muted-foreground text-base italic sm:text-lg"
             )}
           >
             {prompt || "No text specified"}

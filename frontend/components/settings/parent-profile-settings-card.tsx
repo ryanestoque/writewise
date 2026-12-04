@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,10 @@ import {
 import {
   Card,
   CardContent,
+  CardDescription,
   CardFooter,
+  CardHeader,
+  CardTitle,
 } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { Check } from "lucide-react";
@@ -30,6 +33,7 @@ export function ParentProfileSettingsCard({
   initialFullName,
   email,
 }: ParentProfileSettingsCardProps) {
+  const headingId = useId();
   const router = useRouter();
   const [fullName, setFullName] = useState(initialFullName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -95,19 +99,28 @@ export function ParentProfileSettingsCard({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]">
+    <section
+      aria-labelledby={headingId}
+      className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]"
+    >
       {/* Left Section Header */}
       <div>
-        <h2 className="font-heading text-lg font-semibold text-foreground">
+        <h2 id={headingId} className="font-heading text-lg font-semibold text-foreground">
           Personal Information
         </h2>
       </div>
 
       {/* Right Form Card */}
       <div>
-        <Card className="rounded-xl border border-border bg-card text-card-foreground shadow-warm gap-0 pb-0 overflow-hidden ring-0">
-          <form onSubmit={handleSave} noValidate aria-busy={isSaving}>
-            <CardContent className="pt-6 pb-6">
+        <Card className="gap-0 pb-0">
+          <form onSubmit={handleSave} noValidate aria-busy={isSaving} className="flex flex-col">
+            <CardHeader className="pb-4">
+              <CardTitle as="h3">Profile</CardTitle>
+              <CardDescription>
+                Update how your name appears to your child&apos;s teachers.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pb-6">
               <FieldGroup className="gap-5">
                 {/* Full Name */}
                 <Field
@@ -204,6 +217,6 @@ export function ParentProfileSettingsCard({
           </form>
         </Card>
       </div>
-    </div>
+    </section>
   );
 }

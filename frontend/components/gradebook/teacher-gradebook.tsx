@@ -5,6 +5,7 @@ import {
   useRef,
   useMemo,
   useEffect,
+  useCallback,
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
@@ -182,7 +183,7 @@ export function TeacherGradebook({
             variant="outline"
             onClick={() => void download()}
             disabled={exporting}
-            className="h-10 sm:h-9 min-h-[44px] sm:min-h-[36px] border-border text-foreground hover:bg-muted text-xs sm:text-sm font-medium shadow-xs rounded-lg sm:rounded-xl cursor-pointer shrink-0"
+            className="h-10 sm:h-9 min-h-[44px] sm:min-h-[36px] border-border text-foreground hover:bg-muted text-xs sm:text-sm font-medium rounded-lg cursor-pointer shrink-0"
             aria-label={exporting ? "Downloading class record" : "Export class record"}
           >
             {exporting ? (
@@ -242,6 +243,7 @@ export function TeacherGradebook({
               sectionItems={sectionItems}
               onSelectSection={setSection}
               onClearActivityFilter={handleClearActivityFilter}
+              accountActive={active}
             />
           )}
         </>
@@ -259,6 +261,7 @@ function SectionGrid({
   sectionItems,
   onSelectSection,
   onClearActivityFilter,
+  accountActive,
 }: {
   userId: string;
   sectionId: string;
@@ -268,9 +271,10 @@ function SectionGrid({
   sectionItems: FilterPillItem[];
   onSelectSection: (id: string) => void;
   onClearActivityFilter?: () => void;
+  accountActive?: boolean;
 }) {
   const router = useRouter();
-  const query = useSectionGradebook(userId, sectionId);
+  const query = useSectionGradebook(userId, sectionId, accountActive);
   const unread = useUnreadCommentThreads(userId);
   const actions = useGradebookActions(userId);
   const isTouchDevice = useIsTouchDevice();
@@ -314,6 +318,131 @@ function SectionGrid({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [selected.size, cell, bulk]);
 
+  const book =
+    query.data && query.data.section_id === sectionId ? query.data : undefined;
+
+  const rows = useMemo(() => {
+    if (!book) return [];
+    const term = search.toLocaleLowerCase();
+    return book.rows.filter((row) => row.student_name.toLocaleLowerCase().includes(term));
+  }, [book, search]);
+
+  const activities = useMemo(() => {
+    if (!book) return [];
+    return book.activities.filter(
+      (activity) =>
+        (!activityId || activity.id === activityId) &&
+        (filter === "all" || activity.is_archived === (filter === "archived"))
+    );
+  }, [book, activityId, filter]);
+
+  const targets = useMemo(() => {
+    if (!book) return [];
+    return selected.size ? book.rows.filter((row) => selected.has(row.student_id)) : rows;
+  }, [book, selected, rows]);
+
+  const cellMapByStudent = useMemo(() => {
+    const map = new Map<string, Map<string, GradebookCell>>();
+    if (!book) return map;
+    for (const row of book.rows) {
+      map.set(row.student_id, new Map(row.cells.map((c) => [c.activity_id, c])));
+    }
+    return map;
+  }, [book]);
+
+  const { gradedCellsCount, pendingDraftReleaseCount, awaitingScanCount } = useMemo(() => {
+    let graded = 0;
+    let pendingDraft = 0;
+    let awaiting = 0;
+    if (!book) {
+      return {
+        gradedCellsCount: graded,
+        pendingDraftReleaseCount: pendingDraft,
+        awaitingScanCount: awaiting,
+      };
+    }
+    book.rows.forEach((row) => {
+      row.cells.forEach((c) => {
+        if (!c.applicable) return;
+        if (c.coursework_status === "Missing" && c.active_submission_id === null) {
+          awaiting++;
+        }
+        if (c.final_points !== null) {
+          graded++;
+          if (c.publication !== "released") {
+            pendingDraft++;
+          }
+        } else if (c.points_possible === null && c.coursework_status === "Draft") {
+          pendingDraft++;
+        }
+      });
+    });
+    return {
+      gradedCellsCount: graded,
+      pendingDraftReleaseCount: pendingDraft,
+      awaitingScanCount: awaiting,
+    };
+  }, [book]);
+
+  const toggle = useCallback(
+    (id: string, checked: boolean) =>
+      setSelected((old) => {
+        const next = new Set(old);
+        if (checked) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    []
+  );
+
+  const handleOpenCell = useCallback((work: GradebookCell) => {
+    setCell(work);
+  }, []);
+
+  const handleFocusCell = useCallback((row: number, col: number) => {
+    setActiveCell({ row, col });
+  }, []);
+
+  const { mutateAsync: updateWorkMutate } = actions.updateWork;
+
+  const handleSaveScore = useCallback(
+    async (actId: string, studId: string, score: string) => {
+      const points = score === "" ? null : Number(score);
+      try {
+        await updateWorkMutate({
+          activityId: actId,
+          studentId: studId,
+          body: { points_override: points },
+        });
+      } catch (err) {
+        toast.add({
+          type: "error",
+          title: err instanceof Error ? err.message : "Failed to update score",
+        });
+        throw err;
+      }
+    },
+    [updateWorkMutate]
+  );
+
+  const handleNavigateDown = useCallback(
+    (row: number, column: number) => {
+      if (row >= rows.length - 1) {
+        // Reached the end of the roster: do not loop into edit mode!
+        return;
+      }
+      const nextRow = row + 1;
+      setActiveCell({ row: nextRow, col: column });
+      const nextCell = tableRef.current?.querySelector<HTMLElement>(
+        `[data-gradecell][data-row="${nextRow}"][data-column="${column}"]`
+      );
+      if (nextCell) {
+        nextCell.focus();
+      }
+    },
+    [rows.length]
+  );
+
   if (!query.isAccountActive)
     return (
       <Alert role="status">
@@ -329,44 +458,14 @@ function SectionGrid({
         isRetrying={query.isFetching}
       />
     );
-  if (!query.data || query.data.section_id !== sectionId)
-    return <GradebookWorkspaceSkeleton />;
+  if (!book) return <GradebookWorkspaceSkeleton />;
 
-  const book = query.data;
-  const rows = book.rows.filter((row) =>
-    row.student_name.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-  );
-  const activities = book.activities.filter(
-    (activity) =>
-      (!activityId || activity.id === activityId) &&
-      (filter === "all" || activity.is_archived === (filter === "archived"))
-  );
-  const targets = selected.size ? book.rows.filter((row) => selected.has(row.student_id)) : rows;
-
-  let gradedCellsCount = 0;
-  let pendingDraftReleaseCount = 0;
-  let awaitingScanCount = 0;
-
-  book.rows.forEach((row) => {
-    row.cells.forEach((c) => {
-      if (!c.applicable) return;
-      if (c.coursework_status === "Missing" && c.active_submission_id === null) {
-        awaitingScanCount++;
-      }
-      if (c.final_points !== null) {
-        gradedCellsCount++;
-        if (c.publication !== "released") {
-          pendingDraftReleaseCount++;
-        }
-      } else if (c.points_possible === null && c.coursework_status === "Draft") {
-        pendingDraftReleaseCount++;
-      }
-    });
-  });
+  const clampedRow = rows.length > 0 ? Math.min(activeCell.row, rows.length - 1) : 0;
+  const clampedCol = Math.min(activeCell.col, activities.length);
 
   function beginBulk(targetActivityId: string, operation: "zero" | "excuse" | "release") {
-    const eligibleCount = (operation === "release" ? book.rows : targets).filter((row) => {
-      const work = row.cells.find((entry) => entry.activity_id === targetActivityId);
+    const eligibleCount = (operation === "release" ? book!.rows : targets).filter((row) => {
+      const work = cellMapByStudent.get(row.student_id)?.get(targetActivityId);
       if (!work?.applicable || work.coursework_status === "Excused") return false;
       if (operation === "zero")
         return (
@@ -389,43 +488,6 @@ function SectionGrid({
     });
   }
 
-  const toggle = (id: string, checked: boolean) =>
-    setSelected((old) => {
-      const next = new Set(old);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-
-  async function handleSaveScore(actId: string, studId: string, score: string) {
-    const points = score === "" ? null : Number(score);
-    try {
-      await actions.updateWork.mutateAsync({
-        activityId: actId,
-        studentId: studId,
-        body: { points_override: points },
-      });
-    } catch (err) {
-      toast.add({ type: "error", title: err instanceof Error ? err.message : "Failed to update score" });
-      throw err;
-    }
-  }
-
-  function handleNavigateDown(row: number, column: number) {
-    if (row >= rows.length - 1) {
-      // Reached the end of the roster: do not loop into edit mode!
-      return;
-    }
-    const nextRow = row + 1;
-    setActiveCell({ row: nextRow, col: column });
-    const nextCell = tableRef.current?.querySelector<HTMLElement>(
-      `[data-gradecell][data-row="${nextRow}"][data-column="${column}"]`
-    );
-    if (nextCell) {
-      nextCell.focus();
-    }
-  }
-
   function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
     if (!event.key.startsWith("Arrow") && event.key !== "Home" && event.key !== "End") return;
     if (
@@ -444,9 +506,10 @@ function SectionGrid({
 
     let nextRow = row;
     let nextColumn = column;
+    const maxRow = Math.max(rows.length - 1, 0);
     const maxColumn = activities.length;
 
-    if (event.key === "ArrowDown") nextRow = Math.min(row + 1, rows.length - 1);
+    if (event.key === "ArrowDown") nextRow = Math.min(row + 1, maxRow);
     else if (event.key === "ArrowUp") nextRow = Math.max(row - 1, 0);
     else if (event.key === "ArrowRight") nextColumn = Math.min(column + 1, maxColumn);
     else if (event.key === "ArrowLeft") nextColumn = Math.max(column - 1, 0);
@@ -473,13 +536,13 @@ function SectionGrid({
       {/* Unified Filter & Search Toolbar — matches Activities and Roster */}
       <Card size="sm" className="print:hidden">
         <CardContent className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
-          {/* Row 1 on mobile / Left on desktop: Search + Activity Filter */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Search + Activity Filter */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
             <SearchInput
               ref={searchInputRef}
               aria-label="Find student in gradebook"
               placeholder="Find student…"
-              containerClassName="flex-1 min-w-0 lg:w-60"
+              containerClassName="w-full sm:flex-1 sm:min-w-0 lg:w-60"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onClear={() => setSearch("")}
@@ -493,7 +556,7 @@ function SectionGrid({
                     variant="outline"
                     size="sm"
                     aria-label="Show activities"
-                    className="min-h-11 sm:min-h-9 shrink-0 justify-between"
+                    className="w-full sm:w-auto min-h-11 sm:min-h-9 shrink-0 justify-between"
                   />
                 }
               >
@@ -516,8 +579,8 @@ function SectionGrid({
             </DropdownMenu>
           </div>
 
-          {/* Row 2 on mobile / Right on desktop: Section FilterPills + View Mode Toggle */}
-          <div className="flex items-center justify-between lg:justify-end gap-2 min-w-0 flex-1">
+          {/* Section FilterPills + View Mode Toggle */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2 min-w-0 flex-1">
             {sectionItems.length > 0 && (
               <FilterPills
                 items={sectionItems}
@@ -525,7 +588,7 @@ function SectionGrid({
                 onChange={onSelectSection}
                 label="Section:"
                 ariaLabel="Select section"
-                containerClassName="min-w-0 flex-1 lg:flex-initial lg:justify-end"
+                containerClassName="w-full sm:w-auto min-w-0 sm:flex-1 lg:flex-initial lg:justify-end"
               />
             )}
 
@@ -541,7 +604,7 @@ function SectionGrid({
               size="sm"
               spacing={0}
               aria-label="Gradebook view mode"
-              className="shrink-0"
+              className="shrink-0 self-end sm:self-auto"
             >
               <ToggleGroupItem
                 value="points"
@@ -584,7 +647,7 @@ function SectionGrid({
                 <span className="size-1.5 rounded-full bg-band-2" aria-hidden="true" />
                 <span>{pendingDraftReleaseCount} draft {pendingDraftReleaseCount === 1 ? "grade" : "grades"} pending release</span>
               </Badge>
-            ) : (
+            ) : gradedCellsCount > 0 ? (
               <Badge
                 variant="outline"
                 className="h-auto gap-1.5 rounded-full bg-band-4/15 border-band-4/30 px-2 py-0.5 sm:px-2.5 sm:py-1 text-xs font-medium text-band-4-text"
@@ -592,16 +655,17 @@ function SectionGrid({
                 <span className="size-1.5 rounded-full bg-band-4" aria-hidden="true" />
                 <span>All current grades released</span>
               </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-auto gap-1.5 rounded-full px-2 py-0.5 sm:px-2.5 sm:py-1 text-xs font-medium text-muted-foreground"
+              >
+                No grades recorded yet
+              </Badge>
             )}
           </div>
         </CardContent>
       </Card>
-
-      {selected.size > 0 && (
-        <p className="text-muted-foreground text-xs print:hidden">
-          {selected.size} {selected.size === 1 ? "student" : "students"} selected.
-        </p>
-      )}
 
       {!book.rows.length ? (
         <Empty className="rounded-xl sm:rounded-2xl border border-border bg-card p-8 shadow-warm">
@@ -636,12 +700,19 @@ function SectionGrid({
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            {onClearActivityFilter ? (
-              <Button variant="outline" size="sm" onClick={onClearActivityFilter}>
-                Show all activities
+            {book.activities.length === 0 ? (
+              <Button nativeButton={false} variant="outline" size="sm" render={<Link href="/activities" />}>
+                Open activities
               </Button>
             ) : (
-              <Button variant="outline" size="sm" onClick={() => setFilter("all")}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFilter("all");
+                  if (activityId) onClearActivityFilter?.();
+                }}
+              >
                 Show all activities
               </Button>
             )}
@@ -679,14 +750,15 @@ function SectionGrid({
           <div className="hidden md:block print:block">
             <div
               ref={tableRef}
-            className={cn(
-              "bg-card max-h-[70svh] overflow-auto rounded-xl sm:rounded-2xl border border-border transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:max-h-none print:overflow-visible print:border-none print:shadow-none",
-              selected.size > 0 && "pb-24 sm:pb-20"
-            )}
-            tabIndex={-1}
-            aria-label={`${book.section_name} grades, scroll for more activities. Use arrow keys to navigate cells, Enter to edit, Space to inspect.`}
-            onKeyDown={moveFocus}
-          >
+              role="region"
+              className={cn(
+                "bg-card max-h-[70svh] overflow-auto rounded-xl sm:rounded-2xl border border-border transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:max-h-none print:overflow-visible print:border-none print:shadow-none",
+                selected.size > 0 && "pb-24 sm:pb-20"
+              )}
+              tabIndex={-1}
+              aria-label={`${book.section_name} grades, scroll for more activities. Use arrow keys to navigate cells, Enter to edit, Space to inspect.`}
+              onKeyDown={moveFocus}
+            >
             <Table
               disableContainer
               className="w-full border-collapse text-sm"
@@ -704,7 +776,7 @@ function SectionGrid({
                     scope="col"
                     role="columnheader"
                     aria-colindex={1}
-                    className="bg-card sticky left-0 z-30 h-auto min-w-32 max-w-36 sm:min-w-48 border-r p-3 [&:has([role=checkbox])]:pr-3 text-left whitespace-normal print:static"
+                    className="bg-card sticky left-0 z-30 h-auto min-w-36 lg:min-w-48 max-w-44 lg:max-w-56 border-r p-3 [&:has([role=checkbox])]:pr-3 text-left whitespace-normal print:static"
                   >
                     <FieldLabel className="flex items-center gap-2.5 sm:gap-3 font-medium text-foreground cursor-pointer select-none">
                       <Checkbox
@@ -757,7 +829,7 @@ function SectionGrid({
                                 variant="ghost"
                                 size="icon"
                                 aria-label={`Actions for ${act.title}`}
-                                className="shrink-0 text-muted-foreground hover:text-foreground print:hidden"
+                                className="shrink-0 [@media(pointer:coarse)]:size-11 text-muted-foreground hover:text-foreground print:hidden"
                               />
                             }
                           >
@@ -825,13 +897,14 @@ function SectionGrid({
                     key={row.student_id}
                     role="row"
                     aria-rowindex={rowIndex + 2}
+                    aria-selected={selected.has(row.student_id)}
                     className="border-b last:border-0 hover:bg-muted/30 transition-colors group/row"
                   >
                     <TableHead
                       scope="row"
                       role="rowheader"
                       aria-colindex={1}
-                      className="bg-card sticky left-0 z-10 h-auto border-r p-3 [&:has([role=checkbox])]:pr-3 text-left font-medium whitespace-normal print:static group-hover/row:bg-muted/30 transition-colors"
+                      className="bg-card sticky left-0 z-10 h-auto border-r p-3 [&:has([role=checkbox])]:pr-3 text-left font-medium whitespace-normal print:static group-hover/row:bg-[color-mix(in_srgb,var(--card)_70%,var(--muted))] transition-colors"
                     >
                       <FieldLabel className="flex items-center gap-2.5 sm:gap-3 cursor-pointer select-none leading-snug">
                         <Checkbox
@@ -844,15 +917,20 @@ function SectionGrid({
                       </FieldLabel>
                     </TableHead>
                     {activities.map((act, column) => {
-                      const work = row.cells.find((entry) => entry.activity_id === act.id);
-                      const isCellFocused = activeCell.row === rowIndex && activeCell.col === column;
+                      const work = cellMapByStudent.get(row.student_id)?.get(act.id);
+                      const isCellFocused = clampedRow === rowIndex && clampedCol === column;
                       if (!work) {
                         return (
                           <TableCell
                             key={act.id}
                             role="gridcell"
                             aria-colindex={column + 2}
-                            className="border-r p-1 align-top text-muted-foreground text-xs whitespace-normal"
+                            data-gradecell
+                            data-row={rowIndex}
+                            data-column={column}
+                            tabIndex={isCellFocused ? 0 : -1}
+                            onFocus={() => handleFocusCell(rowIndex, column)}
+                            className="border-r p-2 align-top text-muted-foreground text-xs whitespace-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                           >
                             Not assigned
                           </TableCell>
@@ -863,7 +941,6 @@ function SectionGrid({
                           key={act.id}
                           role="gridcell"
                           aria-colindex={column + 2}
-                          aria-selected={isCellFocused}
                           className="border-r p-1 align-top whitespace-normal"
                         >
                           <GradebookCellButton
@@ -874,14 +951,12 @@ function SectionGrid({
                               studentId: work.student_id,
                             })}
                             label={`${row.student_name}, ${act.title}`}
-                            onOpen={() => setCell(work)}
+                            onOpenCell={handleOpenCell}
                             row={rowIndex}
                             column={column}
                             isFocused={isCellFocused}
-                            onFocusCell={() => setActiveCell({ row: rowIndex, col: column })}
-                            onSaveScore={(score) =>
-                              handleSaveScore(act.id, row.student_id, score)
-                            }
+                            onFocusCell={handleFocusCell}
+                            onSaveScore={handleSaveScore}
                             onNavigateDown={handleNavigateDown}
                           />
                         </TableCell>
@@ -890,21 +965,17 @@ function SectionGrid({
                     <TableCell
                       role="gridcell"
                       aria-colindex={activities.length + 2}
-                      aria-selected={activeCell.row === rowIndex && activeCell.col === activities.length}
                       data-gradecell
                       data-row={rowIndex}
                       data-column={activities.length}
-                      tabIndex={activeCell.row === rowIndex && activeCell.col === activities.length ? 0 : -1}
-                      onFocus={() => setActiveCell({ row: rowIndex, col: activities.length })}
+                      tabIndex={
+                        clampedRow === rowIndex && clampedCol === activities.length ? 0 : -1
+                      }
+                      onFocus={() => handleFocusCell(rowIndex, activities.length)}
                       aria-label={`${row.student_name} overall grade: ${row.totals.earned} of ${row.totals.possible} points, ${
                         row.totals.percentage === null ? "no included grades" : `${row.totals.percentage}%`
                       }`}
-                      className={cn(
-                        "p-3 align-top tabular-nums whitespace-normal transition-colors focus-visible:outline-none",
-                        activeCell.row === rowIndex && activeCell.col === activities.length
-                          ? "border-primary/60 ring-2 ring-primary/40 bg-muted/40"
-                          : ""
-                      )}
+                      className="p-3 align-top tabular-nums whitespace-normal transition-colors focus-visible:outline-none focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:bg-muted/40"
                     >
                       <p className="font-semibold text-foreground">
                         {row.totals.earned} / {row.totals.possible}
@@ -950,7 +1021,7 @@ function SectionGrid({
           selectedCount={selected.size}
           totalCount={rows.length}
           itemLabel="student"
-          allSelected={rows.length > 0 && selected.size === rows.length}
+          allSelected={rows.length > 0 && rows.every((r) => selected.has(r.student_id))}
           onSelectAll={() => setSelected(new Set(rows.map((r) => r.student_id)))}
           onClearSelection={() => setSelected(new Set())}
           ariaLabel="Gradebook batch student actions"
@@ -962,7 +1033,7 @@ function SectionGrid({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs bg-background/80 cursor-pointer"
+                    className="h-11 sm:h-9 text-xs cursor-pointer"
                     disabled={
                       !activities.some(
                         (a) => a.id === activityId && a.points_possible !== null
@@ -975,7 +1046,7 @@ function SectionGrid({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 text-xs bg-background/80 cursor-pointer"
+                    className="h-11 sm:h-9 text-xs cursor-pointer"
                     onClick={() => beginBulk(activityId, "excuse")}
                   >
                     Excuse
@@ -989,7 +1060,7 @@ function SectionGrid({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-9 text-xs bg-background/80 cursor-pointer"
+                        className="h-11 sm:h-9 text-xs cursor-pointer"
                       />
                     }
                   >
@@ -1076,6 +1147,7 @@ function SectionGrid({
             key={`${cell.student_id}:${cell.activity_id}`}
             userId={userId}
             cell={activeCell}
+            accountActive={query.isAccountActive}
             studentName={studentIndex >= 0 ? rows[studentIndex]?.student_name : undefined}
             activityTitle={
               book.activities.find((activity) => activity.id === cell.activity_id)?.title
