@@ -1239,150 +1239,25 @@ def segment_lines_and_words(
         line_proj_masks[row.line_index] = row.proj_mask
         total_words += len(words_in_line)
 
-    # §5.2c Over-split narrow-piece merge pass when expected_word_count indicates over-segmentation
+    # §5.2c Target-aware bidirectional word reconciliation (Pass A merge / Pass B split)
+    from app.cv.reconciliation import reconcile_merged_words, reconcile_over_split_words
+
     if expected_word_count is not None and total_words > expected_word_count:
-        while total_words > expected_word_count:
-            best_merge: Optional[Tuple[LineSegment, int, float]] = None
-            for seg in line_segments:
-                u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
-                for idx in range(len(seg.words) - 1):
-                    w1, w2 = seg.words[idx], seg.words[idx + 1]
-                    gap_px = _word_gap_px(w1, w2)
-                    g_norm = gap_px / u_h
-                    narrow_piece = min(w1.bbox[2], w2.bbox[2]) < (1.10 * u_h)
-                    if g_norm <= 0.65 and narrow_piece:
-                        score = 1.0 - g_norm
-                        if best_merge is None or score > best_merge[2]:
-                            best_merge = (seg, idx, score)
-            if best_merge is None:
-                break
-            target_seg, m_idx, _ = best_merge
-            u_h = max(1.0, float(target_seg.baseline_y - target_seg.midline_y))
-            wl, wr = target_seg.words[m_idx], target_seg.words[m_idx + 1]
-            lx, ly, lw, lh = wl.bbox
-            rx, ry, rw, rh = wr.bbox
-            mx1, my1 = min(lx, rx), min(ly, ry)
-            mx2, my2 = max(lx + lw, rx + rw), max(ly + lh, ry + rh)
-            mbw, mbh = max(1, mx2 - mx1), max(1, my2 - my1)
-            absorbed = _word_gap_px(wl, wr)
-            raw_intra = list(wl.raw_intra_word_gaps) + [absorbed] + list(wr.raw_intra_word_gaps)
-            merged_core_span = (
-                (
-                    min(wl.core_x_span[0], wr.core_x_span[0]),
-                    max(wl.core_x_span[1], wr.core_x_span[1]),
-                )
-                if wl.core_x_span is not None and wr.core_x_span is not None
-                else None
-            )
-            merged_word = WordSegment(
-                word_index=wl.word_index,
-                bbox=(mx1, my1, mbw, mbh),
-                gray_crop=deskew.gray[my1 : my1 + mbh, mx1 : mx1 + mbw],
-                binary_crop=deskew.binary[my1 : my1 + mbh, mx1 : mx1 + mbw],
-                intra_word_gaps=[round(g / u_h, 3) for g in raw_intra],
-                raw_intra_word_gaps=raw_intra,
-                core_x_span=merged_core_span,
-            )
-            target_seg.words[m_idx : m_idx + 2] = [merged_word]
-            target_seg.raw_word_gaps = [
-                _word_gap_px(target_seg.words[k], target_seg.words[k + 1])
-                for k in range(len(target_seg.words) - 1)
-            ]
-            target_seg.word_gaps = [round(g / u_h, 3) for g in target_seg.raw_word_gaps]
-            target_seg.intra_word_gaps = [
-                ig for w_item in target_seg.words for ig in w_item.intra_word_gaps
-            ]
-            running_idx = 0
-            for seg in line_segments:
-                for w_item in seg.words:
-                    w_item.word_index = running_idx
-                    running_idx += 1
-            total_words = running_idx
-
-    # §5.2c Secondary tight-word split pass when expected_word_count indicates merged words
-    if expected_word_count is not None and 0 < total_words < expected_word_count:
-        while total_words < expected_word_count:
-            all_widths = [w.bbox[2] for seg in line_segments for w in seg.words]
-            if not all_widths:
-                break
-            median_w = float(np.median(all_widths))
-            best_candidate: Optional[Tuple[LineSegment, int, int, float]] = None
-
-            for seg in line_segments:
-                pm = line_proj_masks.get(seg.line_index)
-                if pm is None:
-                    continue
-                u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
-                for w_idx, w_seg in enumerate(seg.words):
-                    found = _find_best_tight_split_x(
-                        proj_mask=pm,
-                        word=w_seg,
-                        unit_height=u_h,
-                        median_word_w=median_w,
-                        num_total_words=total_words,
-                    )
-                    if found is not None:
-                        split_x, score = found
-                        if best_candidate is None or score > best_candidate[3]:
-                            best_candidate = (seg, w_idx, split_x, score)
-
-            if best_candidate is None:
-                break
-
-            target_seg, w_idx, split_x, _ = best_candidate
-            pm = line_proj_masks[target_seg.line_index]
-            u_h = max(1.0, float(target_seg.baseline_y - target_seg.midline_y))
-            orig_word = target_seg.words[w_idx]
-            ox, _, ow, _ = orig_word.bbox
-            left_word = _make_word_from_span(
-                proj_mask=pm,
-                deskew=deskew,
-                band_top=target_seg.row_band[0],
-                band_bottom=target_seg.row_band[1],
-                top_y=target_seg.topline_y,
-                mid_y=target_seg.midline_y,
-                base_y=target_seg.baseline_y,
-                x_start=ox,
-                x_end=split_x,
-                word_index=orig_word.word_index,
-                unit_height=u_h,
-                img_w=img_w,
-                img_h=img_h,
-            )
-            right_word = _make_word_from_span(
-                proj_mask=pm,
-                deskew=deskew,
-                band_top=target_seg.row_band[0],
-                band_bottom=target_seg.row_band[1],
-                top_y=target_seg.topline_y,
-                mid_y=target_seg.midline_y,
-                base_y=target_seg.baseline_y,
-                x_start=split_x,
-                x_end=ox + ow,
-                word_index=orig_word.word_index + 1,
-                unit_height=u_h,
-                img_w=img_w,
-                img_h=img_h,
-            )
-            if left_word is None or right_word is None:
-                break
-
-            target_seg.words[w_idx : w_idx + 1] = [left_word, right_word]
-            target_seg.raw_word_gaps = [
-                _word_gap_px(target_seg.words[k], target_seg.words[k + 1])
-                for k in range(len(target_seg.words) - 1)
-            ]
-            target_seg.word_gaps = [round(g / u_h, 3) for g in target_seg.raw_word_gaps]
-            target_seg.intra_word_gaps = [
-                ig for w_item in target_seg.words for ig in w_item.intra_word_gaps
-            ]
-
-            running_idx = 0
-            for seg in line_segments:
-                for w_item in seg.words:
-                    w_item.word_index = running_idx
-                    running_idx += 1
-            total_words = running_idx
+        total_words = reconcile_over_split_words(
+            line_segments=line_segments,
+            deskew=deskew,
+            line_proj_masks=line_proj_masks,
+            expected_word_count=expected_word_count,
+            target_words=target_words,
+        )
+    elif expected_word_count is not None and 0 < total_words < expected_word_count:
+        total_words = reconcile_merged_words(
+            line_segments=line_segments,
+            deskew=deskew,
+            line_proj_masks=line_proj_masks,
+            expected_word_count=expected_word_count,
+            target_words=target_words,
+        )
 
     # §5.2b Off-guidelines placement check:
     # If guidelines exist but insufficient words were found inside them, check whether handwriting

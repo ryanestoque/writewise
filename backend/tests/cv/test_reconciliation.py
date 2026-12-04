@@ -1,0 +1,176 @@
+"""Unit tests for target-aware bidirectional word reconciliation (CV_PIPELINE §5.2c)."""
+
+import cv2
+import numpy as np
+import pytest
+
+from app.cv.guide_lines import DeskewResult
+from app.cv.segmentation import PostSegmentationRejection, segment_lines_and_words
+
+
+def _draw_word(
+    binary: np.ndarray, x1: int, x2: int, mid_y: int, base_y: int, step: int = 20
+) -> None:
+    for x in range(x1, max(x1 + 1, x2 - 8), step):
+        cv2.rectangle(binary, (x, mid_y + 8), (min(x2, x + 12), base_y - 4), 255, thickness=-1)
+    cv2.line(binary, (x1, base_y - 10), (x2, base_y - 10), 255, thickness=4)
+
+
+def test_pass_a_merges_detached_capital_on_multiline_worksheet():
+    """Detached capital 'T' + 'he' on line 1 merges back to 'The' on a multi-line worksheet."""
+    h, w = 900, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Line 0 (unit_h = 80): top=100, mid=180, base=260 -> "The" (split as 'T' + 'he') + "fox"
+    # Detached 'T': x=100..145 (45px < 1.1*80), gap=44px (0.55*unit_h), 'he': x=189..300
+    _draw_word(binary, 100, 145, 180, 260)
+    _draw_word(binary, 189, 300, 180, 260)
+    # Normal space (~110px) then 'fox'
+    _draw_word(binary, 410, 560, 180, 260)
+
+    # Line 1 (unit_h = 80): top=380, mid=460, base=540 -> "jumps" + "high"
+    _draw_word(binary, 100, 340, 460, 540)
+    _draw_word(binary, 450, 660, 460, 540)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[100, 380],
+        midline_y=[180, 460],
+        baseline_y=[260, 540],
+    )
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["The", "fox", "jumps", "high"],
+        validate_script=False,
+    )
+    assert result.total_word_count == 4
+    assert len(result.lines[0].words) == 2
+    assert len(result.lines[1].words) == 2
+    # Merged 'The' spans x=100..300
+    assert result.lines[0].words[0].bbox[0] <= 105
+    assert result.lines[0].words[0].bbox[0] + result.lines[0].words[0].bbox[2] >= 295
+
+
+def test_pass_b_splits_merged_short_words_not_wide_single_word():
+    """On 'I am happy', merged 'I'+'am' splits instead of splitting the wide word 'happy'."""
+    h, w = 600, 1600
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Merged "I am": 'I' at x=120..165 (45px), tight 22px gap, 'am' at x=187..365 (178px)
+    _draw_word(binary, 120, 165, mid_y, base_y)
+    _draw_word(binary, 187, 365, mid_y, base_y)
+
+    # Single wide word "happy": x=490..870 (380px, solid continuous strokes, no valley)
+    _draw_word(binary, 490, 870, mid_y, base_y, step=18)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["I", "am", "happy"],
+        validate_script=False,
+    )
+    assert result.total_word_count == 3
+    w0, w1, w2 = result.lines[0].words
+    assert w0.bbox[2] < 80
+    assert 130 <= w1.bbox[2] <= 220
+    assert w2.bbox[2] >= 350
+
+
+def test_anti_force_fit_rejects_incomplete_worksheet_without_valleys():
+    """2 solid words written for a 5-word prompt must still raise SEGMENTATION_COUNT_MISMATCH."""
+    h, w = 600, 1600
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Only 2 solid continuous words (no internal valleys)
+    _draw_word(binary, 120, 360, mid_y, base_y, step=14)
+    _draw_word(binary, 500, 740, mid_y, base_y, step=14)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    with pytest.raises(PostSegmentationRejection) as exc_info:
+        segment_lines_and_words(
+            deskew,
+            target_words=["the", "quick", "brown", "fox", "jumps"],
+            validate_script=False,
+        )
+    assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
+    assert exc_info.value.detected_words == 2
+
+
+def test_anti_force_fit_rejects_extra_clearly_separated_words():
+    """8 well-spaced words for a 4-word prompt must not be force-merged; must reject."""
+    h, w = 900, 1800
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # 4 well-spaced words on line 0, 4 well-spaced words on line 1 (gap=130px > 0.85*80)
+    for row_mid, row_base in ((180, 260), (460, 540)):
+        for k in range(4):
+            sx = 100 + k * 330
+            _draw_word(binary, sx, sx + 200, row_mid, row_base)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[100, 380],
+        midline_y=[180, 460],
+        baseline_y=[260, 540],
+    )
+
+    with pytest.raises(PostSegmentationRejection) as exc_info:
+        segment_lines_and_words(
+            deskew,
+            target_words=["the", "quick", "brown", "fox"],
+            validate_script=False,
+        )
+    assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
+    assert exc_info.value.detected_words == 8
+
+
+def test_pass_a_never_merges_words_across_lines():
+    """Narrow words on row 0 and row 1 must never be merged across lines even when count is over."""
+    h, w = 900, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Row 0 (unit_h = 80): narrow fragment x=100..155
+    _draw_word(binary, 100, 155, 180, 260)
+    # Row 1 (unit_h = 80): narrow fragment immediately adjacent in x at x=165..225
+    _draw_word(binary, 165, 225, 460, 540)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[100, 380],
+        midline_y=[180, 460],
+        baseline_y=[260, 540],
+    )
+
+    with pytest.raises(PostSegmentationRejection) as exc_info:
+        segment_lines_and_words(
+            deskew,
+            target_words=["The"],
+            validate_script=False,
+        )
+    assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
+    assert exc_info.value.detected_words == 2
