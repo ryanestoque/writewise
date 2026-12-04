@@ -27,6 +27,84 @@ class DeskewResult:
     deskewed_image_bytes: Optional[bytes] = None
 
 
+def _interpolate_missing_rulings(
+    topline_y: List[int],
+    midline_y: List[int],
+    baseline_y: List[int],
+    binary: np.ndarray,
+    h_only: np.ndarray,
+    img_h: int,
+    img_w: int,
+    margin_guard: int,
+) -> tuple[List[int], List[int], List[int]]:
+    """Interpolate occluded interior 3-line triples on regular grids with handwriting ink."""
+    if len(baseline_y) < 2:
+        return topline_y, midline_y, baseline_y
+
+    med_sp1 = float(np.median([m - t for t, m in zip(topline_y, midline_y)]))
+    med_sp2 = float(np.median([b - m for m, b in zip(midline_y, baseline_y)]))
+    if med_sp1 <= 0 or med_sp2 <= 0:
+        return topline_y, midline_y, baseline_y
+
+    deltas = [baseline_y[k + 1] - baseline_y[k] for k in range(len(baseline_y) - 1)]
+    positive_deltas = [d for d in deltas if d > 0]
+    if not positive_deltas:
+        return topline_y, midline_y, baseline_y
+
+    if len(baseline_y) >= 3:
+        min_delta = float(min(positive_deltas))
+        base_cluster = [d for d in positive_deltas if d <= 1.35 * min_delta]
+        unit_pitch = float(np.median(base_cluster)) if base_cluster else min_delta
+    else:
+        continuous_pitch = med_sp1 + med_sp2
+        if abs(deltas[0] - 2.0 * continuous_pitch) <= 0.15 * continuous_pitch:
+            unit_pitch = continuous_pitch
+        else:
+            return topline_y, midline_y, baseline_y
+
+    if unit_pitch <= 0:
+        return topline_y, midline_y, baseline_y
+
+    stroke_only = cv2.bitwise_and(binary, cv2.bitwise_not(h_only))
+    x1 = int(img_w * 0.05)
+    x2 = int(img_w * 0.95)
+    min_core_ink = max(40, int(0.12 * (med_sp2**2)))
+
+    out_top: List[int] = [topline_y[0]]
+    out_mid: List[int] = [midline_y[0]]
+    out_base: List[int] = [baseline_y[0]]
+
+    for k in range(len(baseline_y) - 1):
+        delta = float(baseline_y[k + 1] - baseline_y[k])
+        matched_mult = None
+        for mult in (2, 3):
+            if abs(delta - mult * unit_pitch) <= 0.15 * unit_pitch:
+                matched_mult = mult
+                break
+
+        if matched_mult is not None:
+            step = delta / matched_mult
+            for slot in range(1, matched_mult):
+                cand_base = int(round(baseline_y[k] + slot * step))
+                cand_mid = int(round(cand_base - med_sp2))
+                cand_top = int(round(cand_mid - med_sp1))
+                if cand_top < margin_guard or cand_base > (img_h - margin_guard):
+                    continue
+                if cand_mid >= cand_base:
+                    continue
+                core_ink = int(np.sum(stroke_only[cand_mid:cand_base, x1:x2] > 0))
+                if core_ink >= min_core_ink:
+                    out_top.append(cand_top)
+                    out_mid.append(cand_mid)
+                    out_base.append(cand_base)
+
+        out_top.append(topline_y[k + 1])
+        out_mid.append(midline_y[k + 1])
+        out_base.append(baseline_y[k + 1])
+
+    return out_top, out_mid, out_base
+
+
 def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
     """Detect guide lines and deskew the image.
 
@@ -102,16 +180,24 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
     # Instead, we measure the local red prominence above the surrounding paper background.
     if deskewed_color is not None:
         b_ch, g_ch, r_ch = cv2.split(deskewed_color)
-        red_diff = cv2.subtract(r_ch, cv2.max(g_ch, b_ch))
         v_ksize = max(9, int(h * 0.008))
         if v_ksize % 2 == 0:
             v_ksize += 1
         v_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (1, v_ksize))
+
+        red_diff = cv2.subtract(r_ch, cv2.max(g_ch, b_ch))
         bg_red = cv2.morphologyEx(red_diff, cv2.MORPH_OPEN, v_kernel)
         red_prominence = cv2.subtract(red_diff, bg_red)
         _, red_lines = cv2.threshold(red_prominence, 8, 255, cv2.THRESH_BINARY)
         h_red = cv2.morphologyEx(red_lines, cv2.MORPH_OPEN, h_kernel)
         h_only = cv2.bitwise_or(h_only, h_red)
+
+        blue_diff = cv2.subtract(b_ch, cv2.max(r_ch, g_ch))
+        bg_blue = cv2.morphologyEx(blue_diff, cv2.MORPH_OPEN, v_kernel)
+        blue_prominence = cv2.subtract(blue_diff, bg_blue)
+        _, blue_lines = cv2.threshold(blue_prominence, 8, 255, cv2.THRESH_BINARY)
+        h_blue = cv2.morphologyEx(blue_lines, cv2.MORPH_OPEN, h_kernel)
+        h_only = cv2.bitwise_or(h_only, h_blue)
 
     row_proj = np.sum(h_only > 0, axis=1)  # number of guideline ink pixels per row
 
@@ -340,6 +426,17 @@ def detect_and_deskew(preprocessed: PreprocessResult) -> DeskewResult:
         topline_y = filtered_top
         midline_y = filtered_mid
         baseline_y = filtered_base
+
+    topline_y, midline_y, baseline_y = _interpolate_missing_rulings(
+        topline_y=topline_y,
+        midline_y=midline_y,
+        baseline_y=baseline_y,
+        binary=binary,
+        h_only=h_only,
+        img_h=h,
+        img_w=w,
+        margin_guard=margin_guard,
+    )
 
     return DeskewResult(
         gray=gray,

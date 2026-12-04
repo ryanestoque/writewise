@@ -255,3 +255,90 @@ def test_detect_and_deskew_warm_lighting_does_not_flood_red_mask():
     assert abs(result.midline_y[0] - 500) <= 1
     assert result.baseline_y[0] == 600
 
+
+def test_detect_and_deskew_recovers_faint_blue_rulings_under_warm_lighting():
+    """Faint blue top/baselines under warm indoor lighting are recovered via blue prominence."""
+    import cv2
+    import numpy as np
+
+    from app.cv.preprocessing import preprocess_array
+
+    h, w = 1000, 1400
+    # Warm off-white paper (BGR: slightly lower B, higher R/G)
+    color = np.full((h, w, 3), (226, 236, 242), dtype=np.uint8)
+
+    # Row 0: top=300 (faint blue), mid=360 (faint red), base=420 (faint blue)
+    # Row 1: top=540 (faint blue), mid=600 (faint red), base=660 (faint blue)
+    for top_y, mid_y, base_y in ((300, 360, 420), (540, 600, 660)):
+        # Faint blue: blue channel higher than R/G, grayscale contrast too subtle for Otsu alone
+        cv2.line(color, (60, top_y), (w - 60, top_y), (236, 212, 206), thickness=3)
+        cv2.line(color, (60, mid_y), (w - 60, mid_y), (206, 210, 240), thickness=2)
+        cv2.line(color, (60, base_y), (w - 60, base_y), (236, 212, 206), thickness=3)
+
+    # Add dark handwriting ink so Otsu threshold tracks dark strokes rather than faint lines
+    for y_core in (395, 635):
+        for x in range(180, 900, 35):
+            cv2.line(color, (x, y_core - 25), (x + 15, y_core + 18), (25, 25, 25), thickness=5)
+
+    prep = preprocess_array(color)
+    result = detect_and_deskew(prep)
+
+    assert len(result.baseline_y) == 2
+    assert abs(result.topline_y[0] - 300) <= 5
+    assert abs(result.midline_y[0] - 360) <= 5
+    assert abs(result.baseline_y[0] - 420) <= 5
+    assert abs(result.baseline_y[1] - 660) <= 5
+
+
+def test_detect_and_deskew_interpolates_occluded_interior_row_with_ink():
+    """An occluded interior ruling row on a regular 3-line grid is recovered when ink exists."""
+    import cv2
+    import numpy as np
+
+    from app.cv.preprocessing import PreprocessResult
+
+    h, w = 1600, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Regular distinct 3-line grid with sp1=60, sp2=60, pitch=240:
+    # Row 0: 200, 260, 320 (visible)
+    # Row 1: 440, 500, 560 (occluded/missing ruling lines, but HAS handwriting ink)
+    # Row 2: 680, 740, 800 (visible)
+    # Row 3: 920, 980, 1040 (visible)
+    for y in (200, 260, 320, 680, 740, 800, 920, 980, 1040):
+        cv2.line(binary, (80, y), (w - 80, y), 255, thickness=3)
+
+    # Draw handwriting ink inside Row 1's core band (y=500..560)
+    for x in range(200, 800, 20):
+        cv2.line(binary, (x, 505), (x + 10, 555), 255, thickness=4)
+
+    gray = 255 - binary
+    prep = PreprocessResult(gray=gray, denoised=gray, binary=binary, otsu_threshold=128.0)
+    result = detect_and_deskew(prep)
+
+    assert len(result.baseline_y) == 4
+    assert abs(result.topline_y[1] - 440) <= 4
+    assert abs(result.midline_y[1] - 500) <= 4
+    assert abs(result.baseline_y[1] - 560) <= 4
+
+
+def test_detect_and_deskew_does_not_interpolate_empty_skipped_row():
+    """A skipped interior row with NO handwriting ink must not be falsely interpolated."""
+    import cv2
+    import numpy as np
+
+    from app.cv.preprocessing import PreprocessResult
+
+    h, w = 1600, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Row 0, Row 2, Row 3 present; Row 1 (440, 500, 560) missing AND completely blank
+    for y in (200, 260, 320, 680, 740, 800, 920, 980, 1040):
+        cv2.line(binary, (80, y), (w - 80, y), 255, thickness=3)
+
+    gray = 255 - binary
+    prep = PreprocessResult(gray=gray, denoised=gray, binary=binary, otsu_threshold=128.0)
+    result = detect_and_deskew(prep)
+
+    assert len(result.baseline_y) == 3
+    assert result.baseline_y == [320, 800, 1040]
