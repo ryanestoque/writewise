@@ -130,9 +130,9 @@ New dedicated module keeping `segmentation.py` focused on geometry and keeping `
 1. **Pass A — Over-count Merge Reconciliation (`reconcile_over_split_words`):**
    - Runs when `target_words` (or `expected_word_count`) is given and `total_words > expected`.
    - Never merges across different lines.
-   - Computes worksheet median inter-word gap ratio `med_word_gap` (fallback `0.75`).
+   - Computes worksheet median inter-word gap ratio `med_word_gap`, floored at `MIN_WORD_GAP_RATIO` (`0.42`) (fallback `0.75` when no inter-word gaps exist).
    - Evaluates every adjacent same-line pair `(w_k, w_{k+1})` separated by normalized gap `g_norm`:
-     - **Gap guardrail (hard):** reject merge if `g_norm > 0.85` AND `g_norm > 1.10 * med_word_gap` (never fuse two clearly separated words).
+     - **Gap guardrail (hard):** reject merge if `g_norm > 0.85` OR `g_norm > 1.25 * med_word_gap` (never fuse two clearly separated words).
      - **Scoring (with `target_words`):**
        - Compare DP width-prior alignment score (`_align_with_widths`-style total compatibility over all words) **before** vs **after** merging `(w_k, w_{k+1})`.
        - Also check classic detached-fragment bonus: either piece has width `< 1.10 * unit_height` (e.g., capital `T`/`I`/`S`/`W` or trailing `-s`/`-d`) and the aligned target word has `len(target_word) >= 2`.

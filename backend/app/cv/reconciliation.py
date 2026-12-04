@@ -13,7 +13,12 @@ from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from app.cv.alignment import _width_compatibility, align_words_to_targets, word_width_prior
+from app.cv.alignment import (
+    WordAlignment,
+    _width_compatibility,
+    align_words_to_targets,
+    word_width_prior,
+)
 from app.cv.guide_lines import DeskewResult
 
 if TYPE_CHECKING:
@@ -42,6 +47,21 @@ def _refresh_line_gaps(seg: LineSegment) -> None:
     seg.intra_word_gaps = [ig for w_item in seg.words for ig in w_item.intra_word_gaps]
 
 
+def _score_from_alignments(
+    alignments: Sequence[WordAlignment],
+    n_bboxes: int,
+    n_targets: int,
+) -> float:
+    """Compute global width-prior alignment quality score from precomputed alignments."""
+    if n_bboxes <= 0 or n_targets <= 0:
+        return 0.0
+    matched = sum(a.similarity for a in alignments if a.match_type == "matched")
+    unmatched_penalty = 0.35 * sum(1 for a in alignments if a.match_type == "unmatched")
+    merged_penalty = 0.25 * sum(1 for a in alignments if a.match_type == "merged")
+    count_penalty = 0.15 * abs(n_bboxes - n_targets)
+    return (matched - unmatched_penalty - merged_penalty - count_penalty) / max(1, n_targets)
+
+
 def _alignment_quality_score(
     bboxes: Sequence[Tuple[int, int, int, int]],
     target_words: Sequence[str],
@@ -50,13 +70,7 @@ def _alignment_quality_score(
     if not bboxes or not target_words:
         return 0.0
     alignments = align_words_to_targets(bboxes, target_words, transcriptions=None)
-    matched = sum(a.similarity for a in alignments if a.match_type == "matched")
-    unmatched_penalty = 0.35 * sum(1 for a in alignments if a.match_type == "unmatched")
-    merged_penalty = 0.25 * sum(1 for a in alignments if a.match_type == "merged")
-    count_penalty = 0.15 * abs(len(bboxes) - len(target_words))
-    return (matched - unmatched_penalty - merged_penalty - count_penalty) / max(
-        1, len(target_words)
-    )
+    return _score_from_alignments(alignments, len(bboxes), len(target_words))
 
 
 def _merge_two_words(
@@ -78,7 +92,11 @@ def _merge_two_words(
     bh = max(1, y2 - y1)
 
     absorbed_gap = _word_gap_px(left, right)
-    raw_intra = list(left.raw_intra_word_gaps) + [absorbed_gap] + list(right.raw_intra_word_gaps)
+    raw_intra = (
+        list(left.raw_intra_word_gaps)
+        + ([absorbed_gap] if absorbed_gap > 0 else [])
+        + list(right.raw_intra_word_gaps)
+    )
     norm_intra = [round(g / unit_height, 3) for g in raw_intra]
     merged_core_span = (
         (
@@ -108,7 +126,7 @@ def reconcile_over_split_words(
     target_words: Optional[Sequence[str]] = None,
 ) -> int:
     """Pass A: Merge same-line over-split word fragments while total_words > expected_word_count."""
-    from app.cv.segmentation import _word_gap_px
+    from app.cv.segmentation import MIN_WORD_GAP_RATIO, _word_gap_px
 
     del line_proj_masks  # Kept in signature for symmetry with Pass B
     total_words = _reindex_lines(line_segments)
@@ -119,7 +137,9 @@ def reconcile_over_split_words(
 
     while total_words > expected_word_count:
         all_word_gaps = [g for seg in line_segments for g in seg.word_gaps]
-        med_word_gap = float(np.median(all_word_gaps)) if all_word_gaps else 0.75
+        med_word_gap = (
+            max(MIN_WORD_GAP_RATIO, float(np.median(all_word_gaps))) if all_word_gaps else 0.75
+        )
         all_bboxes = [w.bbox for seg in line_segments for w in seg.words]
         base_score = _alignment_quality_score(all_bboxes, target_words) if target_words else 0.0
         px_per_unit = (
@@ -173,7 +193,9 @@ def reconcile_over_split_words(
                     else:
                         is_multi_char_target = False
 
-                    cand_score = _alignment_quality_score(cand_bboxes, target_words)
+                    cand_score = _score_from_alignments(
+                        cand_align, len(cand_bboxes), len(target_words)
+                    )
                     delta = cand_score - base_score
                     detached_bonus = 0.08 if (narrow_piece and is_multi_char_target) else 0.0
                     if delta >= 0.05 or (detached_bonus > 0.0 and delta >= -0.02):
@@ -286,6 +308,57 @@ def _find_core_valley_near_ratio(
     return best_valley
 
 
+def _try_build_split_words(
+    proj_mask: np.ndarray,
+    deskew: DeskewResult,
+    seg: LineSegment,
+    orig_word: WordSegment,
+    split_x: int,
+    unit_height: float,
+    img_w: int,
+    img_h: int,
+) -> Optional[Tuple[WordSegment, WordSegment]]:
+    """Build and validate left/right WordSegments for a candidate split_x."""
+    from app.cv.segmentation import _make_word_from_span
+
+    ox, _, ow, _ = orig_word.bbox
+    left_word = _make_word_from_span(
+        proj_mask=proj_mask,
+        deskew=deskew,
+        band_top=seg.row_band[0],
+        band_bottom=seg.row_band[1],
+        top_y=seg.topline_y,
+        mid_y=seg.midline_y,
+        base_y=seg.baseline_y,
+        x_start=ox,
+        x_end=split_x,
+        word_index=orig_word.word_index,
+        unit_height=unit_height,
+        img_w=img_w,
+        img_h=img_h,
+    )
+    if left_word is None:
+        return None
+    right_word = _make_word_from_span(
+        proj_mask=proj_mask,
+        deskew=deskew,
+        band_top=seg.row_band[0],
+        band_bottom=seg.row_band[1],
+        top_y=seg.topline_y,
+        mid_y=seg.midline_y,
+        base_y=seg.baseline_y,
+        x_start=split_x,
+        x_end=ox + ow,
+        word_index=orig_word.word_index + 1,
+        unit_height=unit_height,
+        img_w=img_w,
+        img_h=img_h,
+    )
+    if right_word is None:
+        return None
+    return left_word, right_word
+
+
 def reconcile_merged_words(
     line_segments: List[LineSegment],
     deskew: DeskewResult,
@@ -294,7 +367,7 @@ def reconcile_merged_words(
     target_words: Optional[Sequence[str]] = None,
 ) -> int:
     """Pass B: Split merged words using target width priors + physical core-zone valleys."""
-    from app.cv.segmentation import _find_best_tight_split_x, _make_word_from_span
+    from app.cv.segmentation import _find_best_tight_split_x
 
     img_h, img_w = deskew.binary.shape[:2]
     total_words = _reindex_lines(line_segments)
@@ -308,7 +381,7 @@ def reconcile_merged_words(
         if not flat_refs:
             break
 
-        best_candidate: Optional[Tuple[LineSegment, int, int, float]] = None
+        best_candidate: Optional[Tuple[LineSegment, int, WordSegment, WordSegment, float]] = None
 
         if target_words:
             bboxes = [w.bbox for _, _, w in flat_refs]
@@ -322,23 +395,19 @@ def reconcile_merged_words(
                 if aln.match_type == "merged" and len(aln.target_indices) == 2:
                     j0, j1 = aln.target_indices
                     split_targets.append((flat_i, priors[j0], priors[j1], 0.50))
-
-            if not split_targets:
-                # Fallback: check crops significantly wider than their aligned single target
-                for flat_i, aln in enumerate(alignments):
-                    if aln.target_indices:
-                        j0 = aln.target_indices[0]
-                        if j0 + 1 < len(priors):
-                            exp_single = priors[j0] * px_per_unit
-                            actual_w = float(bboxes[flat_i][2])
-                            if actual_w >= 1.45 * max(1.0, exp_single):
-                                compat_m = _width_compatibility(
-                                    actual_w, priors[j0] + priors[j0 + 1], px_per_unit
+                elif aln.target_indices:
+                    j0 = aln.target_indices[0]
+                    if j0 + 1 < len(priors):
+                        exp_single = priors[j0] * px_per_unit
+                        actual_w = float(bboxes[flat_i][2])
+                        if actual_w >= 1.45 * max(1.0, exp_single):
+                            compat_m = _width_compatibility(
+                                actual_w, priors[j0] + priors[j0 + 1], px_per_unit
+                            )
+                            if compat_m >= 0.45:
+                                split_targets.append(
+                                    (flat_i, priors[j0], priors[j0 + 1], 0.20 * compat_m)
                                 )
-                                if compat_m >= 0.45:
-                                    split_targets.append(
-                                        (flat_i, priors[j0], priors[j0 + 1], 0.20 * compat_m)
-                                    )
 
             for flat_i, p_left, p_right, bonus in split_targets:
                 seg, w_idx, w_seg = flat_refs[flat_i]
@@ -356,11 +425,25 @@ def reconcile_merged_words(
                     unit_height=u_h,
                     expected_ratio=expected_ratio,
                 )
-                if found is not None:
-                    split_x, score = found
-                    total_score = score + bonus
-                    if best_candidate is None or total_score > best_candidate[3]:
-                        best_candidate = (seg, w_idx, split_x, total_score)
+                if found is None:
+                    continue
+                split_x, score = found
+                built = _try_build_split_words(
+                    proj_mask=pm,
+                    deskew=deskew,
+                    seg=seg,
+                    orig_word=w_seg,
+                    split_x=split_x,
+                    unit_height=u_h,
+                    img_w=img_w,
+                    img_h=img_h,
+                )
+                if built is None:
+                    continue
+                left_word, right_word = built
+                total_score = score + bonus
+                if best_candidate is None or total_score > best_candidate[4]:
+                    best_candidate = (seg, w_idx, left_word, right_word, total_score)
         else:
             all_widths = [w.bbox[2] for _, _, w in flat_refs]
             median_w = float(np.median(all_widths))
@@ -376,52 +459,29 @@ def reconcile_merged_words(
                     median_word_w=median_w,
                     num_total_words=total_words,
                 )
-                if found is not None:
-                    split_x, score = found
-                    if best_candidate is None or score > best_candidate[3]:
-                        best_candidate = (seg, w_idx, split_x, score)
+                if found is None:
+                    continue
+                split_x, score = found
+                built = _try_build_split_words(
+                    proj_mask=pm,
+                    deskew=deskew,
+                    seg=seg,
+                    orig_word=w_seg,
+                    split_x=split_x,
+                    unit_height=u_h,
+                    img_w=img_w,
+                    img_h=img_h,
+                )
+                if built is None:
+                    continue
+                left_word, right_word = built
+                if best_candidate is None or score > best_candidate[4]:
+                    best_candidate = (seg, w_idx, left_word, right_word, score)
 
         if best_candidate is None:
             break
 
-        target_seg, w_idx, split_x, _ = best_candidate
-        pm = line_proj_masks[target_seg.line_index]
-        u_h = max(1.0, float(target_seg.baseline_y - target_seg.midline_y))
-        orig_word = target_seg.words[w_idx]
-        ox, _, ow, _ = orig_word.bbox
-        left_word = _make_word_from_span(
-            proj_mask=pm,
-            deskew=deskew,
-            band_top=target_seg.row_band[0],
-            band_bottom=target_seg.row_band[1],
-            top_y=target_seg.topline_y,
-            mid_y=target_seg.midline_y,
-            base_y=target_seg.baseline_y,
-            x_start=ox,
-            x_end=split_x,
-            word_index=orig_word.word_index,
-            unit_height=u_h,
-            img_w=img_w,
-            img_h=img_h,
-        )
-        right_word = _make_word_from_span(
-            proj_mask=pm,
-            deskew=deskew,
-            band_top=target_seg.row_band[0],
-            band_bottom=target_seg.row_band[1],
-            top_y=target_seg.topline_y,
-            mid_y=target_seg.midline_y,
-            base_y=target_seg.baseline_y,
-            x_start=split_x,
-            x_end=ox + ow,
-            word_index=orig_word.word_index + 1,
-            unit_height=u_h,
-            img_w=img_w,
-            img_h=img_h,
-        )
-        if left_word is None or right_word is None:
-            break
-
+        target_seg, w_idx, left_word, right_word, _ = best_candidate
         target_seg.words[w_idx : w_idx + 1] = [left_word, right_word]
         _refresh_line_gaps(target_seg)
         total_words = _reindex_lines(line_segments)

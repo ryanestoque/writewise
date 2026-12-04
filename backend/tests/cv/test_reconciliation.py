@@ -174,3 +174,74 @@ def test_pass_a_never_merges_words_across_lines():
         )
     assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
     assert exc_info.value.detected_words == 2
+
+
+def test_pass_b_splits_low_ink_ligature_valley_without_zero_gap():
+    """Two short words connected by a thin ligature bridge split at the low-ink valley."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Word 1 ('an') x=120..260 and Word 2 ('ox') x=280..420 with solid internal stems (step=14)
+    # joined across x=260..280 by a 6px-thick ligature bridge (7px tall > ink_threshold=5).
+    _draw_word(binary, 120, 260, mid_y, base_y, step=14)
+    _draw_word(binary, 280, 420, mid_y, base_y, step=14)
+    cv2.line(binary, (256, base_y - 12), (284, base_y - 12), 255, thickness=6)
+
+    # Normal separate word ('cat') x=560..760
+    _draw_word(binary, 560, 760, mid_y, base_y, step=14)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["an", "ox", "cat"],
+        validate_script=False,
+    )
+    assert result.total_word_count == 3
+    w0, w1, w2 = result.lines[0].words
+    assert 125 <= w0.bbox[2] <= 165
+    assert 125 <= w1.bbox[2] <= 165
+    assert w2.bbox[2] >= 180
+
+
+def test_pass_a_tight_spacing_merges_detached_capital_without_merging_tight_words():
+    """With tight ~0.48*unit_h word spacing, detached 'T'+'he' merges while word spaces hold."""
+    h, w = 600, 1600
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Detached 'T' (x=100..145) + 45px core gap + 'he' (x=195..310) -> merged 'The' (~210px)
+    _draw_word(binary, 100, 145, mid_y, base_y)
+    _draw_word(binary, 195, 310, mid_y, base_y)
+    # Remaining words separated by tight ~48px (0.48 * unit_height) core gaps
+    _draw_word(binary, 363, 563, mid_y, base_y)
+    _draw_word(binary, 616, 816, mid_y, base_y)
+    _draw_word(binary, 869, 1069, mid_y, base_y)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["The", "cat", "ran", "far"],
+        validate_script=False,
+    )
+    assert result.total_word_count == 4
+    assert len(result.lines[0].words) == 4
+    w0 = result.lines[0].words[0]
+    assert w0.bbox[0] <= 105
+    assert w0.bbox[0] + w0.bbox[2] >= 305
