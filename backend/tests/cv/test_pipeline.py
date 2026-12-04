@@ -93,3 +93,25 @@ def test_run_cv_pipeline_accepts_target_text_and_skips_transcribe_fn_on_exact_ma
     )
     assert len(result.word_crops) == 6
     assert called is False
+
+
+def test_run_cv_pipeline_populates_detected_text_on_mismatch_rejection():
+    """Borderline mismatch (|3 - 1| == 2) populates PostSegmentationRejection.detected_text."""
+    img_bytes = make_segmented_worksheet(num_lines=1, words_per_line=3, letter_width=17)
+    labels = iter(["alpha", "beta", "gamma", "alpha", "beta", "gamma"])
+
+    def fake_transcribe(_gray, _mask):
+        return next(labels, "other")
+
+    with pytest.raises(PostSegmentationRejection) as exc_info:
+        run_cv_pipeline(
+            img_bytes,
+            target_text="solitary",
+            transcribe_fn=fake_transcribe,
+        )
+
+    assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
+    assert exc_info.value.expected_words == 1
+    assert exc_info.value.detected_words in (2, 3)
+    assert exc_info.value.detected_text is not None
+    assert "alpha" in exc_info.value.detected_text

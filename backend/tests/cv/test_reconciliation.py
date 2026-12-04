@@ -370,3 +370,89 @@ def test_pass_c_populates_detected_text_when_mismatch_still_rejects():
     assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
     assert exc_info.value.detected_text is not None
     assert "apple" in exc_info.value.detected_text
+
+
+def test_pass_c_htr_tiebreaker_accepts_borderline_split_when_similarity_improves():
+    """When Pass B leaves N = M - 1 on ambiguous widths, Pass C splits using HTR + priors."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Crop 0 ('a'): solid continuous 120px (x=100..220, no valley)
+    _draw_word(binary, 100, 220, mid_y, base_y, step=14)
+    # Crop 1 ('sun' + 'shine'): 175px total (x=400..575) joined by a thin 10px ligature bridge
+    # across x=470..480 so Pass 2 keeps it as 1 crop. With target_words=["a", "sun", "shine"],
+    # width-only alignment maps Crop 0 -> merged("a","sun") and Crop 1 -> "shine", so Pass B
+    # cannot split Crop 0 (solid) and never targets Crop 1. Pass C rescues via HTR + priors.
+    _draw_word(binary, 400, 470, mid_y, base_y, step=14)
+    _draw_word(binary, 480, 575, mid_y, base_y, step=14)
+    cv2.line(binary, (466, base_y - 12), (484, base_y - 12), 255, thickness=4)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    transcribe_calls = 0
+
+    def fake_transcribe(gray_crop: np.ndarray, _mask: np.ndarray | None) -> str:
+        nonlocal transcribe_calls
+        transcribe_calls += 1
+        cw = gray_crop.shape[1]
+        if cw <= 80:
+            return "sun"
+        if cw <= 108:
+            return "shine"
+        if cw <= 135:
+            return "a"
+        return "sunshine"
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["a", "sun", "shine"],
+        validate_script=False,
+        transcribe_fn=fake_transcribe,
+    )
+    assert transcribe_calls > 0
+    assert result.total_word_count == 3
+
+
+def test_pass_c_ignores_empty_transcriptions():
+    """Empty HTR transcriptions must not fall back to width alignment or trigger merges."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Borderline 76px gap (0.95 * unit_h) between first two crops, 160px before third
+    _draw_word(binary, 100, 240, mid_y, base_y)
+    _draw_word(binary, 316, 470, mid_y, base_y)
+    _draw_word(binary, 630, 810, mid_y, base_y)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    transcribe_calls = 0
+
+    def empty_transcribe(_gray: np.ndarray, _mask: np.ndarray | None) -> str:
+        nonlocal transcribe_calls
+        transcribe_calls += 1
+        return ""
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["sunshine", "bright"],
+        validate_script=False,
+        transcribe_fn=empty_transcribe,
+    )
+    assert transcribe_calls > 0
+    assert result.total_word_count == 3

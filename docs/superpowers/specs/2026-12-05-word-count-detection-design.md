@@ -156,15 +156,15 @@ New dedicated module keeping `segmentation.py` focused on geometry and keeping `
      - Retain the improved core-zone version of `_find_best_tight_split_x`.
 
 3. **Pass C — Optional HTR Tie-Breaker (`htr_tiebreak_reconciliation`):**
-   - Signature: `htr_tiebreak_reconciliation(segmentation, deskew, line_proj_masks, target_words, transcribe_fn) -> Tuple[SegmentationResult, Optional[List[str]]]`.
+   - Signature: `htr_tiebreak_reconciliation(line_segments, deskew, line_proj_masks, target_words, transcribe_fn) -> Tuple[int, Optional[List[str]]]`.
    - Only invoked when:
      - `target_words` is non-empty,
-     - `0 < segmentation.total_word_count != len(target_words)`,
-     - `abs(segmentation.total_word_count - len(target_words)) <= 2`, and
+     - `0 < total_words != len(target_words)`,
+     - `abs(total_words - len(target_words)) <= 2`, and
      - `transcribe_fn` is provided (wired from `submissions.py` only when `not is_htr_stub_mode()`).
-   - Evaluates the current segmentation's baseline similarity (`mean` cursive-aware Levenshtein similarity between aligned transcriptions and `target_words`) against up to 3 top relaxed geometric candidate proposals (narrow-gap merge if `N > M`, or secondary core-zone valley split if `N < M`).
-   - Accepts the best candidate **only** if it brings `total_word_count` closer to `len(target_words)` **and** improves target similarity by `>= +0.10` (with merged/split pieces each clearing minimum similarity `>= 0.35`).
-   - Returns the final `SegmentationResult` and the transcribed words list (so if `validate_segmentation` still rejects, `submissions.py` attaches `" ".join(w for w in transcriptions if w)` to `rejection["details"]["detected_text"]`).
+   - Loops up to 2 steps while `0 < |total_words - len(target_words)| <= 2`, evaluating the current segmentation's baseline similarity (`mean` cursive-aware Levenshtein similarity between aligned transcriptions and `target_words`) against up to 3 top relaxed geometric candidate proposals (narrow-gap merge if `N > M`, or secondary core-zone valley split if `N < M`).
+   - Accepts the best candidate per step **only** if it brings `total_words` closer to `len(target_words)` **and** improves target similarity by `>= +0.10` (with non-empty merged/split pieces each matching with minimum similarity `>= 0.35`).
+   - Returns `(updated_total_word_count, transcriptions_or_None)` (so if `validate_segmentation` still rejects, `segmentation.py` attaches `" ".join(t for t in transcriptions if t)` to `exc.detected_text` and `submissions.py` forwards it into `rejection["details"]["detected_text"]`).
 
 ### 3.4 Pipeline & API Wiring (`pipeline.py`, `submissions.py`)
 
