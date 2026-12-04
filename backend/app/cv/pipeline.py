@@ -5,7 +5,7 @@ both structured measurement data and CNN handoff word crops.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -113,6 +113,8 @@ class CVPipelineResult:
 def run_cv_pipeline(
     image_bytes: bytes,
     expected_word_count: Optional[int] = None,
+    target_text: Optional[str] = None,
+    transcribe_fn: Optional[Callable[[np.ndarray, Optional[np.ndarray]], str]] = None,
 ) -> CVPipelineResult:
     """Execute the full CV feature extraction pipeline.
 
@@ -122,6 +124,10 @@ def run_cv_pipeline(
         Validated, EXIF-stripped JPEG image bytes.
     expected_word_count : Optional[int]
         Target text word count for the post-segmentation gate check (§5.3).
+    target_text : Optional[str]
+        Optional target prompt text for width-prior and HTR reconciliation.
+    transcribe_fn : Optional[Callable[[np.ndarray, Optional[np.ndarray]], str]]
+        Optional HTR callback used by Pass C tie-breaking on borderline mismatches.
 
     Returns
     -------
@@ -194,9 +200,14 @@ def run_cv_pipeline(
         normalized_image_bytes = deskew.deskewed_image_bytes
 
     # 4. Stage 4: Segmentation & Post-Segmentation Gate
+    target_words = target_text.split() if target_text else None
+    if expected_word_count is None and target_words:
+        expected_word_count = len(target_words)
     segmentation = segment_lines_and_words(
         deskew=deskew,
         expected_word_count=expected_word_count,
+        target_words=target_words,
+        transcribe_fn=transcribe_fn,
     )
 
     # 5. Stage 5: Feature Extraction & Output Assembly

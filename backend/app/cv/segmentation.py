@@ -1259,6 +1259,23 @@ def segment_lines_and_words(
             target_words=target_words,
         )
 
+    htr_transcriptions: Optional[List[str]] = None
+    if (
+        transcribe_fn is not None
+        and target_words
+        and total_words > 0
+        and total_words != len(target_words)
+    ):
+        from app.cv.reconciliation import htr_tiebreak_reconciliation
+
+        total_words, htr_transcriptions = htr_tiebreak_reconciliation(
+            line_segments=line_segments,
+            deskew=deskew,
+            line_proj_masks=line_proj_masks,
+            target_words=target_words,
+            transcribe_fn=transcribe_fn,
+        )
+
     # §5.2b Off-guidelines placement check:
     # If guidelines exist but insufficient words were found inside them, check whether handwriting
     # ink was placed outside the ruling bands (e.g. in margins, headers, or blank white space).
@@ -1318,10 +1335,17 @@ def segment_lines_and_words(
 
     # §5.3: Post-segmentation gate check
     if expected_word_count is not None:
-        validate_segmentation(
-            detected_words=total_words,
-            expected_words=expected_word_count,
-        )
+        try:
+            validate_segmentation(
+                detected_words=total_words,
+                expected_words=expected_word_count,
+            )
+        except PostSegmentationRejection as exc:
+            if htr_transcriptions:
+                joined = " ".join(t for t in htr_transcriptions if t)
+                if joined:
+                    exc.detected_text = joined
+            raise
 
     # §5.4: Post-segmentation script check (print vs. cursive)
     if validate_script and total_words > 0:

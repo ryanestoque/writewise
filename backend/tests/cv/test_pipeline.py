@@ -74,3 +74,22 @@ def test_run_cv_pipeline_fails_off_guidelines():
 
     assert exc_info.value.code == "QUALITY_GATE_OFF_GUIDELINES"
     assert "outside the 3-line guidelines" in exc_info.value.message
+
+
+def test_run_cv_pipeline_accepts_target_text_and_skips_transcribe_fn_on_exact_match():
+    """Happy-path scans matching target_text word count never invoke transcribe_fn."""
+    img_bytes = make_segmented_worksheet(num_lines=2, words_per_line=3, letter_width=17)
+    called = False
+
+    def fail_if_called(_gray, _mask):
+        nonlocal called
+        called = True
+        return "unexpected"
+
+    result = run_cv_pipeline(
+        img_bytes,
+        target_text="the quick brown fox jumps high",
+        transcribe_fn=fail_if_called,
+    )
+    assert len(result.word_crops) == 6
+    assert called is False

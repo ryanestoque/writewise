@@ -245,3 +245,128 @@ def test_pass_a_tight_spacing_merges_detached_capital_without_merging_tight_word
     w0 = result.lines[0].words[0]
     assert w0.bbox[0] <= 105
     assert w0.bbox[0] + w0.bbox[2] >= 305
+
+
+def test_pass_c_htr_tiebreaker_accepts_borderline_merge_when_similarity_improves():
+    """When geometric passes still leave N = M + 1, Pass C accepts a merge if HTR confirms it."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # 'sun' + 'shine' separated by 76px (0.95 * unit_h) -> outside Pass A's 0.85*unit_h ceiling
+    # followed by 'bright' separated by 160px (2.0 * unit_h)
+    _draw_word(binary, 100, 240, mid_y, base_y)
+    _draw_word(binary, 316, 470, mid_y, base_y)
+    _draw_word(binary, 630, 810, mid_y, base_y)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    transcribe_calls = 0
+
+    def fake_transcribe(gray_crop: np.ndarray, _mask: np.ndarray | None) -> str:
+        nonlocal transcribe_calls
+        transcribe_calls += 1
+        cw = gray_crop.shape[1]
+        if cw >= 320:
+            return "sunshine"
+        if cw <= 145:
+            return "sun"
+        if cw <= 165:
+            return "shine"
+        return "bright"
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["sunshine", "bright"],
+        validate_script=False,
+        transcribe_fn=fake_transcribe,
+    )
+    assert transcribe_calls > 0
+    assert result.total_word_count == 2
+
+
+def test_pass_c_does_not_merge_when_similarity_improvement_below_threshold():
+    """Pass C must not merge when similarity improvement is below 0.10."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Gap 76px (0.95 * unit_h) between first two crops, 160px before third
+    _draw_word(binary, 100, 240, mid_y, base_y)
+    _draw_word(binary, 316, 470, mid_y, base_y)
+    _draw_word(binary, 630, 810, mid_y, base_y)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    transcribe_calls = 0
+
+    def fake_transcribe(gray_crop: np.ndarray, _mask: np.ndarray | None) -> str:
+        nonlocal transcribe_calls
+        transcribe_calls += 1
+        cw = gray_crop.shape[1]
+        if cw >= 320:
+            return "sunshine"  # merged sim = (1.0 + 1.0)/2 = 1.0
+        if cw <= 145:
+            return "sun"
+        if cw <= 165:
+            return "sunshin"  # base sim = (0.875 + 1.0)/2 = 0.9375 -> delta = 0.0625 < 0.10
+        return "bright"
+
+    result = segment_lines_and_words(
+        deskew,
+        target_words=["sunshine", "bright"],
+        validate_script=False,
+        transcribe_fn=fake_transcribe,
+    )
+    assert transcribe_calls > 0
+    assert result.total_word_count == 3
+
+
+def test_pass_c_populates_detected_text_when_mismatch_still_rejects():
+    """If Pass C cannot improve similarity, PostSegmentationRejection carries detected_text."""
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 220, 300  # unit_height = 80
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    _draw_word(binary, 100, 260, mid_y, base_y)
+    _draw_word(binary, 400, 560, mid_y, base_y)
+    _draw_word(binary, 700, 860, mid_y, base_y)
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    calls = iter(["apple", "banana", "cherry", "apple", "banana", "cherry"])
+
+    def fake_transcribe(_gray: np.ndarray, _mask: np.ndarray | None) -> str:
+        return next(calls, "other")
+
+    with pytest.raises(PostSegmentationRejection) as exc_info:
+        segment_lines_and_words(
+            deskew,
+            target_words=["sunshine"],
+            validate_script=False,
+            transcribe_fn=fake_transcribe,
+        )
+    assert exc_info.value.code == "SEGMENTATION_COUNT_MISMATCH"
+    assert exc_info.value.detected_text is not None
+    assert "apple" in exc_info.value.detected_text

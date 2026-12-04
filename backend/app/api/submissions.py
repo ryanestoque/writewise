@@ -21,7 +21,7 @@ from app.cv.segmentation import PostSegmentationRejection
 from app.cv.tracing import segment_word_letter_zones
 from app.diagnostic.engine import generate_diagnostic_overlay
 from app.ml.exceptions import ModelInferenceError
-from app.ml.htr import predict_word_with_probs, verify_target_text
+from app.ml.htr import is_htr_stub_mode, predict_word_with_probs, verify_target_text
 from app.ml.inference import run_letter_formation_inference
 from app.scoring import get_score_provider
 
@@ -394,8 +394,18 @@ async def create_submission(
     #    and persisted as rejected submissions, then surfaced as 422.
     rejection = None
     pipeline_result = None
+    htr_transcribe_fn = (
+        None
+        if is_htr_stub_mode()
+        else (lambda gray, mask: predict_word_with_probs(gray, binary_mask=mask)[0])
+    )
     try:
-        pipeline_result = run_cv_pipeline(hardened_bytes, expected_word_count)
+        pipeline_result = run_cv_pipeline(
+            hardened_bytes,
+            expected_word_count,
+            target_text=target_text,
+            transcribe_fn=htr_transcribe_fn,
+        )
     except QualityGateRejection as exc:
         rejection = {
             "code": exc.code,
@@ -406,13 +416,16 @@ async def create_submission(
             },
         }
     except PostSegmentationRejection as exc:
+        details: dict[str, Any] = {
+            "detected_words": exc.detected_words,
+            "expected_words": exc.expected_words,
+        }
+        if exc.detected_text:
+            details["detected_text"] = exc.detected_text
         rejection = {
             "code": exc.code,
             "message": exc.message,
-            "details": {
-                "detected_words": exc.detected_words,
-                "expected_words": exc.expected_words,
-            },
+            "details": details,
         }
 
     # 6b. Run HTR text verification against target prompt (single pass with CTC probs)

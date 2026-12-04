@@ -9,7 +9,7 @@ Reconciles geometric word segmentation against activity target word width priors
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -487,3 +487,140 @@ def reconcile_merged_words(
         total_words = _reindex_lines(line_segments)
 
     return total_words
+
+
+def _mean_target_similarity(
+    transcriptions: Sequence[str],
+    bboxes: Sequence[Tuple[int, int, int, int]],
+    target_words: Sequence[str],
+) -> float:
+    """Compute mean cursive-aware Levenshtein similarity across aligned target words."""
+    if not transcriptions or not target_words:
+        return 0.0
+    alignments = align_words_to_targets(bboxes, target_words, transcriptions=transcriptions)
+    matched_sum = sum(a.similarity for a in alignments if a.match_type == "matched")
+    return matched_sum / max(1, len(target_words))
+
+
+def htr_tiebreak_reconciliation(
+    line_segments: List[LineSegment],
+    deskew: DeskewResult,
+    line_proj_masks: dict[int, np.ndarray],
+    target_words: Sequence[str],
+    transcribe_fn: Callable[[np.ndarray, Optional[np.ndarray]], str],
+) -> Tuple[int, Optional[List[str]]]:
+    """Pass C: Optional HTR tie-breaker for borderline mismatches (|N - M| <= 2, N > 0).
+
+    Returns (updated_total_word_count, transcriptions_or_None).
+    """
+    from app.cv.segmentation import _word_gap_px
+
+    total_words = _reindex_lines(line_segments)
+    expected = len(target_words)
+    if expected == 0 or total_words == 0 or total_words == expected:
+        return total_words, None
+    if abs(total_words - expected) > 2:
+        return total_words, None
+
+    flat_words = [w for seg in line_segments for w in seg.words]
+    base_trans = [transcribe_fn(w.gray_crop, w.binary_crop) for w in flat_words]
+    base_bboxes = [w.bbox for w in flat_words]
+    base_sim = _mean_target_similarity(base_trans, base_bboxes, target_words)
+
+    if total_words > expected:
+        # Propose up to 3 narrowest same-line adjacent merges (respecting hard 1.15*unit_h ceiling)
+        proposals: List[Tuple[float, LineSegment, int, int]] = []
+        flat_offset = 0
+        for seg in line_segments:
+            u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
+            for idx in range(len(seg.words) - 1):
+                raw_gap = _word_gap_px(seg.words[idx], seg.words[idx + 1])
+                g_norm = raw_gap / u_h
+                if g_norm <= 1.15:
+                    proposals.append((g_norm, seg, idx, flat_offset + idx))
+            flat_offset += len(seg.words)
+        proposals.sort(key=lambda item: item[0])
+
+        best_choice: Optional[Tuple[float, LineSegment, int, WordSegment, List[str]]] = None
+        for _, seg, idx, flat_i in proposals[:3]:
+            u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
+            merged = _merge_two_words(seg.words[idx], seg.words[idx + 1], deskew, u_h)
+            merged_text = transcribe_fn(merged.gray_crop, merged.binary_crop)
+            cand_trans = base_trans[:flat_i] + [merged_text] + base_trans[flat_i + 2 :]
+            cand_bboxes = base_bboxes[:flat_i] + [merged.bbox] + base_bboxes[flat_i + 2 :]
+            cand_sim = _mean_target_similarity(cand_trans, cand_bboxes, target_words)
+            cand_align = align_words_to_targets(
+                cand_bboxes, target_words, transcriptions=cand_trans
+            )
+            if (cand_sim - base_sim) >= 0.10 and cand_align[flat_i].similarity >= 0.35:
+                if best_choice is None or cand_sim > best_choice[0]:
+                    best_choice = (cand_sim, seg, idx, merged, cand_trans)
+
+        if best_choice is not None:
+            _, seg, idx, merged, new_trans = best_choice
+            seg.words[idx : idx + 2] = [merged]
+            _refresh_line_gaps(seg)
+            return _reindex_lines(line_segments), new_trans
+
+        return total_words, base_trans
+
+    # total_words < expected: propose up to 3 core-zone valley splits on widest crops
+    img_h, img_w = deskew.binary.shape[:2]
+    flat_refs = [(seg, idx, w) for seg in line_segments for idx, w in enumerate(seg.words)]
+    ranked_wide = sorted(enumerate(flat_refs), key=lambda item: item[1][2].bbox[2], reverse=True)[
+        :3
+    ]
+
+    best_split: Optional[Tuple[float, LineSegment, int, WordSegment, WordSegment, List[str]]] = None
+    for flat_i, (seg, idx, w_seg) in ranked_wide:
+        pm = line_proj_masks.get(seg.line_index)
+        if pm is None:
+            continue
+        u_h = max(1.0, float(seg.baseline_y - seg.midline_y))
+        found = _find_core_valley_near_ratio(
+            proj_mask=pm,
+            band_top=seg.row_band[0],
+            mid_y=seg.midline_y,
+            base_y=seg.baseline_y,
+            word=w_seg,
+            unit_height=u_h,
+            expected_ratio=0.5,
+        )
+        if found is None:
+            continue
+        split_x, _ = found
+        built = _try_build_split_words(
+            proj_mask=pm,
+            deskew=deskew,
+            seg=seg,
+            orig_word=w_seg,
+            split_x=split_x,
+            unit_height=u_h,
+            img_w=img_w,
+            img_h=img_h,
+        )
+        if built is None:
+            continue
+        left_w, right_w = built
+
+        left_text = transcribe_fn(left_w.gray_crop, left_w.binary_crop)
+        right_text = transcribe_fn(right_w.gray_crop, right_w.binary_crop)
+        cand_trans = base_trans[:flat_i] + [left_text, right_text] + base_trans[flat_i + 1 :]
+        cand_bboxes = base_bboxes[:flat_i] + [left_w.bbox, right_w.bbox] + base_bboxes[flat_i + 1 :]
+        cand_sim = _mean_target_similarity(cand_trans, cand_bboxes, target_words)
+        cand_align = align_words_to_targets(cand_bboxes, target_words, transcriptions=cand_trans)
+        if (
+            (cand_sim - base_sim) >= 0.10
+            and cand_align[flat_i].similarity >= 0.35
+            and cand_align[flat_i + 1].similarity >= 0.35
+        ):
+            if best_split is None or cand_sim > best_split[0]:
+                best_split = (cand_sim, seg, idx, left_w, right_w, cand_trans)
+
+    if best_split is not None:
+        _, seg, idx, left_w, right_w, new_trans = best_split
+        seg.words[idx : idx + 1] = [left_w, right_w]
+        _refresh_line_gaps(seg)
+        return _reindex_lines(line_segments), new_trans
+
+    return total_words, base_trans
