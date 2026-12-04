@@ -866,6 +866,8 @@ def test_slanted_overhanging_ascenders_do_not_merge_adjacent_words():
     result = segment_lines_and_words(deskew, expected_word_count=3, validate_script=False)
     assert result.total_word_count == 3
     assert len(result.lines[0].words) == 3
+    # Overhanging ascender must not collapse inter-word core gap to 0
+    assert result.lines[0].raw_word_gaps[0] >= 35
 
 
 def test_tight_word_spacing_0_48_unit_height_segments_without_expected_count():
@@ -978,3 +980,90 @@ def test_bridge_preserving_ruling_mask_keeps_baseline_ligature_connected():
 
     result = segment_lines_and_words(deskew, expected_word_count=1, validate_script=False)
     assert result.total_word_count == 1
+
+
+def test_tight_word_gaps_0_45_and_0_46_stay_separated_despite_wider_gap():
+    """When all non-fissure gaps >= MIN_WORD_GAP_RATIO (0.42), tight spaces must not fuse."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+    from app.cv.segmentation import MIN_WORD_GAP_RATIO, _compute_worksheet_split_threshold
+
+    assert _compute_worksheet_split_threshold([0.45, 0.46, 1.25]) == MIN_WORD_GAP_RATIO
+
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # 4 words with tight inter-word gaps of 45px (0.45) and 46px (0.46) and one 125px (1.25) gap
+    spans = [(100, 220), (265, 385), (431, 551), (676, 800)]
+    for x1, x2 in spans:
+        cv2.rectangle(binary, (x1, mid_y + 8), (x2, base_y - 6), 255, thickness=-1)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=None, validate_script=False)
+    assert result.total_word_count == 4
+    assert len(result.lines[0].words) == 4
+
+
+def test_color_ruling_suppression_removes_blue_and_red_rulings_keeps_dark_ink():
+    """Light blue and red chromatic ruling strips are suppressed while dark ink words survive."""
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 900, 1400
+    color = np.full((h, w, 3), (245, 245, 245), dtype=np.uint8)
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Two ruling rows (unit_height = 80)
+    toplines = [120, 420]
+    midlines = [200, 500]
+    baselines = [280, 580]
+
+    # Inject unremoved light blue (BGR) and red (BGR) horizontal ruling strips inside the core
+    # zone of both rows (< 0.22 * img_w so only _suppress_color_rulings suppresses them).
+    for row_idx, (mid_y, base_y) in enumerate(zip(midlines, baselines)):
+        blue_y = base_y - 18
+        red_y = mid_y + 18
+        x_start = 180 if row_idx == 0 else 300
+        x_end = x_start + 220
+        cv2.line(color, (x_start, blue_y), (x_end, blue_y), (230, 170, 160), thickness=8)
+        cv2.line(color, (x_start, red_y), (x_end, red_y), (160, 170, 230), thickness=8)
+        cv2.line(binary, (x_start, blue_y), (x_end, blue_y), 255, thickness=8)
+        cv2.line(binary, (x_start, red_y), (x_end, red_y), 255, thickness=8)
+
+    # Add 2 dark cursive words on Row 0 crossing the blue and red strips; Row 1 stays empty
+    for wx1, wx2 in ((180, 350), (500, 680)):
+        for x in range(wx1, wx2, 16):
+            cv2.line(color, (x, 206), (x + 8, 276), (25, 25, 25), thickness=4)
+            cv2.line(binary, (x, 206), (x + 8, 276), 255, thickness=4)
+        cv2.line(color, (wx1, 260), (wx2, 260), (25, 25, 25), thickness=4)
+        cv2.line(binary, (wx1, 260), (wx2, 260), 255, thickness=4)
+
+    gray = cv2.cvtColor(color, cv2.COLOR_BGR2GRAY)
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+        color=color,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    assert result.total_word_count == 2
+    assert len(result.lines[0].words) == 2
+    assert result.lines[1].words == []
