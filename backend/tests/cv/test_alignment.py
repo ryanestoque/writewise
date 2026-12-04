@@ -110,3 +110,27 @@ def test_stub_mode_merged_word_fewer_crops_avoids_domino_shift():
     assert aligned[1].target_word == "brown"
     assert aligned[2].match_type == "matched"
     assert aligned[2].target_word == "fox."
+
+
+def test_equal_count_with_htr_loop_confusions_preserves_in_order_mapping():
+    """When N == M and most words match in-order with normal widths (e.g. 'am' misread as 'an',
+    'an' misread as 'au', 'name' misread as 'mome'), preserve 1-to-1 mapping instead of
+    skipping/shifting words.
+    """
+    bboxes = [
+        [100, 100, 110, 50],  # am
+        [250, 100, 105, 50],  # an
+        [400, 100, 100, 50],  # at
+        [550, 100, 130, 50],  # cat
+        [100, 200, 140, 50],  # can
+        [280, 200, 180, 50],  # came
+        [500, 200, 185, 50],  # name
+        [720, 200, 195, 50],  # moon
+    ]
+    targets = ["am", "an", "at", "cat", "can", "came", "name", "moon"]
+    transcriptions = ["an", "zx", "at", "cat", "can", "came", "xz", "moon"]
+
+    aligned = align_words_to_targets(bboxes, targets, transcriptions)
+    assert len(aligned) == len(targets)
+    assert [a.match_type for a in aligned] == ["matched"] * len(targets)
+    assert [a.target_word for a in aligned] == targets

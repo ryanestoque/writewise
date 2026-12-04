@@ -216,7 +216,33 @@ def _align_with_htr(
             return (1.65 * sim_merged) + 0.15 * w_compat, sim_merged
         return None
 
-    return _run_dp_alignment(n, target_words, -0.18, score_single, score_merge)
+    dp_result = _run_dp_alignment(n, target_words, -0.18, score_single, score_merge)
+
+    # When segmented word count matches target count, no 1->2 merge was detected,
+    # widths fit in-order, and >=50% of words match in-place, preserve 1-to-1 mapping
+    # so isolated HTR loop confusions (e.g. 'am'/'an' or 'name') keep their letter zones.
+    if n == len(target_words) and not any(a.match_type == "merged" for a in dp_result):
+        ratios = [crop_widths[i] / max(1.0, target_priors[i] * px_per_unit) for i in range(n)]
+        in_place_sims = [
+            levenshtein_similarity(transcriptions[i].strip(), target_words[i])
+            if transcriptions[i].strip()
+            else 0.0
+            for i in range(n)
+        ]
+        in_place_hits = sum(1 for s in in_place_sims if s >= 0.35)
+        if max(ratios) < 1.85 and min(ratios) > 0.45 and in_place_hits >= max(1, n // 2):
+            return [
+                WordAlignment(
+                    crop_index=i,
+                    target_word=target_words[i],
+                    target_indices=[i],
+                    match_type="matched",
+                    similarity=round(in_place_sims[i], 3),
+                )
+                for i in range(n)
+            ]
+
+    return dp_result
 
 
 def _align_with_widths(
