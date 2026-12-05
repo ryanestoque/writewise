@@ -4,6 +4,46 @@
 
 const MAX_ROTATION_DIMENSION = 3072;
 
+export interface RotateImageOptions {
+  maxDimension?: number;
+  quality?: number;
+}
+
+/**
+ * Reads natural pixel dimensions from an image File without decoding into a canvas.
+ */
+export function getImageDimensions(
+  file: File
+): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    const cleanup = () => {
+      URL.revokeObjectURL(objectUrl);
+      img.src = "";
+    };
+
+    img.onload = () => {
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      cleanup();
+      if (!width || !height) {
+        reject(new Error("Image has invalid zero dimensions."));
+        return;
+      }
+      resolve({ width, height });
+    };
+
+    img.onerror = () => {
+      cleanup();
+      reject(new Error("Failed to read image dimensions."));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 /**
  * Rotates an image File by the specified degrees (e.g. 90, 180, 270)
  * using an off-screen HTMLCanvasElement and returns a new File object with
@@ -14,16 +54,21 @@ const MAX_ROTATION_DIMENSION = 3072;
  *
  * @param file The original image file (JPEG or PNG).
  * @param degrees The rotation in degrees clockwise (multiples of 90).
+ * @param options Optional maxDimension and JPEG quality overrides.
  * @returns A Promise resolving to the physically rotated File object.
  */
 export async function rotateImageFile(
   file: File,
-  degrees: number
+  degrees: number,
+  options?: RotateImageOptions
 ): Promise<File> {
   const normalizedDegrees = ((degrees % 360) + 360) % 360;
   if (normalizedDegrees === 0) {
     return file;
   }
+
+  const maxDimensionLimit = options?.maxDimension ?? MAX_ROTATION_DIMENSION;
+  const encodeQuality = options?.quality ?? 0.92;
 
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -50,7 +95,7 @@ export async function rotateImageFile(
 
       // Constrain max dimension to prevent mobile canvas GPU/RAM memory failure
       const maxDim = Math.max(naturalW, naturalH);
-      const scale = maxDim > MAX_ROTATION_DIMENSION ? MAX_ROTATION_DIMENSION / maxDim : 1;
+      const scale = maxDim > maxDimensionLimit ? maxDimensionLimit / maxDim : 1;
       const targetW = Math.round(naturalW * scale);
       const targetH = Math.round(naturalH * scale);
 
@@ -86,7 +131,7 @@ export async function rotateImageFile(
           }
         });
 
-      createBlob(0.92)
+      createBlob(encodeQuality)
         .then(async (blob) => {
           if (!blob && mimeType === "image/jpeg") {
             // Fallback retry with slightly lower quality if high quality failed on mobile

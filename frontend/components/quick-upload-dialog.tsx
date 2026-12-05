@@ -1,76 +1,88 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ResponsiveRichOverlay,
+  ResponsiveRichOverlayBody,
   ResponsiveRichOverlayContent,
   ResponsiveRichOverlayDescription,
   ResponsiveRichOverlayFooter,
   ResponsiveRichOverlayHeader,
   ResponsiveRichOverlayTitle,
 } from "@/components/shared/responsive-rich-overlay";
+import { QueryRecovery } from "@/components/shared/query-recovery";
+import {
+  WorksheetPhotoDropzone,
+} from "@/components/shared/worksheet-upload/worksheet-photo-dropzone";
+import {
+  WorksheetPhotoPreviewCard,
+} from "@/components/shared/worksheet-upload/worksheet-photo-preview-card";
+import {
+  WorksheetPhotoTips,
+} from "@/components/shared/worksheet-upload/worksheet-photo-tips";
+import {
+  WorksheetUploadProgress,
+} from "@/components/shared/worksheet-upload/worksheet-upload-progress";
+import {
+  WorksheetUploadStepper,
+} from "@/components/shared/worksheet-upload/worksheet-upload-stepper";
+import {
+  useWorksheetUploadPhoto,
+  type RetakeTipInfo,
+} from "@/components/shared/worksheet-upload/use-worksheet-upload-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { Badge } from "@/components/ui/badge";
-import { Kbd } from "@/components/ui/kbd";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger } from "@/components/ui/collapsible";
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupInput } from "@/components/ui/input-group";
+  InputGroupInput,
+} from "@/components/ui/input-group";
 import {
   NativeSelect,
-  NativeSelectOption } from "@/components/ui/native-select";
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { toast } from "@/components/ui/toast";
 import {
   Field,
   FieldContent,
   FieldGroup,
-  FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
+  FieldLabel,
+} from "@/components/ui/field";
 import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
-  ComboboxList } from "@/components/ui/combobox";
+  ComboboxList,
+} from "@/components/ui/combobox";
 import { activityAssignedTo } from "@/lib/utils/activity-work";
 import { useActivities } from "@/lib/hooks/use-activities";
 import { useStudents } from "@/lib/hooks/use-students";
 import { useUploadSubmission } from "@/lib/hooks/use-submissions";
-import { rotateImageFile } from "@/lib/utils/image";
+import { useCoarsePointer } from "@/lib/hooks/use-coarse-pointer";
 import {
   QualityErrorCard,
-  type QualityError } from "@/components/submissions/quality-error-card";
+  type QualityError,
+} from "@/components/submissions/quality-error-card";
 import {
-  UploadCloudIcon,
   CameraIcon,
-  FileImageIcon,
   CheckCircle2Icon,
   LightbulbIcon,
   ArrowRightIcon,
   ArrowLeftIcon,
   XIcon,
   AlertCircleIcon,
-  RotateCwIcon,
-  CheckIcon,
-  Hash,
   Plus,
-  ChevronDownIcon,
-  Video } from "lucide-react";
+} from "lucide-react";
 
 interface QuickUploadDialogProps {
   open: boolean;
@@ -92,40 +104,20 @@ interface Choice {
   sublabel?: string;
 }
 
-const ACCEPTED_MIME_TYPES = ["image/jpeg", "image/png"];
-const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
-
 const PROCESSING_STAGES = [
   {
     title: "Checking image quality…",
-    detail: "Verifying focus, lighting, and alignment." },
+    detail: "Verifying focus, lighting, and alignment.",
+  },
   {
     title: "Analyzing handwriting…",
-    detail: "Evaluating letter formation, spacing, and slant." },
+    detail: "Evaluating letter formation, spacing, and slant.",
+  },
   {
     title: "Calculating scores…",
-    detail: "Finalizing criteria breakdown." },
+    detail: "Finalizing criteria breakdown.",
+  },
 ] as const;
-
-function subscribeTouch(callback: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const mql = window.matchMedia("(pointer: coarse)");
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-}
-
-function getTouchSnapshot() {
-  if (typeof window === "undefined") return false;
-  return (
-    "ontouchstart" in window ||
-    navigator.maxTouchPoints > 0 ||
-    window.matchMedia("(pointer: coarse)").matches
-  );
-}
-
-function getTouchServerSnapshot() {
-  return false;
-}
 
 const STEPS = [
   { step: 1, label: "Details" },
@@ -137,7 +129,8 @@ export function QuickUploadDialog({
   open,
   onOpenChange,
   prefilledActivityId,
-  prefilledStudentId }: QuickUploadDialogProps) {
+  prefilledStudentId,
+}: QuickUploadDialogProps) {
   const [isUploading, setIsUploading] = useState(false);
 
   return (
@@ -154,7 +147,6 @@ export function QuickUploadDialog({
       <ResponsiveRichOverlayContent
         showCloseButton={!isUploading}
         className="w-[calc(100%-1.5rem)] max-w-xl max-h-[min(92dvh,calc(100dvh-2rem))] p-0 gap-0 overflow-hidden flex flex-col shadow-warm"
-        sheetClassName="p-0 flex flex-col gap-0"
       >
         {/* Only mount UploadFlow while open so closed routes do not fire background queries */}
         {open ? (
@@ -175,7 +167,8 @@ function UploadFlow({
   onClose,
   prefilledActivityId: requestedActivityId,
   prefilledStudentId: requestedStudentId,
-  onUploadingChange }: {
+  onUploadingChange,
+}: {
   onClose: () => void;
   prefilledActivityId?: string;
   prefilledStudentId?: string;
@@ -183,29 +176,27 @@ function UploadFlow({
 }) {
   const activityInputId = useId();
   const studentInputId = useId();
+  const cameraSelectId = useId();
+
+  const activityInputRef = useRef<HTMLInputElement>(null);
+  const studentInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const previewUrlRef = useRef<string | null>(null);
-  const originalFileRef = useRef<File | null>(null);
-  const dropzoneRef = useRef<HTMLDivElement>(null);
-  const browseButtonRef = useRef<HTMLButtonElement>(null);
-  const takePhotoButtonRef = useRef<HTMLButtonElement>(null);
+  const step1NextButtonRef = useRef<HTMLButtonElement>(null);
+  const primaryCaptureButtonRef = useRef<HTMLButtonElement>(null);
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const retryButtonRef = useRef<HTMLButtonElement>(null);
   const uploadNextButtonRef = useRef<HTMLButtonElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const prevStepRef = useRef<Step>(1);
 
   const [step, setStep] = useState<Step>(1);
   const [showTips, setShowTips] = useState(false);
   const [activityChoice, setActivityChoice] = useState<Choice | null>(null);
   const [studentChoice, setStudentChoice] = useState<Choice | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [rotationDegrees, setRotationDegrees] = useState(0);
-  const [isPortrait, setIsPortrait] = useState(true);
-  const [isRotating, setIsRotating] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isPreparingSubmit, setIsPreparingSubmit] = useState(false);
   const [uploadError, setUploadError] = useState<UploadError | null>(null);
   const router = useRouter();
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -213,41 +204,92 @@ function UploadFlow({
   const [lastSubmittedStudent, setLastSubmittedStudent] = useState<string | null>(
     null
   );
-  const [lastSubmittedActivity, setLastSubmittedActivity] = useState<string | null>(
-    null
-  );
-  const [lastSubmittedSubmissionId, setLastSubmittedSubmissionId] = useState<string | null>(
-    null
-  );
-  const [lastSubmittedActivityId, setLastSubmittedActivityId] = useState<string | null>(
-    null
-  );
-  const [lastRetakeTip, setLastRetakeTip] = useState<{ tip: string; badgeLabel?: string } | null>(
-    null
-  );
+  const [lastSubmittedActivityTitle, setLastSubmittedActivityTitle] = useState<
+    string | null
+  >(null);
+  const [lastSubmittedTargetText, setLastSubmittedTargetText] = useState<
+    string | null
+  >(null);
+  const [lastSubmittedSubmissionId, setLastSubmittedSubmissionId] = useState<
+    string | null
+  >(null);
+  const [lastSubmittedActivityId, setLastSubmittedActivityId] = useState<
+    string | null
+  >(null);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
 
-  const { data: activities, isPending: activitiesLoading, error: activitiesError } = useActivities();
-  const { data: students, isPending: studentsLoading, error: studentsError } = useStudents();
-  const prefilledActivityId = activities?.some((a) => a.id === requestedActivityId)
-    ? requestedActivityId : undefined;
-  const chosenActivity = activities?.find((a) => a.id === (prefilledActivityId ?? activityChoice?.value));
-  const prefilledStudentId = students?.some((s) => s.id === requestedStudentId && !!chosenActivity && activityAssignedTo(chosenActivity, s))
-    ? requestedStudentId : undefined;
-  const invalidPrefill = !!activities && !!students && (
-    (!!requestedActivityId && !prefilledActivityId) || (!!requestedStudentId && !prefilledStudentId)
+  const {
+    data: activities,
+    isPending: activitiesLoading,
+    isError: activitiesError,
+    isFetching: activitiesFetching,
+    refetch: refetchActivities,
+  } = useActivities();
+  const {
+    data: students,
+    isPending: studentsLoading,
+    isError: studentsError,
+    isFetching: studentsFetching,
+    refetch: refetchStudents,
+  } = useStudents();
+
+  const prefilledActivityId = activities?.some(
+    (a) => a.id === requestedActivityId
+  )
+    ? requestedActivityId
+    : undefined;
+  const chosenActivity = activities?.find(
+    (a) => a.id === (prefilledActivityId ?? activityChoice?.value)
   );
+  const prefilledStudentId = students?.some(
+    (s) =>
+      s.id === requestedStudentId &&
+      !!chosenActivity &&
+      activityAssignedTo(chosenActivity, s)
+  )
+    ? requestedStudentId
+    : undefined;
+  const invalidPrefill =
+    !!activities &&
+    !!students &&
+    ((!!requestedActivityId && !prefilledActivityId) ||
+      (!!requestedStudentId && !prefilledStudentId));
   const uploadMutation = useUploadSubmission();
+  const isCoarsePointer = useCoarsePointer();
 
-  const isMobile = useSyncExternalStore(
-    subscribeTouch,
-    getTouchSnapshot,
-    getTouchServerSnapshot
-  );
+  const handleStopDesktopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setIsCameraActive(false);
+  };
 
-  const isUploading = step === 4 && !uploadError && uploadMutation.isPending;
+  const photo = useWorksheetUploadPhoto({
+    fileInputRef,
+    cameraInputRef,
+    invalidMimeMessage:
+      "Please select a JPEG or PNG photo. If you are using an iPhone/iPad, photos in HEIC format should be exported as JPEG.",
+    onPhotoReady: () => {
+      handleStopDesktopCamera();
+      setUploadError(null);
+      setStep(3);
+    },
+    onPhotoCleared: () => {
+      handleStopDesktopCamera();
+      setUploadError(null);
+      if (step === 3 || step === 4) {
+        setStep(2);
+      }
+    },
+  });
+
+  const isUploading =
+    step === 4 &&
+    !uploadError &&
+    (isPreparingSubmit || uploadMutation.isPending);
   const [processingStageIndex, setProcessingStageIndex] = useState(0);
 
   // Propagate uploading state to parent dialog to control close guards
@@ -269,19 +311,8 @@ function UploadFlow({
     };
   }, [isUploading]);
 
-  // Derived state: live camera is only active while on step 2
   const isLiveCamera = step === 2 && isCameraActive;
 
-  // Stop camera helper (called from user click / capture / clear actions)
-  const handleStopDesktopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    setIsCameraActive(false);
-  };
-
-  // Re-attach stream whenever camera becomes active and video element mounts
   useEffect(() => {
     if (isLiveCamera && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current;
@@ -289,7 +320,6 @@ function UploadFlow({
     }
   }, [isLiveCamera]);
 
-  // Stop camera stream tracks when step changes away from step 2
   useEffect(() => {
     if (step !== 2 && streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
@@ -299,12 +329,19 @@ function UploadFlow({
 
   // Programmatic focus steering upon step transitions (WCAG 2.4.3)
   useEffect(() => {
-    if (step === 2) {
-      if (isMobile) {
-        takePhotoButtonRef.current?.focus();
+    const prevStep = prevStepRef.current;
+    prevStepRef.current = step;
+
+    if (step === 1 && prevStep !== 1) {
+      if (!prefilledActivityId) {
+        activityInputRef.current?.focus();
+      } else if (!prefilledStudentId) {
+        studentInputRef.current?.focus();
       } else {
-        browseButtonRef.current?.focus();
+        step1NextButtonRef.current?.focus();
       }
+    } else if (step === 2) {
+      primaryCaptureButtonRef.current?.focus();
     } else if (step === 3) {
       submitButtonRef.current?.focus();
     } else if (step === 4 && uploadError) {
@@ -312,15 +349,11 @@ function UploadFlow({
     } else if (step === 5) {
       uploadNextButtonRef.current?.focus();
     }
-  }, [step, uploadError, isMobile]);
+  }, [step, uploadError, prefilledActivityId, prefilledStudentId]);
 
-  // Cleanup object URL & camera tracks on unmount to prevent browser leaks
+  // Cleanup camera tracks on unmount
   useEffect(() => {
     return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -332,21 +365,21 @@ function UploadFlow({
     return (
       activities?.map((a) => ({
         value: a.id,
-        label: a.title })) ?? []
+        label: a.title,
+      })) ?? []
     );
   }, [activities]);
 
   const studentChoices: Choice[] = useMemo(() => {
-    return (
-      students?.filter((s) => {
-        const activity = activities?.find((a) => a.id === (prefilledActivityId ?? activityChoice?.value));
-        return !!activity && activityAssignedTo(activity, s);
-      }).map((s) => ({
+    if (!students || !chosenActivity) return [];
+    return students
+      .filter((s) => activityAssignedTo(chosenActivity, s))
+      .map((s) => ({
         value: s.id,
         label: s.full_name,
-        sublabel: s.section })) ?? []
-    );
-  }, [students, activities, prefilledActivityId, activityChoice]);
+        sublabel: s.section,
+      }));
+  }, [students, chosenActivity]);
 
   const selectedActivity = useMemo(() => {
     if (prefilledActivityId) {
@@ -357,96 +390,57 @@ function UploadFlow({
 
   const selectedStudent = useMemo(() => {
     if (prefilledStudentId) {
-      return students?.find((s) => s.id === prefilledStudentId && !!selectedActivity && activityAssignedTo(selectedActivity, s)) ?? null;
+      return (
+        students?.find(
+          (s) =>
+            s.id === prefilledStudentId &&
+            !!selectedActivity &&
+            activityAssignedTo(selectedActivity, s)
+        ) ?? null
+      );
     }
-    return students?.find((s) => s.id === studentChoice?.value && !!selectedActivity && activityAssignedTo(selectedActivity, s)) ?? null;
+    return (
+      students?.find(
+        (s) =>
+          s.id === studentChoice?.value &&
+          !!selectedActivity &&
+          activityAssignedTo(selectedActivity, s)
+      ) ?? null
+    );
   }, [students, studentChoice, prefilledStudentId, selectedActivity]);
 
   const handleClearFile = () => {
-    handleStopDesktopCamera();
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-    originalFileRef.current = null;
-    setRotationDegrees(0);
-    setIsPortrait(true);
-    setSelectedFile(null);
-    setPreviewUrl(null);
-    setUploadError(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (cameraInputRef.current) cameraInputRef.current.value = "";
-    if (step === 3 || step === 4) {
-      setStep(2);
-    }
+    photo.clearPhoto(true);
   };
 
-  const handleRetakePhoto = (tipInfo?: { tip: string; badgeLabel?: string }) => {
-    handleStopDesktopCamera();
-    handleClearFile();
+  const handleRetakePhoto = (tipInfo?: RetakeTipInfo) => {
+    photo.clearPhoto(false);
     setUploadError(null);
     if (tipInfo) {
-      setLastRetakeTip(tipInfo);
+      photo.setLastRetakeTip(tipInfo);
     }
     setStep(2);
+    if (isCoarsePointer) {
+      cameraInputRef.current?.click();
+    }
   };
 
   const handleNextUpload = () => {
-    handleStopDesktopCamera();
-    handleClearFile();
+    photo.clearPhoto(false);
     setUploadError(null);
-    setLastRetakeTip(null);
-    // Clear student choice so teacher can select the next child
+    photo.setLastRetakeTip(null);
     if (!prefilledStudentId) {
       setStudentChoice(null);
     }
-    // Return to Step 1 (or Step 2 if student was also hard prefilled)
     setStep(prefilledStudentId ? 2 : 1);
   };
 
-  const handleFileChange = (file: File | undefined) => {
-    if (!file) return;
-    handleStopDesktopCamera();
-    setLastRetakeTip(null);
-
-    if (!ACCEPTED_MIME_TYPES.includes(file.type)) {
-      toast.add({ type: "error", title: "Please select a JPEG or PNG image." });
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      toast.add({ type: "error", title: "Image file size must be less than 15MB." });
-      return;
-    }
-
-    // Revoke previous URL if one exists
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-    }
-
-    originalFileRef.current = file;
-    setRotationDegrees(0);
-    setIsPortrait(true);
-    setSelectedFile(file);
-    const url = URL.createObjectURL(file);
-    previewUrlRef.current = url;
-    setPreviewUrl(url);
-    setUploadError(null);
-    setStep(3);
-  };
-
-  // Keep a stable ref for handleFileChange to use in the paste event listener
-  const handleFileChangeRef = useRef(handleFileChange);
-  useEffect(() => {
-    handleFileChangeRef.current = handleFileChange;
-  });
-
   // Clipboard paste support on Step 2 (e.g. Snipping Tool or copied images)
+  const { handleFileChange } = photo;
   useEffect(() => {
     if (step !== 2) return;
 
     const handlePaste = (e: ClipboardEvent) => {
-      // Don't hijack paste if user is typing in a form input or combobox
       const activeEl = document.activeElement;
       if (
         activeEl &&
@@ -466,7 +460,7 @@ function UploadFlow({
           if (file) {
             e.preventDefault();
             toast.add({ type: "info", title: "Image pasted from clipboard." });
-            handleFileChangeRef.current(file);
+            void handleFileChange(file);
             break;
           }
         }
@@ -475,12 +469,15 @@ function UploadFlow({
 
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [step]);
+  }, [step, handleFileChange]);
 
   // Start live webcam / document camera stream on desktop
   const handleStartDesktopCamera = async (deviceId?: string) => {
     if (!navigator?.mediaDevices?.getUserMedia) {
-      toast.add({ type: "error", title: "Camera access is not supported by your browser." });
+      toast.add({
+        type: "error",
+        title: "Camera access is not supported by your browser.",
+      });
       return;
     }
 
@@ -493,9 +490,18 @@ function UploadFlow({
       const activeDevId = deviceId || selectedDeviceId;
       const constraints: MediaStreamConstraints = {
         video: activeDevId
-          ? { deviceId: { exact: activeDevId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-          : { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false };
+          ? {
+              deviceId: { exact: activeDevId },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            }
+          : {
+              facingMode: "environment",
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            },
+        audio: false,
+      };
 
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = stream;
@@ -506,7 +512,6 @@ function UploadFlow({
         await videoRef.current.play().catch(() => {});
       }
 
-      // Enumerate available video input devices (e.g. document camera vs webcam)
       const devices = await navigator.mediaDevices.enumerateDevices();
       const videoDevs = devices.filter((d) => d.kind === "videoinput");
       setVideoDevices(videoDevs);
@@ -514,14 +519,18 @@ function UploadFlow({
         setSelectedDeviceId(videoDevs[0].deviceId);
       }
     } catch {
-      toast.add({ type: "error", title: "Camera access denied or unavailable. Please check browser permissions." });
+      toast.add({
+        type: "error",
+        title:
+          "Camera access denied or unavailable. Please check browser permissions.",
+      });
       handleStopDesktopCamera();
     }
   };
 
   const handleSwitchCamera = (deviceId: string) => {
     setSelectedDeviceId(deviceId);
-    handleStartDesktopCamera(deviceId);
+    void handleStartDesktopCamera(deviceId);
   };
 
   const handleCaptureFrame = () => {
@@ -534,14 +543,20 @@ function UploadFlow({
       canvas.height = video.videoHeight || 1080;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        toast.add({ type: "error", title: "Could not capture frame from camera." });
+        toast.add({
+          type: "error",
+          title: "Could not capture frame from camera.",
+        });
         return;
       }
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       canvas.toBlob(
         (blob) => {
           if (!blob) {
-            toast.add({ type: "error", title: "Failed to generate photo from camera frame." });
+            toast.add({
+              type: "error",
+              title: "Failed to generate photo from camera frame.",
+            });
             return;
           }
           const file = new File(
@@ -550,55 +565,60 @@ function UploadFlow({
             { type: "image/jpeg" }
           );
           handleStopDesktopCamera();
-          handleFileChange(file);
+          void photo.handleFileChange(file);
         },
         "image/jpeg",
         0.92
       );
     } catch {
-      toast.add({ type: "error", title: "Failed to capture image. Please try again." });
+      toast.add({
+        type: "error",
+        title: "Failed to capture image. Please try again.",
+      });
     }
   };
 
-  const handleRotateClockwise = async () => {
-    const baseFile = originalFileRef.current ?? selectedFile;
-    if (!baseFile || isRotating) return;
-
-    const nextDegrees = (rotationDegrees + 90) % 360;
-    setIsRotating(true);
-    try {
-      const rotatedFile = await rotateImageFile(baseFile, nextDegrees);
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
-      const newUrl = URL.createObjectURL(rotatedFile);
-      previewUrlRef.current = newUrl;
-      setPreviewUrl(newUrl);
-      setSelectedFile(rotatedFile);
-      setRotationDegrees(nextDegrees);
-      setIsPortrait((prev) => !prev);
-    } catch (err) {
-      console.error("Failed to rotate photo:", err);
-      toast.add({ type: "error", title: "Failed to rotate photo. Please try again." });
-    } finally {
-      setIsRotating(false);
-    }
-  };
-
-  const handleSubmit = (bypassTextCheck = false) => {
+  const handleSubmit = async (bypassTextCheck = false) => {
     const activityId = prefilledActivityId ?? activityChoice?.value;
     const studentId = prefilledStudentId ?? studentChoice?.value;
-    if (!selectedFile || !activityId || !studentId || !selectedActivity || !selectedStudent) return;
+    if (
+      !photo.selectedFile ||
+      !activityId ||
+      !studentId ||
+      !selectedActivity ||
+      !selectedStudent
+    ) {
+      return;
+    }
 
     setStep(4);
     setUploadError(null);
+    setIsPreparingSubmit(true);
+
+    let fileToUpload: File | null = null;
+    try {
+      fileToUpload = await photo.prepareFileForSubmit();
+    } catch (err) {
+      console.error("Failed to prepare photo for upload:", err);
+      setIsPreparingSubmit(false);
+      setUploadError({
+        code: "INTERNAL_ERROR",
+        message: "Could not prepare photo for upload. Please try again.",
+      });
+      return;
+    } finally {
+      setIsPreparingSubmit(false);
+    }
+
+    if (!fileToUpload) return;
 
     uploadMutation.mutate(
       {
-        image: selectedFile,
+        image: fileToUpload,
         activityId,
         studentId,
-        bypassTextCheck },
+        bypassTextCheck,
+      },
       {
         onSuccess: (data: unknown) => {
           const res = data as { submission_id?: string; id?: string };
@@ -612,8 +632,12 @@ function UploadFlow({
             new Set(prev).add(`${activityId}:${studentId}`)
           );
           setLastSubmittedStudent(selectedStudent?.full_name ?? "Student");
-          setLastSubmittedActivity(selectedActivity?.target_text ?? "Activity");
-          toast.add({ type: "success", title: "Submission uploaded successfully." });
+          setLastSubmittedActivityTitle(selectedActivity?.title ?? "Activity");
+          setLastSubmittedTargetText(selectedActivity?.target_text ?? null);
+          toast.add({
+            type: "success",
+            title: "Submission uploaded successfully.",
+          });
           setStep(5);
         },
         onError: (err) => {
@@ -624,36 +648,42 @@ function UploadFlow({
           } else if (err instanceof Error) {
             error = {
               code: "INTERNAL_ERROR",
-              message: err.message || "Upload failed. Please try again." };
+              message: err.message || "Upload failed. Please try again.",
+            };
           } else {
-            error = { code: "INTERNAL_ERROR", message: "Upload failed. Please try again." };
+            error = {
+              code: "INTERNAL_ERROR",
+              message: "Upload failed. Please try again.",
+            };
           }
           setUploadError(error);
-        } }
+        },
+      }
     );
   };
 
   const handleRetryUpload = () => {
-    handleSubmit(false);
+    void handleSubmit(false);
   };
 
   const handleProceedAnyway = () => {
-    handleSubmit(true);
+    void handleSubmit(true);
   };
 
   const handleViewDiagnostic = () => {
-    const actId = prefilledActivityId ?? activityChoice?.value ?? lastSubmittedActivityId;
+    const actId =
+      prefilledActivityId ?? activityChoice?.value ?? lastSubmittedActivityId;
     if (lastSubmittedSubmissionId && actId) {
       onClose();
-      router.push(`/activities/${actId}/submissions/${lastSubmittedSubmissionId}`);
+      router.push(
+        `/activities/${actId}/submissions/${lastSubmittedSubmissionId}`
+      );
     } else {
       onClose();
     }
   };
 
-  const canProceed = Boolean(
-    selectedActivity && selectedStudent
-  );
+  const canProceed = Boolean(selectedActivity && selectedStudent);
 
   const isDuplicateSubmission = useMemo(() => {
     const activeActivityId = prefilledActivityId ?? activityChoice?.value;
@@ -668,11 +698,11 @@ function UploadFlow({
     submittedPairs,
   ]);
 
-  const isStepNavigable = (targetStep: Step): boolean => {
+  const isStepNavigable = (targetStep: number): boolean => {
     if (isUploading) return false;
     if (targetStep === 1) return true;
     if (targetStep === 2) return canProceed;
-    if (targetStep === 3) return canProceed && Boolean(selectedFile);
+    if (targetStep === 3) return canProceed && Boolean(photo.selectedFile);
     return false;
   };
 
@@ -686,20 +716,47 @@ function UploadFlow({
         return "Step 3 of 3: Review and Confirm Submission";
       case 4:
         return uploadError
-          ? "Upload failed. Please review the error."
+          ? "Upload needs attention. Review the feedback before trying again."
           : "Step 4: Uploading worksheet submission";
       case 5:
-        return "Step 5: Submission uploaded successfully";
+        return "Step 5: Worksheet submitted successfully";
     }
   }, [step, uploadError]);
 
+  const hasLoadError = activitiesError || studentsError;
+
   return (
     <>
-      <span className="sr-only" aria-live="polite" role="status">
-        {stepAnnouncement}
-      </span>
+      {/* Persistent hidden file inputs so one-tap mobile retake launches camera from Step 4 */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/jpeg,image/png"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          void photo.handleFileChange(e.target.files?.[0]);
+        }}
+      />
+      <input
+        type="file"
+        ref={cameraInputRef}
+        accept="image/jpeg,image/png"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          void photo.handleFileChange(e.target.files?.[0]);
+        }}
+      />
 
-      <ResponsiveRichOverlayHeader className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-3.5 border-b border-border">
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {stepAnnouncement}
+      </p>
+
+      <ResponsiveRichOverlayHeader className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-3.5 border-b border-border">
         <div className="min-w-0 pr-10 sm:pr-8">
           <ResponsiveRichOverlayTitle className="text-base sm:text-lg font-semibold text-foreground">
             Upload Student Worksheet
@@ -709,127 +766,37 @@ function UploadFlow({
           </ResponsiveRichOverlayDescription>
         </div>
 
-        {/* 3-Step Interactive Progress Stepper (Anchored Across All Steps) */}
-        <nav aria-label="Upload progress" className="mt-3 sm:mt-3.5 w-full">
-          <ol className="flex items-center justify-between gap-1.5 sm:gap-2 w-full">
-            {STEPS.map((s) => {
-              const isCompleted = step > s.step || step === 5;
-              const isCurrent = step === s.step || (step === 4 && s.step === 3);
-              const canJump = isStepNavigable(s.step as Step) && !isUploading && step !== 5;
-
-              return (
-                <li
-                  key={s.step}
-                  className={cn(
-                    "flex items-center gap-1.5 sm:gap-2 min-w-0",
-                    s.step < STEPS.length && "flex-1"
-                  )}
-                  aria-current={isCurrent ? "step" : undefined}
-                >
-                  {canJump && !isCurrent ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setStep(s.step as Step)}
-                      aria-label={`${s.label}, Step ${s.step}, completed`}
-                      className="group h-auto shrink min-w-0 justify-start gap-1.5 sm:gap-2 p-1 -m-1 hover:bg-muted/80 text-left font-normal"
-                    >
-                      <div
-                        className={cn(
-                          "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-all",
-                          isCompleted
-                            ? "bg-primary text-primary-foreground group-hover:bg-primary/90 group-hover:scale-105"
-                            : "bg-muted text-muted-foreground group-hover:bg-primary/20 group-hover:text-primary"
-                        )}
-                      >
-                        {isCompleted ? <CheckIcon className="size-3.5" /> : s.step}
-                      </div>
-                      <span className="text-xs sm:text-sm truncate font-medium text-foreground group-hover:text-primary transition-colors">
-                        {s.label}
-                      </span>
-                    </Button>
-                  ) : (
-                    <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                      <div
-                        className={cn(
-                          "flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
-                          isCompleted
-                            ? "bg-primary text-primary-foreground"
-                            : isCurrent
-                            ? "bg-primary/15 text-primary ring-2 ring-primary ring-offset-2 ring-offset-background"
-                            : "bg-muted text-muted-foreground"
-                        )}
-                      >
-                        {isCompleted ? <CheckIcon className="size-3.5" /> : s.step}
-                      </div>
-                      <span
-                        className={cn(
-                          "text-xs sm:text-sm truncate font-medium",
-                          isCurrent
-                            ? "text-foreground font-semibold"
-                            : isCompleted
-                            ? "text-foreground"
-                            : "text-muted-foreground"
-                        )}
-                      >
-                        {s.label}
-                      </span>
-                    </div>
-                  )}
-
-                  {s.step < STEPS.length && (
-                    <div
-                      className={cn(
-                        "h-0.5 flex-1 rounded-full transition-colors",
-                        step > s.step || step === 5 ? "bg-primary" : "bg-muted"
-                      )}
-                      aria-hidden="true"
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+        <WorksheetUploadStepper
+          steps={STEPS}
+          currentStep={step}
+          isUploading={isUploading}
+          isSuccess={step === 5}
+          isStepNavigable={isStepNavigable}
+          onSelectStep={(target) => setStep(target as Step)}
+        />
       </ResponsiveRichOverlayHeader>
 
-      <div className="px-4 sm:px-6 py-4 max-h-[min(72dvh,calc(100dvh-10rem))] overflow-y-auto overscroll-contain">
+      <ResponsiveRichOverlayBody className="px-4 sm:px-6 py-4">
         {isUploading ? (
-          /* Step 4 — Uploading state (DESIGN.md §7.2 staged progress) */
-          <div
-            aria-busy="true"
-            aria-live="polite"
-            aria-atomic="true"
-            className="flex flex-col items-center justify-center py-10 gap-3.5 text-center min-h-[160px]"
-          >
-            <Spinner className="size-8 text-primary" />
-            <div className="flex flex-col gap-1 transition-all duration-200">
-              <p className="text-sm font-semibold text-foreground tracking-tight">
-                {PROCESSING_STAGES[processingStageIndex].title}
-              </p>
-              <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                {PROCESSING_STAGES[processingStageIndex].detail}
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 pt-2" aria-hidden="true">
-              {PROCESSING_STAGES.map((_, idx) => (
-                <span
-                  key={idx}
-                  className={cn(
-                    "size-1.5 rounded-full transition-all duration-300",
-                    idx === processingStageIndex
-                      ? "bg-primary w-4"
-                      : idx < processingStageIndex
-                      ? "bg-primary/50"
-                      : "bg-muted-foreground/30"
-                  )}
-                />
-              ))}
-            </div>
-          </div>
+          <WorksheetUploadProgress
+            stages={PROCESSING_STAGES}
+            activeIndex={processingStageIndex}
+            showStageDots
+          />
         ) : (
           <div className="flex flex-col gap-4">
+            {hasLoadError && step === 1 && (
+              <QueryRecovery
+                title="Could not load activities or students"
+                description="Check your connection and try again to select an activity and student."
+                onRetry={() => {
+                  if (activitiesError) void refetchActivities();
+                  if (studentsError) void refetchStudents();
+                }}
+                isRetrying={activitiesFetching || studentsFetching}
+              />
+            )}
+
             {/* Step 1 — Select student & activity */}
             {step === 1 && (
               <>
@@ -855,50 +822,73 @@ function UploadFlow({
                           *
                         </span>
                       </span>
-                      {uploadedCount > 0 && !prefilledActivityId && activityChoice && (
-                        <span className="text-xs font-normal text-primary flex items-center gap-1 normal-case tracking-normal">
-                          <CheckCircle2Icon className="size-3" />
-                          Retained from batch
-                        </span>
-                      )}
+                      {uploadedCount > 0 &&
+                        !prefilledActivityId &&
+                        activityChoice && (
+                          <span className="text-xs font-normal text-primary flex items-center gap-1 normal-case tracking-normal">
+                            <CheckCircle2Icon
+                              className="size-3"
+                              aria-hidden="true"
+                            />
+                            Retained from batch
+                          </span>
+                        )}
                     </FieldLabel>
                     <FieldContent>
                       {prefilledActivityId ? (
-                        <InputGroup className="h-10 sm:h-9 rounded-lg sm:rounded-xl">
+                        <InputGroup className="h-11 md:h-9 rounded-lg sm:rounded-xl">
                           <InputGroupInput
                             id={activityInputId}
                             readOnly
-                            value={selectedActivity?.target_text ?? "Loading activity…"}
-                            aria-label={`Pre-selected activity: ${
-                              selectedActivity?.target_text ?? "Loading activity..."
-                            }`}
+                            value={selectedActivity?.title ?? "Loading activity…"}
+                            aria-describedby={`${activityInputId}-locked`}
                             className="font-medium"
                           />
                           <InputGroupAddon align="inline-end">
-                            <Badge variant="secondary">Locked</Badge>
+                            <Badge
+                              id={`${activityInputId}-locked`}
+                              variant="secondary"
+                            >
+                              Locked
+                            </Badge>
                           </InputGroupAddon>
                         </InputGroup>
                       ) : (
                         <Combobox
                           items={activityChoices}
                           value={activityChoice}
-                          onValueChange={(choice) => { setActivityChoice(choice); setStudentChoice(null); }}
-                          itemToStringLabel={(c: Choice | null) => c?.label ?? ""}
-                          itemToStringValue={(c: Choice | null) => c?.value ?? ""}
+                          onValueChange={(choice) => {
+                            setActivityChoice(choice);
+                            setStudentChoice(null);
+                          }}
+                          itemToStringLabel={(c: Choice | null) =>
+                            c?.label ?? ""
+                          }
+                          itemToStringValue={(c: Choice | null) =>
+                            c?.value ?? ""
+                          }
                           isItemEqualToValue={(a: Choice, b: Choice) =>
                             a?.value === b?.value
                           }
                         >
                           <ComboboxInput
+                            ref={activityInputRef}
                             id={activityInputId}
                             aria-required="true"
+                            showClear={Boolean(activityChoice)}
                             placeholder="Search activities..."
-                            className="h-10 sm:h-9 text-base sm:text-sm rounded-lg sm:rounded-xl"
+                            className="h-11 md:h-9 text-base md:text-sm rounded-lg sm:rounded-xl"
                           />
                           <ComboboxContent>
                             <ComboboxList>
                               <ComboboxEmpty>
-                                {activitiesLoading ? "Loading activities…" : activitiesError ? "Activities could not be loaded. Close and reopen upload to try again." : activityChoices.length === 0 ? "Create an activity before uploading a worksheet." : "No matching activities. Try another search."}
+                                {activitiesLoading
+                                  ? "Loading activities…"
+                                  : activitiesError
+                                    ? "Activities could not be loaded."
+                                    : activityChoices.length === 0
+                                      ? "Create an activity before uploading a worksheet."
+                                      : "No matching activities. Try another search."}
                               </ComboboxEmpty>
                               {activityChoices.map((choice) => (
                                 <ComboboxItem
@@ -930,18 +920,23 @@ function UploadFlow({
                     </FieldLabel>
                     <FieldContent>
                       {prefilledStudentId ? (
-                        <InputGroup className="h-10 sm:h-9 rounded-lg sm:rounded-xl">
+                        <InputGroup className="h-11 md:h-9 rounded-lg sm:rounded-xl">
                           <InputGroupInput
                             id={studentInputId}
                             readOnly
-                            value={selectedStudent?.full_name ?? "Loading student…"}
-                            aria-label={`Pre-selected student: ${
-                              selectedStudent?.full_name ?? "Loading student..."
-                            }`}
+                            value={
+                              selectedStudent?.full_name ?? "Loading student…"
+                            }
+                            aria-describedby={`${studentInputId}-locked`}
                             className="font-medium"
                           />
                           <InputGroupAddon align="inline-end">
-                            <Badge variant="secondary">Locked</Badge>
+                            <Badge
+                              id={`${studentInputId}-locked`}
+                              variant="secondary"
+                            >
+                              Locked
+                            </Badge>
                           </InputGroupAddon>
                         </InputGroup>
                       ) : (
@@ -949,22 +944,38 @@ function UploadFlow({
                           items={studentChoices}
                           value={studentChoice}
                           onValueChange={setStudentChoice}
-                          itemToStringLabel={(c: Choice | null) => c?.label ?? ""}
-                          itemToStringValue={(c: Choice | null) => c?.value ?? ""}
+                          itemToStringLabel={(c: Choice | null) =>
+                            c?.label ?? ""
+                          }
+                          itemToStringValue={(c: Choice | null) =>
+                            c?.value ?? ""
+                          }
                           isItemEqualToValue={(a: Choice, b: Choice) =>
                             a?.value === b?.value
                           }
                         >
                           <ComboboxInput
+                            ref={studentInputRef}
                             id={studentInputId}
                             aria-required="true"
+                            showClear={Boolean(studentChoice)}
                             placeholder="Search students..."
-                            className="h-10 sm:h-9 text-base sm:text-sm rounded-lg sm:rounded-xl"
+                            className="h-11 md:h-9 text-base md:text-sm rounded-lg sm:rounded-xl"
                           />
                           <ComboboxContent>
                             <ComboboxList>
                               <ComboboxEmpty>
-                                {studentsLoading ? "Loading students…" : studentsError ? "Students could not be loaded. Close and reopen upload to try again." : !selectedActivity ? "Choose an activity first." : !students?.length ? "Add students to your class roster first." : studentChoices.length === 0 ? "No students are assigned to this activity." : "No matching students. Try another search."}
+                                {studentsLoading
+                                  ? "Loading students…"
+                                  : studentsError
+                                    ? "Students could not be loaded."
+                                    : !selectedActivity
+                                      ? "Choose an activity first."
+                                      : !students?.length
+                                        ? "Add students to your class roster first."
+                                        : studentChoices.length === 0
+                                          ? "No students are assigned to this activity."
+                                          : "No matching students. Try another search."}
                               </ComboboxEmpty>
                               {studentChoices.map((choice) => (
                                 <ComboboxItem
@@ -990,47 +1001,67 @@ function UploadFlow({
                   </Field>
                 </FieldGroup>
 
-                {/* Duplicate Submission Warning Banner (Step 1) */}
-                {!activitiesLoading && !studentsLoading && !activitiesError && !studentsError && (
-                  activityChoices.length === 0 || !students?.length || (selectedActivity && studentChoices.length === 0)
-                ) && (
-                  <Alert role="status">
-                    <AlertCircleIcon aria-hidden="true" />
-                    <AlertTitle>Setup needed before uploading</AlertTitle>
-                    <AlertDescription className="flex flex-col items-start gap-2">
-                      <p>
-                        {!students?.length
-                          ? "Add students to your class roster before uploading a worksheet."
-                          : activityChoices.length === 0
-                            ? "Create an activity and assign students before uploading a worksheet."
-                            : "Assign students to this activity before uploading a worksheet."}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-10 md:min-h-9"
-                        onClick={() => {
-                          onClose();
-                          router.push(!students?.length ? "/roster" : activityChoices.length === 0 ? "/activities" : `/activities/${selectedActivity!.id}`);
-                        }}
-                      >
-                        {!students?.length ? "Go to Class Roster" : activityChoices.length === 0 ? "Go to Activities" : "Manage activity assignments"}
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
+                {!activitiesLoading &&
+                  !studentsLoading &&
+                  !activitiesError &&
+                  !studentsError &&
+                  (activityChoices.length === 0 ||
+                    !students?.length ||
+                    (selectedActivity && studentChoices.length === 0)) && (
+                    <Alert role="status">
+                      <AlertCircleIcon aria-hidden="true" />
+                      <AlertTitle>Setup needed before uploading</AlertTitle>
+                      <AlertDescription className="flex flex-col items-start gap-2">
+                        <p>
+                          {!students?.length
+                            ? "Add students to your class roster before uploading a worksheet."
+                            : activityChoices.length === 0
+                              ? "Create an activity and assign students before uploading a worksheet."
+                              : "Assign students to this activity before uploading a worksheet."}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11 md:min-h-9"
+                          onClick={() => {
+                            onClose();
+                            router.push(
+                              !students?.length
+                                ? "/roster"
+                                : activityChoices.length === 0
+                                  ? "/activities"
+                                  : `/activities/${selectedActivity!.id}`
+                            );
+                          }}
+                        >
+                          {!students?.length
+                            ? "Go to Class Roster"
+                            : activityChoices.length === 0
+                              ? "Go to Activities"
+                              : "Manage activity assignments"}
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  )}
 
                 {isDuplicateSubmission && (
                   <Alert
-                    variant="destructive"
-                    className="animate-in fade-in duration-150 motion-reduce:animate-none"
+                    role="status"
+                    className="border-warning/35 bg-warning/10 text-foreground animate-in fade-in duration-150 motion-reduce:animate-none"
                   >
-                    <AlertCircleIcon aria-hidden="true" />
+                    <AlertCircleIcon
+                      className="text-warning-foreground"
+                      aria-hidden="true"
+                    />
                     <AlertTitle className="text-xs sm:text-sm font-semibold">
                       Worksheet already uploaded this session
                     </AlertTitle>
-                    <AlertDescription className="text-xs leading-relaxed">
-                      A submission for <strong className="font-medium">{selectedStudent?.full_name ?? "this student"}</strong> was already recorded for this activity. Submitting again will add another submission attempt.
+                    <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                      A submission for{" "}
+                      <strong className="font-medium text-foreground">
+                        {selectedStudent?.full_name ?? "this student"}
+                      </strong>{" "}
+                      was already recorded for this activity. Submitting again will add another submission attempt.
                     </AlertDescription>
                   </Alert>
                 )}
@@ -1040,44 +1071,38 @@ function UploadFlow({
             {/* Step 2 — Capture photo */}
             {step === 2 && (
               <>
-                {/* Context Header: Active Student & Activity */}
-                <div className="flex items-center justify-between gap-2 p-2.5 px-3 rounded-xl bg-muted/40 border border-border/80 text-xs flex-wrap min-[380px]:flex-nowrap">
-                  <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
-                    <span className="font-semibold text-foreground truncate">
-                      {selectedStudent?.full_name ?? "Student"}
-                    </span>
-                    {selectedStudent?.section && (
-                      <span className="text-muted-foreground shrink-0">
-                        ({selectedStudent.section})
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="flex items-center gap-1 text-muted-foreground shrink-0 max-w-full min-[380px]:max-w-[50%] truncate font-medium"
-                  >
-                    <span className="truncate">
-                      {selectedActivity?.target_text ?? "Activity"}
-                    </span>
-                  </div>
-                </div>
+                <TeacherContextHeader
+                  studentName={selectedStudent?.full_name ?? "Student"}
+                  studentSection={selectedStudent?.section}
+                  activityTitle={selectedActivity?.title ?? "Activity"}
+                  targetText={selectedActivity?.target_text}
+                />
 
-                {/* Persistent Retake Guidance Banner */}
-                {lastRetakeTip && (
-                  <Alert className="border-warning/30 bg-warning/10 text-foreground text-xs animate-in fade-in-50 duration-200 motion-reduce:animate-none">
-                    <LightbulbIcon className="text-warning-foreground" aria-hidden="true" />
+                {photo.lastRetakeTip && (
+                  <Alert
+                    role="status"
+                    className="border-warning/30 bg-warning/10 text-foreground text-xs animate-in fade-in-50 duration-200 motion-reduce:animate-none"
+                  >
+                    <LightbulbIcon
+                      className="text-warning-foreground"
+                      aria-hidden="true"
+                    />
                     <AlertTitle className="text-xs font-semibold">
-                      Tip for this retake{lastRetakeTip.badgeLabel ? ` (${lastRetakeTip.badgeLabel})` : ""}
+                      Tip for this retake
+                      {photo.lastRetakeTip.badgeLabel
+                        ? ` (${photo.lastRetakeTip.badgeLabel})`
+                        : ""}
                     </AlertTitle>
-                    <AlertDescription className="text-xs leading-relaxed">
-                      {lastRetakeTip.tip}
+                    <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                      {photo.lastRetakeTip.tip}
                     </AlertDescription>
-                    <AlertAction>
+                    <AlertAction className="top-1.5 right-1.5">
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon-xs"
-                        onClick={() => setLastRetakeTip(null)}
-                        className="relative after:absolute after:-inset-2 sm:after:hidden text-muted-foreground hover:text-foreground cursor-pointer"
+                        size="icon-sm"
+                        onClick={() => photo.setLastRetakeTip(null)}
+                        className="size-11 md:size-8 text-muted-foreground hover:text-foreground cursor-pointer touch-manipulation"
                         aria-label="Dismiss tip"
                       >
                         <XIcon aria-hidden="true" />
@@ -1086,32 +1111,8 @@ function UploadFlow({
                   </Alert>
                 )}
 
-                {/* Standard File Picker Input */}
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/jpeg,image/png"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onChange={(e) => handleFileChange(e.target.files?.[0])}
-                />
-
-                {/* Direct Camera Capture Input */}
-                <input
-                  type="file"
-                  ref={cameraInputRef}
-                  accept="image/jpeg,image/png"
-                  capture="environment"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onChange={(e) => handleFileChange(e.target.files?.[0])}
-                />
-
-                {/* Live Desktop / Document Camera Viewfinder */}
                 {isLiveCamera ? (
-                  <div className="relative rounded-2xl border border-border bg-black/95 overflow-hidden flex flex-col items-center justify-center p-3 shadow-warm animate-in fade-in duration-200 motion-reduce:animate-none">
+                  <div className="relative rounded-2xl border border-border bg-neutral-950 overflow-hidden flex flex-col items-center justify-center p-3 shadow-warm animate-in fade-in duration-200 motion-reduce:animate-none">
                     <div className="relative w-full aspect-4/3 max-h-[340px] rounded-xl overflow-hidden bg-black flex items-center justify-center">
                       <video
                         ref={videoRef}
@@ -1120,7 +1121,6 @@ function UploadFlow({
                         muted
                         className="size-full object-contain"
                       />
-                      {/* Cursive Penmanship Framing Overlay on Live Camera */}
                       <div
                         className="absolute inset-x-8 top-1/2 -translate-y-1/2 flex flex-col justify-between h-20 opacity-40 pointer-events-none select-none"
                         aria-hidden="true"
@@ -1129,49 +1129,65 @@ function UploadFlow({
                         <div className="w-full border-b border-dashed border-white/70" />
                         <div className="w-full h-0.5 bg-white/90" />
                       </div>
-                      {/* Viewfinder Corner Framing */}
-                      <div className="absolute top-3 left-3 size-4 pointer-events-none" aria-hidden="true">
+                      <div
+                        className="absolute top-3 left-3 size-4 pointer-events-none"
+                        aria-hidden="true"
+                      >
                         <span className="absolute top-0 left-0 w-full h-0.5 bg-white/80 rounded-full" />
                         <span className="absolute top-0 left-0 h-full w-0.5 bg-white/80 rounded-full" />
                       </div>
-                      <div className="absolute top-3 right-3 size-4 pointer-events-none" aria-hidden="true">
+                      <div
+                        className="absolute top-3 right-3 size-4 pointer-events-none"
+                        aria-hidden="true"
+                      >
                         <span className="absolute top-0 right-0 w-full h-0.5 bg-white/80 rounded-full" />
                         <span className="absolute top-0 right-0 h-full w-0.5 bg-white/80 rounded-full" />
                       </div>
-                      <div className="absolute bottom-3 left-3 size-4 pointer-events-none" aria-hidden="true">
+                      <div
+                        className="absolute bottom-3 left-3 size-4 pointer-events-none"
+                        aria-hidden="true"
+                      >
                         <span className="absolute bottom-0 left-0 w-full h-0.5 bg-white/80 rounded-full" />
                         <span className="absolute bottom-0 left-0 h-full w-0.5 bg-white/80 rounded-full" />
                       </div>
-                      <div className="absolute bottom-3 right-3 size-4 pointer-events-none" aria-hidden="true">
+                      <div
+                        className="absolute bottom-3 right-3 size-4 pointer-events-none"
+                        aria-hidden="true"
+                      >
                         <span className="absolute bottom-0 right-0 w-full h-0.5 bg-white/80 rounded-full" />
                         <span className="absolute bottom-0 right-0 h-full w-0.5 bg-white/80 rounded-full" />
                       </div>
                     </div>
 
-                    {/* Camera Controls Bar */}
-                    <div className="flex items-center justify-between w-full pt-3 px-1 gap-2">
+                    <div className="flex items-center justify-between w-full pt-3 px-1 gap-2 flex-wrap">
                       {videoDevices.length > 1 ? (
                         <Field className="w-auto min-w-0">
-                          <FieldLabel htmlFor="camera-select" className="sr-only">
+                          <FieldLabel htmlFor={cameraSelectId} className="sr-only">
                             Camera
                           </FieldLabel>
                           <NativeSelect
-                            id="camera-select"
+                            id={cameraSelectId}
                             size="sm"
                             value={selectedDeviceId}
                             onChange={(e) => handleSwitchCamera(e.target.value)}
-                            className="max-w-[150px]"
+                            className="max-w-[170px] bg-neutral-900 text-white border-white/25"
                           >
                             {videoDevices.map((dev, idx) => (
-                              <NativeSelectOption key={dev.deviceId || idx} value={dev.deviceId}>
+                              <NativeSelectOption
+                                key={dev.deviceId || idx}
+                                value={dev.deviceId}
+                              >
                                 {dev.label || `Camera ${idx + 1}`}
                               </NativeSelectOption>
                             ))}
                           </NativeSelect>
                         </Field>
                       ) : (
-                        <span className="text-xs text-muted-foreground flex items-center gap-1.5 pl-1">
-                          <span className="size-2 rounded-full bg-success" aria-hidden="true" />
+                        <span className="text-xs text-white/90 flex items-center gap-1.5 pl-1 font-medium">
+                          <span
+                            className="size-2 rounded-full bg-brand-400"
+                            aria-hidden="true"
+                          />
                           Live Viewfinder
                         </span>
                       )}
@@ -1181,7 +1197,7 @@ function UploadFlow({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-8 text-xs cursor-pointer"
+                          className="h-10 md:h-8 text-xs bg-neutral-900 text-white border-white/25 hover:bg-neutral-800 hover:text-white cursor-pointer"
                           onClick={handleStopDesktopCamera}
                         >
                           Cancel
@@ -1190,334 +1206,105 @@ function UploadFlow({
                           type="button"
                           variant="default"
                           size="sm"
-                          className="h-8 text-xs font-semibold shadow-warm cursor-pointer"
+                          className="h-10 md:h-8 text-xs font-semibold shadow-warm cursor-pointer"
                           onClick={handleCaptureFrame}
                         >
-                          <CameraIcon data-icon="inline-start" aria-hidden="true" />
+                          <CameraIcon
+                            data-icon="inline-start"
+                            aria-hidden="true"
+                          />
                           Capture Photo
                         </Button>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  /* Standard Dropzone Centerpiece with Penmanship Guidelines and Clean Semantics (WCAG 4.1.2) */
-                  <div
-                    ref={dropzoneRef}
-                    aria-label="Worksheet photo upload dropzone"
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
+                  <WorksheetPhotoDropzone
+                    isCoarsePointer={isCoarsePointer}
+                    isDragging={isDragging}
+                    onDraggingChange={setIsDragging}
+                    onFileDrop={(file) => {
+                      void photo.handleFileChange(file);
                     }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setIsDragging(false);
-                      handleFileChange(e.dataTransfer.files?.[0]);
+                    onTakePhoto={() => cameraInputRef.current?.click()}
+                    onBrowseFiles={() => fileInputRef.current?.click()}
+                    onStartCamera={() => {
+                      void handleStartDesktopCamera();
                     }}
-                    className={cn(
-                      "group relative flex flex-col items-center justify-center p-6 sm:p-8 rounded-2xl border-2 border-dashed transition-all text-center shadow-warm overflow-hidden",
-                      isDragging
-                        ? "border-primary bg-primary/5 scale-[0.99]"
-                        : "border-border bg-card hover:border-primary/60 hover:bg-muted/10"
-                    )}
-                  >
-                    {/* Viewfinder Corner Framing Brackets */}
-                    <div className="absolute top-2.5 left-2.5 size-3 pointer-events-none" aria-hidden="true">
-                      <span className="absolute top-0 left-0 w-full h-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                      <span className="absolute top-0 left-0 h-full w-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                    </div>
-                    <div className="absolute top-2.5 right-2.5 size-3 pointer-events-none" aria-hidden="true">
-                      <span className="absolute top-0 right-0 w-full h-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                      <span className="absolute top-0 right-0 h-full w-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                    </div>
-                    <div className="absolute bottom-2.5 left-2.5 size-3 pointer-events-none" aria-hidden="true">
-                      <span className="absolute bottom-0 left-0 w-full h-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                      <span className="absolute bottom-0 left-0 h-full w-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                    </div>
-                    <div className="absolute bottom-2.5 right-2.5 size-3 pointer-events-none" aria-hidden="true">
-                      <span className="absolute bottom-0 right-0 w-full h-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                      <span className="absolute bottom-0 right-0 h-full w-0.5 bg-border/80 group-hover:bg-primary/60 transition-colors rounded-full" />
-                    </div>
-
-                    {/* Decorative Cursive Penmanship Guidelines Background (DESIGN.md signature component) */}
-                    <div
-                      className="absolute inset-x-8 top-1/2 -translate-y-1/2 flex flex-col justify-between h-20 opacity-25 pointer-events-none select-none transition-opacity group-hover:opacity-40"
-                      aria-hidden="true"
-                    >
-                      {/* Headline */}
-                      <div className="w-full h-px bg-primary/40" />
-                      {/* Dotted Midline */}
-                      <div className="w-full border-b border-dashed border-primary/50" />
-                      {/* Baseline */}
-                      <div className="w-full h-0.5 bg-primary/60" />
-                    </div>
-
-                    <div className="relative z-10 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary mb-2.5 transition-transform group-hover:scale-105">
-                      {isMobile ? (
-                        <CameraIcon className="size-6" />
-                      ) : (
-                        <UploadCloudIcon className="size-6" />
-                      )}
-                    </div>
-                    <p className="relative z-10 text-sm sm:text-base font-semibold text-foreground">
-                      {isMobile
-                        ? "Capture or upload worksheet photo"
-                        : "Upload worksheet photo"}
-                    </p>
-                    <p className="relative z-10 text-xs sm:text-sm text-muted-foreground mt-1">
-                      {isMobile
-                        ? "Supports JPEG or PNG (up to 15MB) · Take a photo or choose from library"
-                        : "Supports JPEG or PNG (up to 15MB) · Drag & drop or choose an option"}
-                    </p>
-
-                    {/* Action Triggers */}
-                    {isMobile ? (
-                      <div className="relative z-10 grid grid-cols-1 min-[480px]:grid-cols-2 gap-2 w-full max-w-xs mt-4">
-                        <Button
-                          ref={takePhotoButtonRef}
-                          type="button"
-                          variant="default"
-                          className="h-10 sm:h-9 text-xs sm:text-sm font-medium w-full shadow-warm cursor-pointer"
-                          onClick={() => cameraInputRef.current?.click()}
-                        >
-                          <CameraIcon data-icon="inline-start" aria-hidden="true" />
-                          Take Photo
-                        </Button>
-                        <Button
-                          ref={browseButtonRef}
-                          type="button"
-                          variant="outline"
-                          className="h-10 sm:h-9 text-xs sm:text-sm font-medium w-full cursor-pointer"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          <FileImageIcon data-icon="inline-start" className="text-muted-foreground" aria-hidden="true" />
-                          Photo Library
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="relative z-10 flex flex-col sm:flex-row items-center gap-2 w-full max-w-xs sm:max-w-sm mt-4">
-                        <Button
-                          ref={browseButtonRef}
-                          type="button"
-                          variant="default"
-                          className="h-10 sm:h-9 text-xs sm:text-sm font-medium w-full shadow-warm cursor-pointer"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          <FileImageIcon data-icon="inline-start" aria-hidden="true" />
-                          Browse Files
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="h-10 sm:h-9 text-xs sm:text-sm font-medium w-full cursor-pointer"
-                          onClick={() => handleStartDesktopCamera()}
-                        >
-                          <Video data-icon="inline-start" className="text-primary" aria-hidden="true" />
-                          Use Camera / Doc Cam
-                        </Button>
-                      </div>
-                    )}
-
-                    {/* Desktop Clipboard Paste Hint */}
-                    <p className="relative z-10 text-[11px] text-muted-foreground/80 mt-2 hidden sm:block">
-                      Tip: You can also paste an image directly with <Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded border border-border text-[10px] font-mono">Ctrl+V</Kbd>
-                    </p>
-                  </div>
+                    primaryActionRef={primaryCaptureButtonRef}
+                    dropError={photo.dropError}
+                    onDismissDropError={() => photo.setDropError(null)}
+                    showPasteHint
+                  />
                 )}
 
-                {/* Subtle Privacy Notice Footnote */}
-                <p className="text-center text-xs text-muted-foreground pt-0.5">
-                  Location &amp; device metadata stripped automatically for student privacy
-                </p>
-
-                {/* Streamlined Photo Quality Guide (Collapsible Accordion Below Dropzone) */}
-                <Collapsible
+                <WorksheetPhotoTips
                   open={showTips}
                   onOpenChange={setShowTips}
-                  className="rounded-xl bg-muted/30 overflow-hidden text-xs"
-                >
-                  <CollapsibleTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="w-full h-auto justify-between rounded-none px-3.5 py-2.5 hover:bg-muted/50 text-left font-medium text-foreground cursor-pointer"
-                      />
-                    }
-                  >
-                    <span className="flex items-center gap-2">
-                      <LightbulbIcon data-icon="inline-start" className="text-primary shrink-0" aria-hidden="true" />
-                      <span className="text-xs sm:text-sm font-semibold">Photo quality tips</span>
-                    </span>
-                    <span className="flex items-center gap-1 text-muted-foreground text-xs font-medium">
-                      <span>{showTips ? "Hide tips" : "Show tips"}</span>
-                      <ChevronDownIcon
-                        data-icon="inline-end"
-                        className={cn("transition-transform duration-200", showTips && "rotate-180")}
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="px-3.5 pb-3.5 pt-1.5 border-t border-border/40 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs animate-in fade-in-50 duration-150 motion-reduce:animate-none">
-                    <div className="p-2.5 rounded-lg bg-card">
-                      <p className="font-semibold text-foreground text-xs sm:text-sm">
-                        90° Overhead Angle
-                      </p>
-                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                        Hold camera flat directly above the paper.
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-card">
-                      <p className="font-semibold text-foreground text-xs sm:text-sm">
-                        Even Light
-                      </p>
-                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                        Avoid shadows and strong glare on words.
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-card">
-                      <p className="font-semibold text-foreground text-xs sm:text-sm">
-                        Clear Ruling
-                      </p>
-                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                        Keep headline, midline &amp; baseline visible.
-                      </p>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-card">
-                      <p className="font-semibold text-foreground text-xs sm:text-sm">
-                        Sharp Focus
-                      </p>
-                      <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                        Tap screen on cursive ink before snapping.
-                      </p>
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
+                  variant="teacher"
+                />
               </>
             )}
 
             {/* Step 3 — Preview + confirm */}
-            {step === 3 && selectedFile && (
+            {step === 3 && photo.selectedFile && (
               <>
-                {/* Context Header: Active Student & Activity */}
-                <div className="flex items-center justify-between gap-2 p-2.5 px-3 rounded-xl bg-muted/40 border border-border/80 text-xs flex-wrap min-[380px]:flex-nowrap">
-                  <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
-                    <span className="font-semibold text-foreground truncate">
-                      {selectedStudent?.full_name ?? "Student"}
-                    </span>
-                    {selectedStudent?.section && (
-                      <span className="text-muted-foreground shrink-0">
-                        ({selectedStudent.section})
-                      </span>
-                    )}
-                  </div>
-                  <div
-                    className="flex items-center gap-1 text-muted-foreground shrink-0 max-w-full min-[380px]:max-w-[50%] truncate font-medium"
-                  >
-                    <span className="truncate">
-                      {selectedActivity?.target_text ?? "Activity"}
-                    </span>
-                  </div>
-                </div>
-                {/* Duplicate Submission Advisory on Step 3 */}
+                <TeacherContextHeader
+                  studentName={selectedStudent?.full_name ?? "Student"}
+                  studentSection={selectedStudent?.section}
+                  activityTitle={selectedActivity?.title ?? "Activity"}
+                  targetText={selectedActivity?.target_text}
+                />
+
                 {isDuplicateSubmission && (
                   <Alert
-                    variant="destructive"
-                    className="animate-in fade-in duration-150 motion-reduce:animate-none"
+                    role="status"
+                    className="border-warning/35 bg-warning/10 text-foreground animate-in fade-in duration-150 motion-reduce:animate-none"
                   >
-                    <AlertCircleIcon aria-hidden="true" />
+                    <AlertCircleIcon
+                      className="text-warning-foreground"
+                      aria-hidden="true"
+                    />
                     <AlertTitle className="text-xs sm:text-sm font-semibold">
                       Worksheet already uploaded this session
                     </AlertTitle>
-                    <AlertDescription className="text-xs leading-relaxed">
-                      A submission for <strong className="font-medium">{selectedStudent?.full_name ?? "this student"}</strong> was already uploaded for this activity. Submitting again will add another submission attempt.
+                    <AlertDescription className="text-xs leading-relaxed text-muted-foreground">
+                      A submission for{" "}
+                      <strong className="font-medium text-foreground">
+                        {selectedStudent?.full_name ?? "this student"}
+                      </strong>{" "}
+                      was already uploaded for this activity. Submitting again will add another submission attempt.
                     </AlertDescription>
                   </Alert>
                 )}
 
-                <Card size="sm" className="rounded-2xl py-4">
-                  <CardContent className="px-4 flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <FileImageIcon className="size-5 text-primary shrink-0" />
-                      <div className="truncate">
-                        <p className="text-sm font-semibold truncate text-foreground">
-                          {selectedFile.name}
-                        </p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                          </p>
-                          {rotationDegrees > 0 && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] h-4 px-1.5 font-medium border-primary/30 text-primary bg-primary/5"
-                            >
-                              Rotated {rotationDegrees}°
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-10 sm:size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                        onClick={handleRotateClockwise}
-                        disabled={isRotating}
-                        title="Rotate 90° clockwise"
-                        aria-label="Rotate photo 90 degrees clockwise"
-                      >
-                        {isRotating ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <RotateCwIcon aria-hidden="true" />
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-10 sm:size-9 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                        onClick={handleClearFile}
-                        aria-label="Remove selected image and select another"
-                      >
-                        <XIcon aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  {previewUrl && (
-                    <div
-                      className={cn(
-                        "relative w-full rounded-xl overflow-hidden bg-muted/40 border border-border flex items-center justify-center transition-[aspect-ratio,max-height] duration-200 touch-pan-y",
-                        isPortrait
-                          ? "aspect-3/4 max-h-[380px] sm:max-h-[440px]"
-                          : "aspect-4/3 max-h-[300px] sm:max-h-[360px]"
-                      )}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={previewUrl}
-                        alt={
-                          selectedStudent
-                            ? `Handwriting worksheet preview for ${selectedStudent.full_name}`
-                            : "Handwriting worksheet preview"
-                        }
-                        draggable={false}
-                        onLoad={(e) => {
-                          const img = e.currentTarget;
-                          setIsPortrait(img.naturalHeight >= img.naturalWidth);
-                        }}
-                        className="size-full object-contain pointer-events-none select-none"
-                      />
-                    </div>
-                  )}
-                  </CardContent>
-                </Card>
+                <WorksheetPhotoPreviewCard
+                  title={photo.selectedFile.name}
+                  fileSizeBytes={photo.selectedFile.size}
+                  previewUrl={photo.previewUrl}
+                  imageAlt={
+                    selectedStudent
+                      ? `Handwriting worksheet preview for ${selectedStudent.full_name}`
+                      : "Handwriting worksheet preview"
+                  }
+                  zoomImageAlt={
+                    selectedStudent
+                      ? `Full-size handwriting preview for ${selectedStudent.full_name}`
+                      : "Full-size handwriting preview"
+                  }
+                  isPortrait={photo.isPortrait}
+                  onImageLoad={(naturalPortrait) =>
+                    photo.setIsPortrait(naturalPortrait)
+                  }
+                  rotationDegrees={photo.rotationDegrees}
+                  isRotating={photo.isRotating}
+                  onRotateClockwise={() => {
+                    void photo.handleRotateClockwise();
+                  }}
+                  onRemovePhoto={handleClearFile}
+                  removeLabel="Remove"
+                  removeAriaLabel="Remove selected image and select another"
+                />
               </>
             )}
 
@@ -1525,7 +1312,7 @@ function UploadFlow({
             {step === 4 && uploadError && (
               <QualityErrorCard
                 error={uploadError}
-                previewUrl={previewUrl}
+                previewUrl={photo.previewUrl}
                 retryRef={retryButtonRef}
                 onRetake={handleRetakePhoto}
                 onRetry={handleRetryUpload}
@@ -1537,12 +1324,15 @@ function UploadFlow({
             {step === 5 && (
               <div className="flex flex-col items-center justify-center py-6 text-center gap-4 animate-in fade-in-50 zoom-in-95 duration-200 motion-reduce:animate-none">
                 <div className="flex size-14 sm:size-16 items-center justify-center rounded-2xl bg-success/10 text-success border border-success/20 shadow-warm">
-                  <CheckCircle2Icon className="size-8 sm:size-9" />
+                  <CheckCircle2Icon
+                    className="size-8 sm:size-9"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="flex flex-col gap-1.5 max-w-sm">
                   <h3 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-                    Worksheet Submitted!
+                    Worksheet submitted
                   </h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     <strong className="text-foreground font-medium">
@@ -1550,8 +1340,13 @@ function UploadFlow({
                     </strong>
                     &apos;s worksheet for{" "}
                     <strong className="text-foreground font-medium">
-                      {lastSubmittedActivity ?? "Activity"}
+                      {lastSubmittedActivityTitle ?? "Activity"}
                     </strong>{" "}
+                    {lastSubmittedTargetText ? (
+                      <>
+                        (&ldquo;{lastSubmittedTargetText}&rdquo;){" "}
+                      </>
+                    ) : null}
                     will have diagnostic feedback ready shortly.
                   </p>
                 </div>
@@ -1559,10 +1354,11 @@ function UploadFlow({
                 <div className="flex items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="text-xs font-semibold px-2.5 py-0.5 bg-success/10 text-success border-success/30"
+                    className="text-xs font-semibold font-sans tabular-nums px-2.5 py-0.5 bg-success/10 text-success border-success/30"
                   >
-                    <Hash data-icon="inline-start" aria-hidden="true" />
-                    {uploadedCount} {uploadedCount === 1 ? "worksheet" : "worksheets"} uploaded this session
+                    {uploadedCount}{" "}
+                    {uploadedCount === 1 ? "worksheet" : "worksheets"} uploaded
+                    this session
                   </Badge>
                 </div>
 
@@ -1571,9 +1367,12 @@ function UploadFlow({
                     type="button"
                     variant="default"
                     onClick={handleViewDiagnostic}
-                    className="h-10 sm:h-9 text-xs sm:text-sm font-semibold w-full shadow-warm cursor-pointer"
+                    className="h-11 md:h-9 text-xs sm:text-sm font-semibold w-full shadow-warm cursor-pointer"
                   >
-                    <ArrowRightIcon data-icon="inline-start" aria-hidden="true" />
+                    <ArrowRightIcon
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
                     View Diagnostic Results
                   </Button>
                   <Button
@@ -1581,9 +1380,13 @@ function UploadFlow({
                     type="button"
                     variant="outline"
                     onClick={handleNextUpload}
-                    className="h-10 sm:h-9 text-xs sm:text-sm font-medium w-full cursor-pointer"
+                    className="h-11 md:h-9 text-xs sm:text-sm font-medium w-full cursor-pointer"
                   >
-                    <Plus data-icon="inline-start" className="text-muted-foreground" aria-hidden="true" />
+                    <Plus
+                      data-icon="inline-start"
+                      className="text-muted-foreground"
+                      aria-hidden="true"
+                    />
                     Upload Next Student
                   </Button>
                 </div>
@@ -1591,25 +1394,27 @@ function UploadFlow({
             )}
           </div>
         )}
-      </div>
+      </ResponsiveRichOverlayBody>
 
       {/* Footer actions for Steps 1–3 */}
       {!isUploading && step <= 3 && (
-        <ResponsiveRichOverlayFooter className="border-t border-border bg-muted/20 px-4 py-3 sm:px-6 sm:justify-between">
+        <ResponsiveRichOverlayFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 sm:justify-between border-t border-border bg-muted/20 sm:py-3 sm:px-6">
           {step === 1 && (
             <Button
+              type="button"
               variant="outline"
               onClick={onClose}
-              className="h-10 sm:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
+              className="h-11 md:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
             >
               Cancel
             </Button>
           )}
           {step === 2 && (
             <Button
+              type="button"
               variant="outline"
               onClick={() => setStep(1)}
-              className="h-10 sm:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
+              className="h-11 md:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
             >
               <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
               Back
@@ -1617,9 +1422,10 @@ function UploadFlow({
           )}
           {step === 3 && (
             <Button
+              type="button"
               variant="outline"
               onClick={handleClearFile}
-              className="h-10 sm:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
+              className="h-11 md:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
             >
               <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
               Back
@@ -1628,9 +1434,11 @@ function UploadFlow({
 
           {step === 1 && (
             <Button
+              ref={step1NextButtonRef}
+              type="button"
               disabled={!canProceed}
               onClick={() => setStep(2)}
-              className="h-10 sm:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
+              className="h-11 md:h-9 px-4 text-xs sm:text-sm font-medium cursor-pointer"
             >
               <span>Next</span>
               <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
@@ -1639,16 +1447,62 @@ function UploadFlow({
           {step === 3 && (
             <Button
               ref={submitButtonRef}
-              disabled={uploadMutation.isPending}
+              type="button"
+              disabled={isPreparingSubmit || uploadMutation.isPending}
               onClick={handleRetryUpload}
-              className="h-10 sm:h-9 px-5 text-xs sm:text-sm font-semibold shadow-warm cursor-pointer"
+              className="h-11 md:h-9 px-5 text-xs sm:text-sm font-semibold shadow-warm cursor-pointer"
             >
-              <CheckCircle2Icon data-icon="inline-start" aria-hidden="true" />
+              <CheckCircle2Icon
+                data-icon="inline-start"
+                aria-hidden="true"
+              />
               Submit
             </Button>
           )}
         </ResponsiveRichOverlayFooter>
       )}
     </>
+  );
+}
+
+function TeacherContextHeader({
+  studentName,
+  studentSection,
+  activityTitle,
+  targetText,
+}: {
+  studentName: string;
+  studentSection?: string | null;
+  activityTitle: string;
+  targetText?: string | null;
+}) {
+  return (
+    <Card
+      size="sm"
+      className="py-0 shadow-none bg-muted/40 border-border/80 text-xs"
+    >
+      <CardContent className="p-3 flex flex-col gap-0.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 flex-wrap min-[380px]:flex-nowrap">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
+            <span className="font-semibold text-foreground truncate">
+              {studentName}
+            </span>
+            {studentSection && (
+              <span className="text-muted-foreground shrink-0">
+                ({studentSection})
+              </span>
+            )}
+          </div>
+          <span className="text-muted-foreground shrink-0 max-w-full min-[380px]:max-w-[50%] truncate font-medium">
+            {activityTitle}
+          </span>
+        </div>
+        {targetText && (
+          <p className="text-muted-foreground italic font-sans truncate">
+            &ldquo;{targetText}&rdquo;
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -874,7 +874,7 @@ export function QualityErrorCard({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="h-auto py-1.5 px-2 -ml-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-[38px] sm:min-h-0"
+                      className="h-auto py-1.5 px-2 -ml-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0"
                       aria-controls="technical-diagnostic-details"
                     />
                   }
@@ -1011,6 +1011,8 @@ export function QualityErrorCard({
         {/* Actionable Tips box */}
         {presentation.tips.length > 0 && (
           <Alert
+            role="region"
+            aria-label={presentation.isQualityCheck ? "Tips for a clear scan" : "Suggested steps"}
             className={cn(
               "rounded-lg p-3 sm:p-3.5 border-0",
               presentation.isQualityCheck ? "bg-warning/10" : "bg-destructive/10"
@@ -1077,7 +1079,7 @@ export function QualityErrorCard({
                           type="button"
                           variant="ghost"
                           size="xs"
-                          className="h-auto py-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 sm:min-h-0"
+                          className="h-auto py-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0"
                           aria-controls="remediation-tips-list"
                         />
                       }
@@ -1113,7 +1115,7 @@ export function QualityErrorCard({
             type="button"
             onClick={handleRetakeClick}
             title="Retake photo (or press R)"
-            className="w-full sm:w-auto min-h-[44px] sm:min-h-9 h-10 sm:h-9 px-4 text-xs sm:text-sm font-semibold shadow-warm-sm"
+            className="w-full sm:w-auto min-h-[44px] md:min-h-9 h-11 md:h-9 px-4 text-xs sm:text-sm font-semibold shadow-warm-sm"
           >
             <Camera data-icon="inline-start" aria-hidden="true" />
             Retake Photo
@@ -1124,7 +1126,7 @@ export function QualityErrorCard({
               type="button"
               variant="outline"
               onClick={onProceedAnyway}
-              className="w-full sm:w-auto min-h-[44px] sm:min-h-9 h-10 sm:h-9 px-4 text-xs sm:text-sm font-medium shadow-warm-sm"
+              className="w-full sm:w-auto min-h-[44px] md:min-h-9 h-11 md:h-9 px-4 text-xs sm:text-sm font-medium shadow-warm-sm"
             >
               <CheckCircle data-icon="inline-start" className="text-primary" aria-hidden="true" />
               Proceed Anyway
@@ -1136,7 +1138,7 @@ export function QualityErrorCard({
               type="button"
               variant="outline"
               onClick={onRetry}
-              className="w-full sm:w-auto min-h-[44px] sm:min-h-9 h-10 sm:h-9 px-3.5 text-xs sm:text-sm font-medium shadow-warm-sm"
+              className="w-full sm:w-auto min-h-[44px] md:min-h-9 h-11 md:h-9 px-3.5 text-xs sm:text-sm font-medium shadow-warm-sm"
             >
               <RotateCcw data-icon="inline-start" aria-hidden="true" />
               {retryLabel ?? "Retry Upload"}
@@ -1180,7 +1182,7 @@ export function QualityErrorCard({
                       onClick={handleZoomOut}
                       disabled={zoomScale <= 1}
                       aria-label="Zoom out photo"
-                      className="size-11 sm:size-7 text-muted-foreground hover:text-foreground"
+                      className="size-11 md:size-7 text-muted-foreground hover:text-foreground"
                     >
                       <ZoomOut aria-hidden="true" />
                     </Button>
@@ -1199,7 +1201,7 @@ export function QualityErrorCard({
                       onClick={handleZoomIn}
                       disabled={zoomScale >= 3}
                       aria-label="Zoom in photo"
-                      className="size-11 sm:size-7 text-muted-foreground hover:text-foreground"
+                      className="size-11 md:size-7 text-muted-foreground hover:text-foreground"
                     >
                       <ZoomIn aria-hidden="true" />
                     </Button>
@@ -1212,7 +1214,7 @@ export function QualityErrorCard({
                     onClick={handleResetZoom}
                     disabled={zoomScale === 1 && panOffset.x === 0 && panOffset.y === 0}
                     aria-label="Reset zoom to fit"
-                    className="h-11 sm:h-7 px-3 sm:px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    className="h-11 md:h-7 px-3 md:px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
                     <RotateCcw data-icon="inline-start" aria-hidden="true" />
                     Fit
@@ -1257,7 +1259,7 @@ export function QualityErrorCard({
                       variant="outline"
                       size="sm"
                       onClick={() => setImageError(false)}
-                      className="h-11 sm:h-8 px-3 text-xs"
+                      className="h-11 md:h-8 px-3 text-xs"
                     >
                       <RotateCcw data-icon="inline-start" aria-hidden="true" />
                       Retry Loading
@@ -1313,7 +1315,7 @@ export function QualityErrorCard({
                   type="button"
                   variant="outline"
                   onClick={closeInspectionModal}
-                  className="flex-1 sm:flex-initial h-11 sm:h-9 px-4 text-xs sm:text-sm font-medium"
+                  className="flex-1 sm:flex-initial h-11 md:h-9 px-4 text-xs sm:text-sm font-medium"
                 >
                   Done
                 </Button>
@@ -1324,7 +1326,7 @@ export function QualityErrorCard({
                     closeInspectionModal();
                     handleRetakeClick();
                   }}
-                  className="flex-1 sm:flex-initial h-11 sm:h-9 px-4 text-xs sm:text-sm font-medium shadow-warm-sm"
+                  className="flex-1 sm:flex-initial h-11 md:h-9 px-4 text-xs sm:text-sm font-medium shadow-warm-sm"
                 >
                   <Camera data-icon="inline-start" aria-hidden="true" />
                   <span>Retake Photo</span>
