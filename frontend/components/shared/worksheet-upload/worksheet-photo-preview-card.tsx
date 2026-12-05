@@ -76,7 +76,7 @@ export function WorksheetPhotoPreviewCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-2 shrink-0 self-end min-[380px]:self-auto">
             <Button
               type="button"
               variant="outline"

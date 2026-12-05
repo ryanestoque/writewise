@@ -874,7 +874,12 @@ export function QualityErrorCard({
                       type="button"
                       variant="ghost"
                       size="xs"
-                      className="h-auto py-1.5 px-2 -ml-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0"
+                      className={cn(
+                        "h-auto py-1.5 px-2 -ml-2 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0 aria-expanded:bg-transparent",
+                        presentation.isQualityCheck
+                          ? "hover:bg-warning/15 aria-expanded:hover:bg-warning/15"
+                          : "hover:bg-destructive/15 aria-expanded:hover:bg-destructive/15"
+                      )}
                       aria-controls="technical-diagnostic-details"
                     />
                   }
@@ -888,7 +893,7 @@ export function QualityErrorCard({
                 </CollapsibleTrigger>
                 <CollapsibleContent
                   id="technical-diagnostic-details"
-                  className="mt-1.5 p-2.5 rounded-lg bg-muted/60 text-xs font-sans tabular-nums text-muted-foreground flex flex-col gap-1"
+                  className="mt-1.5 p-2.5 rounded-lg bg-background/75 border border-border/50 text-xs font-sans tabular-nums text-muted-foreground flex flex-col gap-1"
                 >
                   {typeof error.details?.measured_value === "number" && (
                     <div className="flex justify-between items-center gap-2">
@@ -1079,7 +1084,12 @@ export function QualityErrorCard({
                           type="button"
                           variant="ghost"
                           size="xs"
-                          className="h-auto py-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0"
+                          className={cn(
+                            "h-auto py-1.5 px-3 text-xs font-medium text-muted-foreground hover:text-foreground rounded-md min-h-11 md:min-h-0 aria-expanded:bg-transparent",
+                            presentation.isQualityCheck
+                              ? "hover:bg-warning/15 aria-expanded:hover:bg-warning/15"
+                              : "hover:bg-destructive/15 aria-expanded:hover:bg-destructive/15"
+                          )}
                           aria-controls="remediation-tips-list"
                         />
                       }
