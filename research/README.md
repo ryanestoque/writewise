@@ -50,3 +50,39 @@ python analyze_correlations.py \
 The authorized exporter retains completed and returned attempts with both measurements and an independent manual rubric. Both `paired_measurements.csv` and the actual `paired_crops.csv` include `return_reason` and `is_active_attempt`. Active flags come from the shared database view even when a newer counted attempt has no manual rubric. Return notes, names and gradebook values are not exported.
 
 Correlation analysis and Stage 2 data loading exclude `wrong_worksheet`, `blurry_or_cropped` and `wrong_target_text` returns by default. The export keeps the evidence; filtering happens at calibration input. Both analysis and Stage 2 accept `--include-invalid-returns` for deliberate offline inclusion. Older CSVs without these fields retain their previous behavior. Incomplete/other returns and inactive scored attempts remain eligible calibration evidence unless excluded by a separate study decision.
+
+## Scan success by target word count
+
+From the repository root, use the environment for the intended research cohort. For a
+production export, a designated key-holder runs this locally with authorized pilot data
+and a vetted list of any students to exclude. Pass their student IDs one per line in a
+private file using `--exclude-students path/to/private-exclusions.txt`.
+
+```powershell
+uv run --project backend python research/export_dataset.py --scan-attempts --env-file path/to/research.env --dry-run
+```
+
+Omit `--dry-run` to write `scan_attempts.csv` and `scan_rates_by_word_count.csv` under
+`research/output/`. The export covers all retained, eligible attempts in the selected
+project. Scan mode reads credentials from the specified file or, if omitted, the current
+process environment.
+The attempt file contains opaque codes, counts, statuses, and rejection codes.
+It uses metadata only and requires no worksheet images or teacher scores.
+
+- **Verified counts** come from a stored segmentation rejection that states the expected
+  count or from independently verified prompt records. A blank count is unknown.
+- **Estimated counts** use the verified value when available and otherwise use the
+  current activity prompt. Teachers can edit prompts, so use these groups to plan
+  follow-up testing. The count of unverified attempts is shown for each group.
+  The verified subset can also be biased because some rejections supply the count.
+
+Use `--verified-prompt-counts path/to/private-counts.csv` to add verified values.
+The CSV needs the columns `submission_id,target_word_count`. Use a positive count
+when verified or a blank value to exclude the current prompt estimate for an attempt
+whose original count cannot be verified. Keep this input private because it contains
+original submission IDs.
+
+First-attempt rates use the earliest retained record for each student and activity.
+Completed and subsequently returned attempts count as scan successes. Rejections
+count as failures, and unresolved attempts are reported outside the rate denominator.
+Deleted attempts and failures that occurred before a row was saved are absent.

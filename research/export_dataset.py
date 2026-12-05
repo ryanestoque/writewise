@@ -10,13 +10,16 @@ and produces:
 
 Usage:
     python research/export_dataset.py [--output-dir research/output] [--no-crops] [--limit 150]
+    python research/export_dataset.py --scan-attempts [--output-dir research/output]
 """
 
 import argparse
 import csv
 import logging
 import os
+import re
 import sys
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -33,6 +36,45 @@ logging.basicConfig(
 )
 logger = logging.getLogger("export_dataset")
 
+SCAN_ATTEMPT_COLUMNS = (
+    "submission_code",
+    "student_code",
+    "activity_code",
+    "target_word_count",
+    "estimated_word_count",
+    "status",
+    "rejection_code",
+    "is_first_recorded_attempt",
+)
+SCAN_SUMMARY_COLUMNS = (
+    "word_count_basis",
+    "target_word_count",
+    "distinct_students",
+    "distinct_activities",
+    "unverified_prompt_attempts",
+    "first_successes",
+    "first_finished_attempts",
+    "first_success_rate_pct",
+    "first_unresolved_attempts",
+    "all_successes",
+    "all_finished_attempts",
+    "all_success_rate_pct",
+    "unresolved_attempts",
+    "top_rejection_code",
+    "top_rejection_count",
+)
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    values = {}
+    with path.open(encoding="utf-8-sig") as file:
+        for line in file:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values.setdefault(key.strip(), value.strip().strip("'\""))
+    return values
+
 
 def load_env_file(env_path: Optional[Path] = None) -> None:
     """Load environment variables from .env file if available."""
@@ -44,24 +86,19 @@ def load_env_file(env_path: Optional[Path] = None) -> None:
     for p in candidate_paths:
         if p and p.is_file():
             logger.info("Loading environment variables from %s", p)
-            with open(p, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith("#") and "=" in line:
-                        k, v = line.split("=", 1)
-                        k = k.strip()
-                        v = v.strip().strip("'\"")
-                        if k not in os.environ:
-                            os.environ[k] = v
+            for key, value in read_env_file(p).items():
+                os.environ.setdefault(key, value)
             break
 
 
-def get_supabase_client(env_path: Optional[Path] = None):
+def get_supabase_client(env_path: Optional[Path] = None, *, explicit_env: bool = False):
     """Initialize Supabase client using service-role key (offline research tool)."""
-    load_env_file(env_path)
+    if not explicit_env:
+        load_env_file(env_path)
 
-    supabase_url = os.environ.get("SUPABASE_URL")
-    service_role_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    config = read_env_file(env_path) if explicit_env and env_path is not None else os.environ
+    supabase_url = config.get("SUPABASE_URL")
+    service_role_key = config.get("SUPABASE_SERVICE_ROLE_KEY")
 
     if not supabase_url or not service_role_key:
         raise ValueError(
@@ -80,6 +117,192 @@ def anonymize_id(original_id: str, mapping: Dict[str, str], prefix: str = "ENTIT
         new_index = len(mapping) + 1
         mapping[original_id] = f"{prefix}_{new_index:03d}"
     return mapping[original_id]
+
+
+class PromptCountInputError(ValueError):
+    """The local file of independently verified prompt counts is invalid."""
+
+
+def load_verified_prompt_counts(path: Path | None) -> dict[str, int | None]:
+    if path is None:
+        return {}
+    counts = {}
+    with path.open(newline="", encoding="utf-8-sig") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames != ["submission_id", "target_word_count"]:
+            raise PromptCountInputError("Expected columns submission_id,target_word_count.")
+        for row in reader:
+            submission_id = (row["submission_id"] or "").strip()
+            count = row["target_word_count"]
+            if not submission_id or submission_id in counts or count is None or None in row:
+                raise PromptCountInputError(f"Invalid or duplicate row at line {reader.line_num}.")
+            count = count.strip()
+            if count and (not re.fullmatch(r"[0-9]{1,9}", count) or int(count) == 0):
+                raise PromptCountInputError(f"Expected a positive count on line {reader.line_num}.")
+            counts[submission_id] = int(count) if count else None
+    return counts
+
+
+def fetch_scan_attempts(client) -> list[dict]:
+    """Fetch all retained outcomes up to the start of this read, using the ID cursor."""
+    attempts = []
+    cutoff = datetime.now(timezone.utc).isoformat()
+    while True:
+        query = (
+            client.table("submission")
+            .select(
+                "id,student_id,activity_id,created_at,status,rejection_code,"
+                "rejection_details,activity(target_text)"
+            )
+            .lte("created_at", cutoff)
+            .order("id")
+            .limit(500)
+        )
+        if attempts:
+            query = query.gt("id", attempts[-1]["id"])
+        page = query.execute().data
+        if not page:
+            return attempts
+        attempts.extend(page)
+
+
+def recorded_prompt_count(attempt: dict) -> int | None:
+    if attempt["status"] != "rejected":
+        return None
+    if attempt["rejection_code"] != "SEGMENTATION_COUNT_MISMATCH":
+        return None
+    details = attempt["rejection_details"]
+    if isinstance(details, dict):
+        count = details.get("expected_words")
+        return count if type(count) is int and count > 0 else None
+    if isinstance(details, str):
+        match = re.fullmatch(
+            r"Detected [0-9]+ words, which differs significantly "
+            r"from expected ([1-9][0-9]*) words\.",
+            details,
+        )
+        if match:
+            return int(match[1])
+    return None
+
+
+def build_scan_attempt_rows(
+    attempts: list[dict], verified_counts: dict[str, int | None]
+) -> list[dict]:
+    student_codes: dict[str, str] = {}
+    activity_codes: dict[str, str] = {}
+    seen_work = set()
+    rows = []
+    for attempt in sorted(
+        attempts, key=lambda row: (datetime.fromisoformat(row["created_at"]), row["id"])
+    ):
+        submission_id = attempt["id"]
+        student_id = attempt["student_id"]
+        activity_id = attempt["activity_id"]
+        work = (student_id, activity_id)
+        historical_count = recorded_prompt_count(attempt) or verified_counts.get(submission_id)
+        current_prompt = (attempt["activity"] or {}).get("target_text") or ""
+        estimated_count = historical_count
+        if historical_count is None and submission_id not in verified_counts:
+            estimated_count = len(current_prompt.split()) or None
+        status = attempt["status"]
+        rows.append(
+            {
+                "submission_code": f"SUBMISSION_{len(rows) + 1:03d}",
+                "student_code": anonymize_id(student_id, student_codes, prefix="STUDENT"),
+                "activity_code": anonymize_id(activity_id, activity_codes, prefix="ACTIVITY"),
+                "target_word_count": historical_count,
+                "estimated_word_count": estimated_count,
+                "status": status,
+                "rejection_code": attempt["rejection_code"] if status == "rejected" else None,
+                "is_first_recorded_attempt": work not in seen_work,
+            }
+        )
+        seen_work.add(work)
+    return rows
+
+
+def summarize_scan_attempts(rows: list[dict]) -> list[dict]:
+    results = []
+    count_columns = (("verified", "target_word_count"), ("estimated", "estimated_word_count"))
+    for basis, count_column in count_columns:
+        groups = defaultdict(list)
+        for row in rows:
+            groups[row[count_column]].append(row)
+        for count, group in sorted(groups.items(), key=lambda item: (item[0] is None, item[0])):
+            first = [row for row in group if row["is_first_recorded_attempt"]]
+            first_statuses = Counter(row["status"] for row in first)
+            all_statuses = Counter(row["status"] for row in group)
+            rejection_codes = Counter(
+                row["rejection_code"] or "UNKNOWN" for row in group if row["status"] == "rejected"
+            )
+            top_rejection = rejection_codes.most_common(1)
+            result = {
+                "word_count_basis": basis,
+                "target_word_count": count,
+                "distinct_students": len({row["student_code"] for row in group}),
+                "distinct_activities": len({row["activity_code"] for row in group}),
+                "unverified_prompt_attempts": sum(
+                    row["target_word_count"] is None for row in group
+                ),
+            }
+            for prefix, statuses in (("first", first_statuses), ("all", all_statuses)):
+                passed = statuses["completed"] + statuses["returned"]
+                finished = passed + statuses["rejected"]
+                result[f"{prefix}_successes"] = passed
+                result[f"{prefix}_finished_attempts"] = finished
+                result[f"{prefix}_success_rate_pct"] = (
+                    round(100 * passed / finished, 2) if finished else None
+                )
+            result["unresolved_attempts"] = len(group) - result["all_finished_attempts"]
+            result["first_unresolved_attempts"] = len(first) - result["first_finished_attempts"]
+            result["top_rejection_code"] = top_rejection[0][0] if top_rejection else None
+            result["top_rejection_count"] = top_rejection[0][1] if top_rejection else 0
+            results.append(result)
+    return results
+
+
+def run_scan_attempt_audit(
+    output_dir: Path,
+    env_file: Path | None,
+    verified_counts_path: Path | None,
+    dry_run: bool,
+    excluded_students_path: Path | None = None,
+) -> None:
+    verified_counts = load_verified_prompt_counts(verified_counts_path)
+    excluded_students = set()
+    if excluded_students_path is not None:
+        excluded_students = set(
+            excluded_students_path.read_text(encoding="utf-8-sig").lower().split()
+        )
+    client = get_supabase_client(env_file, explicit_env=True)
+    attempts = [
+        row for row in fetch_scan_attempts(client) if row["student_id"] not in excluded_students
+    ]
+    unmatched_counts = verified_counts.keys() - {row["id"] for row in attempts}
+    if unmatched_counts:
+        logger.warning(
+            "Prompt-count entries without an eligible retained attempt: %d", len(unmatched_counts)
+        )
+    rows = build_scan_attempt_rows(attempts, verified_counts)
+    summary = summarize_scan_attempts(rows)
+    logger.info("Found %d retained scan attempts.", len(rows))
+    if dry_run:
+        writer = csv.DictWriter(sys.stdout, fieldnames=SCAN_SUMMARY_COLUMNS)
+        writer.writeheader()
+        writer.writerows(summary)
+        return
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for filename, columns, records in (
+        ("scan_attempts.csv", SCAN_ATTEMPT_COLUMNS, rows),
+        ("scan_rates_by_word_count.csv", SCAN_SUMMARY_COLUMNS, summary),
+    ):
+        path = output_dir / filename
+        with path.open("w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(records)
+        logger.info("Wrote %s (%d rows)", path, len(records))
 
 
 def filter_paired_records(
@@ -261,6 +484,7 @@ def download_and_extract_crops(
 ) -> Tuple[List[Dict[str, Any]], int]:
     """Download images from Storage and extract word crops."""
     import cv2
+
     from app.cv.guide_lines import detect_and_deskew
     from app.cv.preprocessing import preprocess
     from app.cv.segmentation import segment_lines_and_words
@@ -473,7 +697,7 @@ def run_export(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Export paired WriteWise calibration dataset with student anonymization."
+        description="Export anonymized WriteWise calibration or scan-attempt data."
     )
     parser.add_argument(
         "--output-dir",
@@ -503,8 +727,45 @@ def main():
         action="store_true",
         help="Only display counts and summary without writing files",
     )
+    parser.add_argument(
+        "--scan-attempts",
+        action="store_true",
+        help="Audit all retained scan outcomes by target word count using metadata only",
+    )
+    parser.add_argument(
+        "--verified-prompt-counts",
+        type=Path,
+        help="Local CSV with independently verified counts for --scan-attempts",
+    )
+    parser.add_argument(
+        "--exclude-students",
+        type=Path,
+        help="Private file of student IDs to omit from the scan-attempt audit",
+    )
 
     args = parser.parse_args()
+    if not args.scan_attempts:
+        if args.verified_prompt_counts is not None:
+            parser.error("--verified-prompt-counts requires --scan-attempts")
+        if args.exclude_students is not None:
+            parser.error("--exclude-students requires --scan-attempts")
+    if args.scan_attempts:
+        if args.limit is not None:
+            parser.error("--scan-attempts covers all retained attempts and does not accept --limit")
+        try:
+            run_scan_attempt_audit(
+                args.output_dir,
+                args.env_file,
+                args.verified_prompt_counts,
+                args.dry_run,
+                excluded_students_path=args.exclude_students,
+            )
+        except PromptCountInputError as exc:
+            parser.error(str(exc))
+        except Exception as exc:
+            logger.error("Scan-attempt export failed (%s).", type(exc).__name__)
+            sys.exit(1)
+        return
 
     try:
         run_export(
