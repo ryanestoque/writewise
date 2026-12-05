@@ -1,10 +1,11 @@
 import math
 from typing import Literal
 
+from app.cv.features.baseline import BASELINE_DRIFT_THRESHOLD
+
 Severity = Literal["normal", "needs_attention"]
 
 # Thresholds per Spec §3.3
-BASELINE_DRIFT_THRESHOLD = 0.10
 WORD_GAP_MIN_RATIO = 1.2
 WORD_GAP_MAX_RATIO = 3.0
 SIZE_RATIO_MIN = 0.75

@@ -45,6 +45,10 @@ BASELINE_DEV_TOLERANCE = 0.05  # Natural ink-thickness / discretization toleranc
 BASELINE_DEV_PENALTY_FACTOR = 300.0  # Excess deviation penalty relative to guideline height
 BASELINE_DEV_STD_TOLERANCE = 0.05  # Natural inter-word baseline variation allowed without penalty
 BASELINE_DEV_STD_PENALTY_FACTOR = 150.0  # Consistency penalty above tolerance (pts/ratio)
+# Points removed per unit share of words flagged as drifting (> 10% of unit height), so
+# one floating word among many cannot be averaged away. Provisional: not yet derived from
+# paired data because drift share is not part of the research export.
+BASELINE_DRIFT_SHARE_PENALTY_FACTOR = 100.0
 
 SIZE_RATIO_TARGET = 1.0  # Lowercase body height matches midline-to-baseline unit height
 SIZE_DEV_PENALTY_FACTOR = 120.0
@@ -233,6 +237,28 @@ class CalibratedScoreProvider(ScoreProvider):
                 return float(aggregate["letter_formation"]["mean"])
         return None
 
+    def _extract_baseline_drift_share(
+        self, aggregate: AggregateMetrics | dict[str, Any]
+    ) -> float | None:
+        """Drift share from live aggregates, nested dicts, or a stored measurement row."""
+        value: Any = None
+        if isinstance(aggregate, AggregateMetrics):
+            value = aggregate.baseline_drift_share
+        elif isinstance(aggregate, dict):
+            value = aggregate.get("baseline_drift_share")
+            raw_output = aggregate.get("raw_output")
+            if value is None and isinstance(raw_output, dict):
+                raw_aggregate = raw_output.get("aggregate")
+                if isinstance(raw_aggregate, dict):
+                    value = raw_aggregate.get("baseline_drift_share")
+        try:
+            share = float(value) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+        if share is None or not math.isfinite(share):
+            return None
+        return max(0.0, min(1.0, share))
+
     def compute_scores(
         self,
         aggregate: AggregateMetrics | dict[str, Any],
@@ -295,19 +321,20 @@ class CalibratedScoreProvider(ScoreProvider):
         baseline_dev_mean = self._extract_metric(
             aggregate, "baseline_deviation", "mean", default=0.0
         )
-        baseline_dev_std = self._extract_metric(
-            aggregate, "baseline_deviation", "std", default=0.0
-        )
+        baseline_dev_std = self._extract_metric(aggregate, "baseline_deviation", "std", default=0.0)
         baseline_dev_excess = max(0.0, abs(baseline_dev_mean) - BASELINE_DEV_TOLERANCE)
         baseline_std_excess = (
             max(0.0, baseline_dev_std - BASELINE_DEV_STD_TOLERANCE)
             if math.isfinite(baseline_dev_std)
             else 0.0
         )
+        drift_share = self._extract_baseline_drift_share(aggregate)
+        drift_share_penalty = (drift_share or 0.0) * BASELINE_DRIFT_SHARE_PENALTY_FACTOR
         baseline_score = _clamp(
             100.0
             - baseline_dev_excess * BASELINE_DEV_PENALTY_FACTOR
             - baseline_std_excess * BASELINE_DEV_STD_PENALTY_FACTOR
+            - drift_share_penalty
         )
 
         # 4. Size consistency score: penalty for mean deviation from guideline height (1.0)

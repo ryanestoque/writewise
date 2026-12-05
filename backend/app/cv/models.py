@@ -21,6 +21,8 @@ class AggregateMetrics:
     letter_spacing: MetricSummary
     baseline_deviation: MetricSummary
     size_consistency: MetricSummary
+    # Share of words flagged as drifting (> BASELINE_DRIFT_THRESHOLD); None for legacy rows.
+    baseline_drift_share: float | None = None
 
 
 @dataclass
