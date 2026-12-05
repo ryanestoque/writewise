@@ -5,7 +5,7 @@ from typing import List
 
 import numpy as np
 
-from app.cv.features.baseline import compute_drift_share, measure_word_baseline
+from app.cv.features.baseline import measure_word_baseline
 from app.cv.features.size import compute_size_ratio
 from app.cv.features.slant import SLANT_METHOD, analyze_word_slant
 from app.cv.features.spacing import calc_stats, compute_spacing_metrics
@@ -137,7 +137,6 @@ def extract_features(
         letter_spacing=letter_spacing_metric,
         baseline_deviation=baseline_summary,
         size_consistency=size_summary,
-        baseline_drift_share=compute_drift_share(all_baseline_devs),
     )
 
     guide_lines = GuideLinesData(

@@ -12,18 +12,6 @@ from app.cv.features.utils import get_ink_mask
 
 _BODY_SEARCH_BELOW_RATIO = 0.35
 
-# Per-word deviation (fraction of unit height) beyond which a word is flagged as drifting.
-# Shared by the diagnostic alert rule and the aggregate drift share used for scoring.
-BASELINE_DRIFT_THRESHOLD = 0.10
-
-
-def compute_drift_share(deviations: list[float]) -> float | None:
-    """Fraction of words whose baseline deviation exceeds BASELINE_DRIFT_THRESHOLD."""
-    if not deviations:
-        return None
-    drifting = sum(1 for dev in deviations if abs(dev) > BASELINE_DRIFT_THRESHOLD)
-    return round(drifting / len(deviations), 4)
-
 
 def measure_word_baseline(
     binary_image: np.ndarray,
