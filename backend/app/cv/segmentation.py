@@ -250,6 +250,132 @@ def _find_ink_runs(
     return runs
 
 
+def _build_cross_line_labels(
+    deskew_binary: np.ndarray,
+    bbox_x: int,
+    bbox_y: int,
+    bbox_w: int,
+    bbox_h: int,
+    sy1: int,
+    sy2: int,
+    guidelines: Sequence[int],
+    unit_height: float,
+) -> Optional[Tuple[np.ndarray, np.ndarray, int, int]]:
+    """Extract connected components across a multi-line slice after bridge-safe ruling cleanup."""
+    img_h, img_w = deskew_binary.shape[:2]
+    pad_x = max(8, int(0.25 * unit_height))
+    sx1 = max(0, bbox_x - pad_x)
+    sx2 = min(img_w, bbox_x + bbox_w + pad_x)
+    sy1 = max(0, sy1)
+    sy2 = min(img_h, sy2)
+    if sy2 <= sy1 or sx2 <= sx1:
+        return None
+
+    slice_bin = (deskew_binary[sy1:sy2, sx1:sx2] > 0).astype(np.uint8) * 255
+    slice_bin = _erase_ruling_strip_preserving_bridges(
+        slice_bin, band_top=sy1, guidelines=guidelines, unit_height=unit_height
+    )
+
+    n_cc, labels, _, _ = cv2.connectedComponentsWithStats(slice_bin)
+    if n_cc <= 1:
+        return None
+    return labels, slice_bin, sx1, sy1
+
+
+def _is_cross_line_overhang_bleed(
+    deskew_binary: np.ndarray,
+    bbox_x: int,
+    bbox_y: int,
+    bbox_w: int,
+    bbox_h: int,
+    sy1: int,
+    sy2: int,
+    neighbor_core_y1: int,
+    neighbor_core_y2: int,
+    curr_mid_y: int,
+    curr_base_y: int,
+    guidelines: Sequence[int],
+    unit_height: float,
+) -> bool:
+    """Return True if candidate connects across a line boundary into a much larger neighbor word."""
+    built = _build_cross_line_labels(
+        deskew_binary=deskew_binary,
+        bbox_x=bbox_x,
+        bbox_y=bbox_y,
+        bbox_w=bbox_w,
+        bbox_h=bbox_h,
+        sy1=sy1,
+        sy2=sy2,
+        guidelines=guidelines,
+        unit_height=unit_height,
+    )
+    if built is None:
+        return False
+
+    labels, _, sx1, slice_y1 = built
+    sh, sw = labels.shape
+
+    ny1 = max(0, neighbor_core_y1 - slice_y1)
+    ny2 = min(sh, neighbor_core_y2 - slice_y1)
+    if ny2 <= ny1:
+        return False
+
+    neighbor_labels = set(np.unique(labels[ny1:ny2, :])) - {0}
+    if not neighbor_labels:
+        return False
+
+    cy1 = max(0, bbox_y - slice_y1)
+    cy2 = min(sh, bbox_y + bbox_h - slice_y1)
+    cx1 = max(0, bbox_x - sx1)
+    cx2 = min(sw, bbox_x + bbox_w - sx1)
+    if cy2 <= cy1 or cx2 <= cx1:
+        return False
+
+    cand_labels = labels[cy1:cy2, cx1:cx2]
+    total_cand_ink = int(np.sum(cand_labels > 0))
+    if total_cand_ink == 0:
+        return False
+
+    shared_labels = (set(np.unique(cand_labels)) & neighbor_labels) - {0}
+    if not shared_labels:
+        return False
+
+    shared_list = list(shared_labels)
+    connected_ink = int(np.sum(np.isin(cand_labels, shared_list)))
+    if (connected_ink / total_cand_ink) < 0.70:
+        return False
+
+    # Require substantive core ink on the neighboring row and ensure the neighbor
+    # word is larger than the candidate's core ink on this row (prevents ascenders
+    # on continuous paper from being mistaken for descenders from an empty row above).
+    shared_neighbor_core_ink = int(np.sum(np.isin(labels[ny1:ny2, :], shared_list)))
+    all_neighbor_core_ink = int(np.sum(labels[ny1:ny2, :] > 0))
+    min_neighbor_core = max(20, int(0.04 * (unit_height**2)))
+
+    curr_core_y1 = max(0, curr_mid_y - slice_y1 - int(0.05 * unit_height))
+    curr_core_y2 = min(sh, curr_base_y - slice_y1 + int(0.05 * unit_height))
+    cand_curr_core_ink = (
+        int(np.sum(np.isin(labels[curr_core_y1:curr_core_y2, cx1:cx2], shared_list)))
+        if curr_core_y2 > curr_core_y1
+        else 0
+    )
+
+    if shared_neighbor_core_ink >= min_neighbor_core:
+        if cand_curr_core_ink == 0 or cand_curr_core_ink <= 0.60 * shared_neighbor_core_ink:
+            return True
+
+    # Handle narrow descender loops that graze prev_base_y directly beneath a substantive
+    # word on the neighboring row without forming a thick merged component across the mask.
+    if (
+        bbox_w <= 0.90 * unit_height
+        and all_neighbor_core_ink >= max(40, int(0.10 * (unit_height**2)))
+        and (cand_curr_core_ink == 0 or cand_curr_core_ink <= 0.60 * all_neighbor_core_ink)
+    ):
+        return True
+
+    return False
+
+
 def _is_descender_bleed_from_above(
     deskew_binary: np.ndarray,
     bbox_x: int,
@@ -263,66 +389,64 @@ def _is_descender_bleed_from_above(
     curr_base_y: int,
     unit_height: float,
 ) -> bool:
-    """Return True if >= 70% of candidate word ink connects across prev_base_y to row i-1."""
-    img_h, img_w = deskew_binary.shape[:2]
-    pad_x = max(8, int(0.25 * unit_height))
-    sx1 = max(0, bbox_x - pad_x)
-    sx2 = min(img_w, bbox_x + bbox_w + pad_x)
+    """Return True if candidate ink is a descender bleeding across prev_base_y from row i-1."""
     sy1 = max(0, prev_mid_y)
-    sy2 = min(img_h, max(bbox_y + bbox_h, curr_base_y + int(0.10 * unit_height)))
-    if sy2 <= sy1 or sx2 <= sx1 or prev_base_y <= sy1:
+    sy2 = max(bbox_y + bbox_h, curr_base_y + int(0.10 * unit_height))
+    if prev_base_y <= sy1:
         return False
+    prev_core_end = max(prev_mid_y + 1, prev_base_y - max(2, int(0.05 * unit_height)))
+    return _is_cross_line_overhang_bleed(
+        deskew_binary=deskew_binary,
+        bbox_x=bbox_x,
+        bbox_y=bbox_y,
+        bbox_w=bbox_w,
+        bbox_h=bbox_h,
+        sy1=sy1,
+        sy2=sy2,
+        neighbor_core_y1=prev_mid_y,
+        neighbor_core_y2=prev_core_end,
+        curr_mid_y=curr_mid_y,
+        curr_base_y=curr_base_y,
+        guidelines=(prev_base_y, curr_top_y, curr_mid_y, curr_base_y),
+        unit_height=unit_height,
+    )
 
-    slice_bin = (deskew_binary[sy1:sy2, sx1:sx2] > 0).astype(np.uint8) * 255
 
-    # Suppress horizontal ruling lines while preserving vertical/diagonal stroke bridges
-    line_half = max(2, int(0.05 * unit_height))
-    bridge_reach = line_half + max(4, int(0.06 * unit_height))
-    sh, sw = slice_bin.shape
-    for gy in (prev_base_y, curr_top_y, curr_mid_y, curr_base_y):
-        ry = gy - sy1
-        if ry + line_half < 0 or ry - line_half >= sh:
-            continue
-        by1 = max(0, ry - line_half)
-        by2 = min(sh, ry + line_half + 1)
-        above_y1 = max(0, ry - bridge_reach)
-        above_y2 = max(0, ry - line_half)
-        below_y1 = min(sh, ry + line_half + 1)
-        below_y2 = min(sh, ry + bridge_reach + 1)
-
-        if above_y2 > above_y1 and below_y2 > below_y1:
-            has_above = np.any(slice_bin[above_y1:above_y2, :] > 0, axis=0)
-            has_below = np.any(slice_bin[below_y1:below_y2, :] > 0, axis=0)
-            # Dilate bridge columns by 2px horizontally to tolerate slanted strokes
-            bridge_mask = (has_above & has_below).astype(np.uint8)[None, :]
-            bridge = cv2.dilate(bridge_mask, np.ones((1, 5), np.uint8))[0] > 0
-            slice_bin[by1:by2, ~bridge] = 0
-        else:
-            slice_bin[by1:by2, :] = 0
-
-    n_cc, labels, _, _ = cv2.connectedComponentsWithStats(slice_bin)
-    if n_cc <= 1:
+def _is_ascender_bleed_from_below(
+    deskew_binary: np.ndarray,
+    bbox_x: int,
+    bbox_y: int,
+    bbox_w: int,
+    bbox_h: int,
+    curr_top_y: int,
+    curr_mid_y: int,
+    curr_base_y: int,
+    next_top_y: int,
+    next_mid_y: int,
+    next_base_y: int,
+    unit_height: float,
+) -> bool:
+    """Return True if candidate ink is an ascender poking up across curr_base_y from row i+1."""
+    sy1 = min(bbox_y, curr_mid_y - int(0.10 * unit_height))
+    sy2 = max(bbox_y + bbox_h, next_base_y)
+    if next_base_y <= next_mid_y:
         return False
-
-    # Labels present inside line i-1's core zone (above prev_base_y)
-    prev_core_end = max(1, (prev_base_y - sy1) - max(2, int(0.05 * unit_height)))
-    above_labels = set(np.unique(labels[:prev_core_end, :])) - {0}
-    if not above_labels:
-        return False
-
-    # Candidate word mask in slice coordinates
-    cy1 = max(0, bbox_y - sy1)
-    cy2 = min(sh, bbox_y + bbox_h - sy1)
-    cx1 = max(0, bbox_x - sx1)
-    cx2 = min(sw, bbox_x + bbox_w - sx1)
-    cand_labels = labels[cy1:cy2, cx1:cx2]
-    cand_ink = cand_labels > 0
-    total_cand_ink = int(np.sum(cand_ink))
-    if total_cand_ink == 0:
-        return False
-
-    connected_ink = int(np.sum(np.isin(cand_labels, list(above_labels))))
-    return (connected_ink / total_cand_ink) >= 0.70
+    next_core_start = min(next_base_y - 1, next_mid_y + max(2, int(0.05 * unit_height)))
+    return _is_cross_line_overhang_bleed(
+        deskew_binary=deskew_binary,
+        bbox_x=bbox_x,
+        bbox_y=bbox_y,
+        bbox_w=bbox_w,
+        bbox_h=bbox_h,
+        sy1=sy1,
+        sy2=sy2,
+        neighbor_core_y1=next_core_start,
+        neighbor_core_y2=next_base_y,
+        curr_mid_y=curr_mid_y,
+        curr_base_y=curr_base_y,
+        guidelines=(curr_top_y, curr_mid_y, curr_base_y, next_top_y, next_mid_y, next_base_y),
+        unit_height=unit_height,
+    )
 
 
 def _make_word_from_span(
@@ -480,9 +604,9 @@ def _find_best_tight_split_x(
     return None
 
 
-MIN_WORD_GAP_RATIO = 0.42
+MIN_WORD_GAP_RATIO = 0.35
 MAX_WORD_GAP_RATIO = 0.95
-DEFAULT_WORD_GAP_RATIO = 0.60
+DEFAULT_WORD_GAP_RATIO = 0.50
 
 
 @dataclass
@@ -549,6 +673,62 @@ def _suppress_color_rulings(
     return out
 
 
+def _track_local_ruling_y(
+    mask: np.ndarray,
+    rel_y: int,
+    unit_height: float,
+) -> np.ndarray:
+    """Track slight paper curl or residual tilt of a ruling line across horizontal slices."""
+    sh, sw = mask.shape
+    if sw < 160 or rel_y < 0 or rel_y >= sh:
+        return np.full(sw, rel_y, dtype=np.int32)
+
+    search_half = max(10, int(0.18 * unit_height))
+    wy1 = max(0, rel_y - search_half)
+    wy2 = min(sh, rel_y + search_half + 1)
+    if wy2 - wy1 < 5:
+        return np.full(sw, rel_y, dtype=np.int32)
+
+    patch = mask[wy1:wy2, :]
+    max_ruling_h = max(4, int(0.16 * unit_height))
+    tall_ink = cv2.morphologyEx(
+        patch, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, max_ruling_h))
+    )
+    thin_patch = cv2.bitwise_and(patch, cv2.bitwise_not(tall_ink))
+
+    slice_w = max(80, min(220, int(1.8 * unit_height)))
+    n_slices = max(4, sw // slice_w)
+    anchors_x: List[float] = []
+    anchors_y: List[float] = []
+
+    for s_idx in range(n_slices):
+        sx1 = (s_idx * sw) // n_slices
+        sx2 = ((s_idx + 1) * sw) // n_slices
+        seg_w = sx2 - sx1
+        if seg_w < 30:
+            continue
+        h_k = max(18, seg_w // 3)
+        h_seg = cv2.morphologyEx(
+            thin_patch[:, sx1:sx2],
+            cv2.MORPH_OPEN,
+            cv2.getStructuringElement(cv2.MORPH_RECT, (h_k, 1)),
+        )
+        row_sums = np.sum(h_seg > 0, axis=1)
+        best_r = int(np.argmax(row_sums))
+        if row_sums[best_r] >= max(16, int(0.25 * seg_w)):
+            anchors_x.append(0.5 * (sx1 + sx2))
+            anchors_y.append(float(wy1 + best_r))
+
+    # Require the ruling to span at least half the page width so isolated horizontal
+    # cursive connectors on unruled/synthetic canvases never shift the erase strip.
+    if len(anchors_x) < max(3, n_slices // 2):
+        return np.full(sw, rel_y, dtype=np.int32)
+
+    cols = np.arange(sw, dtype=np.float64)
+    tracked = np.interp(cols, np.asarray(anchors_x), np.asarray(anchors_y))
+    return np.rint(np.clip(tracked, wy1, wy2 - 1)).astype(np.int32)
+
+
 def _erase_ruling_strip_preserving_bridges(
     proj_mask: np.ndarray,
     band_top: int,
@@ -557,39 +737,61 @@ def _erase_ruling_strip_preserving_bridges(
 ) -> np.ndarray:
     """Erase horizontal ruling strips around guidelines while keeping crossing stroke bridges."""
     out = proj_mask.copy()
-    sh = out.shape[0]
+    sh, sw = out.shape
     line_half = max(3, int(0.06 * unit_height))
     bridge_reach = line_half + max(4, int(0.06 * unit_height))
+    cols = np.arange(sw, dtype=np.int32)
+    strip_offs = np.arange(-line_half, line_half + 1, dtype=np.int32)
+    above_offs = np.arange(-bridge_reach, -line_half, dtype=np.int32)
+    below_offs = np.arange(line_half + 1, bridge_reach + 1, dtype=np.int32)
+    dilate_5 = np.ones((1, 5), np.uint8)
 
     for gy in guidelines:
         rel_y = gy - band_top
         if rel_y + line_half < 0 or rel_y - line_half >= sh:
             continue
-        by1 = max(0, rel_y - line_half)
-        by2 = min(sh, rel_y + line_half + 1)
-        above_y1 = max(0, rel_y - bridge_reach)
-        above_y2 = max(0, rel_y - line_half)
-        below_y1 = min(sh, rel_y + line_half + 1)
-        below_y2 = min(sh, rel_y + bridge_reach + 1)
 
-        if above_y2 > above_y1 and below_y2 > below_y1:
-            has_above = np.any(out[above_y1:above_y2, :] > 0, axis=0)
-            has_below = np.any(out[below_y1:below_y2, :] > 0, axis=0)
+        local_y = _track_local_ruling_y(out, rel_y, unit_height)
+        strip_yy = local_y[None, :] + strip_offs[:, None]
+        strip_valid = (strip_yy >= 0) & (strip_yy < sh)
+        strip_ink = np.where(
+            strip_valid, out[np.clip(strip_yy, 0, sh - 1), cols[None, :]] > 0, False
+        )
+
+        above_yy = local_y[None, :] + above_offs[:, None]
+        above_valid = (above_yy >= 0) & (above_yy < sh)
+        below_yy = local_y[None, :] + below_offs[:, None]
+        below_valid = (below_yy >= 0) & (below_yy < sh)
+
+        if np.any(above_valid) and np.any(below_valid):
+            has_above = np.any(
+                np.where(above_valid, out[np.clip(above_yy, 0, sh - 1), cols[None, :]] > 0, False),
+                axis=0,
+            )
+            has_below = np.any(
+                np.where(below_valid, out[np.clip(below_yy, 0, sh - 1), cols[None, :]] > 0, False),
+                axis=0,
+            )
             bridge_mask = (has_above & has_below).astype(np.uint8)[None, :]
-            bridge = cv2.dilate(bridge_mask, np.ones((1, 5), np.uint8))[0] > 0
+            bridge = cv2.dilate(bridge_mask, dilate_5)[0] > 0
 
             # Also preserve shallowly sloping or thick ligatures inside the ruling strip
             # whose vertical ink height clearly exceeds the thin printed ruling thickness.
-            strip_col_h = np.sum(out[by1:by2, :] > 0, axis=0)
+            strip_col_h = np.sum(strip_ink, axis=0)
             nonzero_cols = strip_col_h[strip_col_h > 0]
-            if len(nonzero_cols) > int(0.25 * out.shape[1]):
+            if len(nonzero_cols) > int(0.25 * sw):
                 ruling_h = int(np.median(nonzero_cols))
-                thick_bridge = strip_col_h >= max(5, ruling_h + 2)
+                thick_bridge = strip_col_h >= max(7, ruling_h + 4)
                 bridge = bridge | thick_bridge
 
-            out[by1:by2, ~bridge] = 0
+            erase_cols = ~bridge
         else:
-            out[by1:by2, :] = 0
+            erase_cols = np.ones(sw, dtype=bool)
+
+        erase_mask = strip_valid & erase_cols[None, :]
+        ey, ex = np.where(erase_mask)
+        if ey.size > 0:
+            out[strip_yy[ey, ex], cols[ex]] = 0
     return out
 
 
@@ -604,6 +806,9 @@ def _extract_line_core_groups(
     deskew_binary: Optional[np.ndarray] = None,
     prev_mid_y: Optional[int] = None,
     prev_base_y: Optional[int] = None,
+    next_top_y: Optional[int] = None,
+    next_mid_y: Optional[int] = None,
+    next_base_y: Optional[int] = None,
 ) -> tuple[List[_CoreGroup], np.ndarray]:
     """Extract ordered core-zone component groups and attach nearby floating diacritics."""
     band_h, _ = proj_mask.shape[:2]
@@ -616,8 +821,16 @@ def _extract_line_core_groups(
     min_speck = max(6, int(0.004 * (unit_height**2)))
     min_core_px = max(6, int(0.01 * (unit_height**2)))
     max_diacritic_area = max(40, int(0.15 * (unit_height**2)))
+    max_sliver_h = max(8, int(0.14 * unit_height))
+    ruling_tol = max(12, int(0.20 * unit_height))
     check_descender_bleed = (
         deskew_binary is not None and prev_mid_y is not None and prev_base_y is not None
+    )
+    check_ascender_bleed = (
+        deskew_binary is not None
+        and next_top_y is not None
+        and next_mid_y is not None
+        and next_base_y is not None
     )
 
     core_items: List[_CoreGroup] = []
@@ -633,6 +846,13 @@ def _extract_line_core_groups(
         if area < min_speck:
             continue
         if w > int(img_w * 0.85) or (w / max(1, h) > 12.0):
+            continue
+
+        # Suppress thin horizontal ruling remnants sitting along guidelines so they
+        # neither form phantom core groups inside word gaps nor act as floating marks.
+        comp_cy = band_top + y + 0.5 * h
+        near_guideline = any(abs(comp_cy - gy) <= ruling_tol for gy in (top_y, mid_y, base_y))
+        if near_guideline and h <= max_sliver_h and (w / max(1, h)) >= 3.5:
             continue
 
         comp_sub = labels[y : y + h, x : x + w] == lbl
@@ -657,6 +877,21 @@ def _extract_line_core_groups(
                 curr_top_y=top_y,
                 curr_mid_y=mid_y,
                 curr_base_y=base_y,
+                unit_height=unit_height,
+            ):
+                continue
+            if check_ascender_bleed and _is_ascender_bleed_from_below(
+                deskew_binary=deskew_binary,  # type: ignore[arg-type]
+                bbox_x=x,
+                bbox_y=band_top + y,
+                bbox_w=w,
+                bbox_h=h,
+                curr_top_y=top_y,
+                curr_mid_y=mid_y,
+                curr_base_y=base_y,
+                next_top_y=next_top_y,  # type: ignore[arg-type]
+                next_mid_y=next_mid_y,  # type: ignore[arg-type]
+                next_base_y=next_base_y,  # type: ignore[arg-type]
                 unit_height=unit_height,
             ):
                 continue
@@ -732,12 +967,15 @@ def _compute_worksheet_split_threshold(all_norm_gaps: Sequence[float]) -> float:
     if non_fissure[-1] < MIN_WORD_GAP_RATIO:
         return DEFAULT_WORD_GAP_RATIO
 
+    # Cap wide inter-word outliers at 1.25x and optimize 1D variance in log-space so
+    # wide gaps (e.g. 1.0x-5.0x) cannot pull the threshold past tight word spaces (0.28x-0.40x).
     vals = np.asarray(non_fissure, dtype=np.float64)
+    log_vals = np.log(np.minimum(vals, 1.25))
     best_var = float("inf")
     best_split_idx = -1
     for split_idx in range(1, len(vals)):
-        low = vals[:split_idx]
-        high = vals[split_idx:]
+        low = log_vals[:split_idx]
+        high = log_vals[split_idx:]
         within_var = float(np.var(low) * len(low) + np.var(high) * len(high))
         if within_var < best_var:
             best_var = within_var
@@ -796,8 +1034,12 @@ def _create_word_segment_from_cluster(
     word_ink = np.zeros((band_height, bbox_w), dtype=np.uint8)
     word_ink[ys, xs - bbox_x] = 255
 
-    # 1. Filter out full-width line artifacts (uncut ruling remnants or borders)
-    if bbox_w > int(img_w * 0.85) or (bbox_w / max(1, bbox_h) > 12.0):
+    # 1. Filter out full-width or flat horizontal line artifacts (ruling remnants, shadows, borders)
+    if (
+        bbox_w > int(img_w * 0.85)
+        or (bbox_w / max(1, bbox_h) > 12.0)
+        or (bbox_h < int(0.45 * row.unit_height) and (bbox_w / max(1, bbox_h)) > 6.5)
+    ):
         return None
 
     # 2. Filter out straight vertical margins, preserving tall cursive letters.
@@ -828,12 +1070,22 @@ def _create_word_segment_from_cluster(
     if bbox_x < int(0.01 * img_w) or (bbox_x + bbox_w) > int(0.99 * img_w):
         return None
 
-    # 6. Candidate must intersect the ruling line's core zone.
+    # 6. Candidate must intersect the ruling line's core zone AND its interior body
+    #    (prevents two ruling slivers hugging midline/baseline from forming a phantom word).
     core_y1 = max(0, row.mid_y - row.band_top - int(0.05 * row.unit_height))
     core_y2 = min(row.proj_mask.shape[0], row.base_y - row.band_top + int(0.05 * row.unit_height))
     if core_y2 > core_y1:
         core_ink = np.sum(word_ink[core_y1:core_y2, :] > 0)
         if core_ink < max(12, int(0.03 * (row.unit_height**2))):
+            return None
+
+    mid_core_y1 = max(0, row.mid_y - row.band_top + int(0.16 * row.unit_height))
+    mid_core_y2 = min(
+        row.proj_mask.shape[0], row.base_y - row.band_top - int(0.16 * row.unit_height)
+    )
+    if mid_core_y2 > mid_core_y1:
+        mid_core_ink = int(np.sum(word_ink[mid_core_y1:mid_core_y2, :] > 0))
+        if mid_core_ink < max(6, int(0.006 * (row.unit_height**2))):
             return None
 
     # 6b. Reject descender tails or upper-zone overhangs entering from above midline
@@ -864,6 +1116,38 @@ def _create_word_segment_from_cluster(
         curr_top_y=row.top_y,
         curr_mid_y=row.mid_y,
         curr_base_y=row.base_y,
+        unit_height=row.unit_height,
+    ):
+        return None
+
+    # 6d. Reject ascender overhangs entering from below baseline without upper-core body ink
+    #     and ascenders physically connected across base_y to row i+1.
+    below_y1 = min(row.proj_mask.shape[0], row.base_y - row.band_top + int(0.05 * row.unit_height))
+    below_y2 = row.proj_mask.shape[0]
+    upper_core_y1 = max(0, row.mid_y - row.band_top - int(0.05 * row.unit_height))
+    upper_core_y2 = max(upper_core_y1, row.base_y - row.band_top - int(0.35 * row.unit_height))
+    if below_y2 > below_y1 and upper_core_y2 > upper_core_y1:
+        below_ink = int(np.sum(word_ink[below_y1:below_y2, :] > 0))
+        upper_core_ink = int(np.sum(word_ink[upper_core_y1:upper_core_y2, :] > 0))
+        min_below_ink = max(12, int(0.03 * (row.unit_height**2)))
+        min_upper_core_ink = max(8, int(0.015 * (row.unit_height**2)))
+        if below_ink >= min_below_ink and (
+            upper_core_ink < min_upper_core_ink or upper_core_ink < 0.15 * below_ink
+        ):
+            return None
+
+    if row.line_index + 1 < len(deskew.baseline_y) and _is_ascender_bleed_from_below(
+        deskew_binary=deskew.binary,
+        bbox_x=bbox_x,
+        bbox_y=bbox_y,
+        bbox_w=bbox_w,
+        bbox_h=bbox_h,
+        curr_top_y=row.top_y,
+        curr_mid_y=row.mid_y,
+        curr_base_y=row.base_y,
+        next_top_y=deskew.topline_y[row.line_index + 1],
+        next_mid_y=deskew.midline_y[row.line_index + 1],
+        next_base_y=deskew.baseline_y[row.line_index + 1],
         unit_height=row.unit_height,
     ):
         return None
@@ -1080,7 +1364,7 @@ def segment_lines_and_words(
 
         # Suppress wide, thin horizontal ruling remnants that survive row slicing,
         # without erasing tall letter bodies or cursive baseline ligatures.
-        h_len = max(120, int(img_w * 0.22))
+        h_len = max(80, int(img_w * 0.12))
         h_lines = cv2.morphologyEx(
             proj_mask, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (h_len, 1))
         )
@@ -1137,14 +1421,27 @@ def segment_lines_and_words(
             base_y=base_y,
             unit_height=unit_height,
             img_w=img_w,
-            deskew_binary=deskew.binary if i > 0 else None,
+            deskew_binary=deskew.binary if (i > 0 or i + 1 < n_rulings) else None,
             prev_mid_y=deskew.midline_y[i - 1] if i > 0 else None,
             prev_base_y=deskew.baseline_y[i - 1] if i > 0 else None,
+            next_top_y=deskew.topline_y[i + 1] if i + 1 < n_rulings else None,
+            next_mid_y=deskew.midline_y[i + 1] if i + 1 < n_rulings else None,
+            next_base_y=deskew.baseline_y[i + 1] if i + 1 < n_rulings else None,
         )
-        for k in range(len(core_groups) - 1):
-            gap_px = core_groups[k + 1].core_x1 - core_groups[k].core_x2
-            if gap_px > 0:
-                all_worksheet_norm_gaps.append(gap_px / unit_height)
+        # Only pool inter-group gaps from rows with genuine word-body core ink so blank
+        # skipped rows containing stray overhangs cannot distort the bimodal threshold.
+        core_band_y1 = max(0, mid_y - band_top - int(0.05 * unit_height))
+        core_band_y2 = min(proj_mask.shape[0], base_y - band_top + int(0.05 * unit_height))
+        row_core_ink = (
+            int(np.sum(proj_mask[core_band_y1:core_band_y2, :] > 0))
+            if core_band_y2 > core_band_y1
+            else 0
+        )
+        if row_core_ink >= max(40, int(0.15 * (unit_height**2))):
+            for k in range(len(core_groups) - 1):
+                gap_px = core_groups[k + 1].core_x1 - core_groups[k].core_x2
+                if gap_px > 0:
+                    all_worksheet_norm_gaps.append(gap_px / unit_height)
 
         row_states.append(
             _RowState(

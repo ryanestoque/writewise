@@ -1067,3 +1067,139 @@ def test_color_ruling_suppression_removes_blue_and_red_rulings_keeps_dark_ink():
     assert result.total_word_count == 2
     assert len(result.lines[0].words) == 2
     assert result.lines[1].words == []
+
+
+def test_continuous_ruling_preserves_words_with_tall_ascenders_below_empty_row():
+    """On continuous paper (prev_base_y == curr_top_y), real words whose ascenders poke slightly
+    above curr_top_y into a blank skipped row must NOT be deleted as descender bleed.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 1000, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Continuous 3-line rulings (unit_height = 80):
+    # Row 0: 140, 220, 300 (blank)
+    # Row 1: 300, 380, 460 (has 2 words with tall ascenders reaching y=292, above Row 1 topline 300)
+    toplines = [140, 300]
+    midlines = [220, 380]
+    baselines = [300, 460]
+
+    for wx1, wx2 in ((140, 380), (500, 740)):
+        for x in range(wx1, wx2, 16):
+            cv2.line(binary, (x, 386), (x + 8, 456), 255, thickness=4)
+        cv2.line(binary, (wx1, 442), (wx2, 442), 255, thickness=4)
+        # Tall cursive ascender reaching y=292 (8px above Row 1 topline / Row 0 baseline = 300)
+        cv2.line(binary, (wx1 + 30, 442), (wx1 + 52, 292), 255, thickness=4)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    assert result.total_word_count == 2
+    assert result.lines[0].words == []
+    assert len(result.lines[1].words) == 2
+
+
+def test_continuous_ruling_rejects_ascenders_poking_into_empty_row_above():
+    """Tall ascenders reaching above topline into a blank skipped row's core zone must not
+    create phantom words on the blank row above.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 1000, 1400
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Row 0 (skipped/blank): 140, 220, 300 (unit_height = 80)
+    # Row 1 (written):       300, 380, 460
+    toplines = [140, 300]
+    midlines = [220, 380]
+    baselines = [300, 460]
+
+    # Word 'after' on Row 1 (x=400..660) with a tall 'f' ascender loop poking up to y=278
+    # (22px inside Row 0's lower core zone [220..300])
+    for x in range(400, 660, 16):
+        cv2.line(binary, (x, 386), (x + 8, 456), 255, thickness=4)
+    cv2.line(binary, (400, 442), (660, 442), 255, thickness=4)
+    cv2.line(binary, (490, 386), (510, 278), 255, thickness=4)
+    cv2.ellipse(binary, (505, 292), (10, 14), 0, 0, 360, 255, 4)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=toplines,
+        midline_y=midlines,
+        baseline_y=baselines,
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=1, validate_script=False)
+    assert result.total_word_count == 1
+    assert result.lines[0].words == []
+    assert len(result.lines[1].words) == 1
+
+
+def test_bimodal_threshold_resists_wide_outliers_and_preserves_tight_spaces():
+    """Wide word-gap outliers (>1.25x) must not drag the bimodal threshold past tight spaces."""
+    from app.cv.segmentation import _compute_worksheet_split_threshold
+
+    # Intra-word pen lifts (0.10-0.16), tight word spaces (0.36-0.42), normal spaces (0.60-0.80),
+    # and large blank/margin outlier gaps (2.5-6.0)
+    gaps = [0.10, 0.14, 0.16, 0.36, 0.42, 0.60, 0.78, 2.50, 5.80]
+    thresh = _compute_worksheet_split_threshold(gaps)
+    assert 0.20 <= thresh < 0.36
+
+
+def test_curved_ruling_tracking_prevents_word_bridging_and_phantom_slivers():
+    """Slightly curved/warped horizontal rulings (+/-10px drift) are tracked and erased cleanly
+    without merging words or leaving horizontal ruling slivers inside gaps.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 600, 1400
+    top_y, mid_y, base_y = 140, 240, 340  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Draw curved printed rulings drifting +/-10px across width
+    xs = np.arange(40, w - 40, dtype=np.int32)
+    drift = np.rint(10.0 * np.sin((xs - 40) / (w - 80) * np.pi * 1.5 - 0.8)).astype(np.int32)
+    for base in (top_y, mid_y, base_y):
+        pts = np.stack([xs, base + drift], axis=1).reshape(-1, 1, 2)
+        cv2.polylines(binary, [pts], False, 255, thickness=3)
+
+    # Two cursive words separated by a 55px gap (0.55 * unit_height), crossing the curved rulings
+    for wx1, wx2 in ((140, 360), (415, 650)):
+        for x in range(wx1, wx2, 18):
+            cv2.line(binary, (x, 246), (x + 8, 336), 255, thickness=4)
+        cv2.line(binary, (wx1, 322), (wx2, 322), 255, thickness=4)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
+    assert result.total_word_count == 2
+    assert len(result.lines[0].words) == 2
