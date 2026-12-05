@@ -1,6 +1,6 @@
 # Results and Discussions — Section 4 Flow
 
-**Title:** *CNN Character Classification Performance*  
+**Title:** *CNN Model Performance for Letter Formation Analysis*  
 **Aligned Objective:** Objective 4 — *To evaluate the performance of the pretrained CNN model for letter formation analysis using Accuracy, Precision, Recall, and F1-Score.* ([objectives-of-the-study.md](../objectives-of-the-study.md))
 
 ---
