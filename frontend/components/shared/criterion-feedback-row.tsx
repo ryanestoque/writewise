@@ -78,7 +78,7 @@ export function CriterionFeedbackRow({
 
   const headerContent = (
     <>
-      <span className="min-w-0 flex-1 text-left block">
+      <span className="min-w-0 flex-1 text-left flex flex-col gap-1">
         <span
           className={cn(
             "block text-sm font-semibold text-foreground group-hover:text-primary transition-colors",
@@ -87,30 +87,33 @@ export function CriterionFeedbackRow({
         >
           {displayLabel}
         </span>
-        {hasSubtitle && (
-          <span className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap">
-            {highlightBadge === "top_strength" && (
-              <span className="text-xs font-medium text-band-4-text">
-                Top strength
-              </span>
-            )}
-            {highlightBadge === "practice_focus" && (
-              <span className="text-xs font-medium text-primary">
-                Practice focus
-              </span>
-            )}
-            {highlightBadge && subtitleMeta && (
-              <span className="text-xs text-muted-foreground/60" aria-hidden="true">
-                ·
-              </span>
-            )}
-            {subtitleMeta}
+        <span
+          className={cn(
+            "flex items-center gap-x-2 gap-y-1 flex-wrap",
+            !hasSubtitle && "@min-[440px]:hidden"
+          )}
+        >
+          <span className="inline-flex @min-[440px]:hidden">
+            <BandBadge band={band} score={score} notApplicable={isNotApplicable} size="sm" showDot />
           </span>
-        )}
+          {highlightBadge === "top_strength" && (
+            <span className="text-xs font-medium text-band-4-text">
+              Top strength
+            </span>
+          )}
+          {highlightBadge === "practice_focus" && (
+            <span className="text-xs font-medium text-primary">
+              Practice focus
+            </span>
+          )}
+          {subtitleMeta}
+        </span>
       </span>
 
       <span className="shrink-0 flex items-center gap-2">
-        <BandBadge band={band} score={score} notApplicable={isNotApplicable} size="sm" showDot />
+        <span className="hidden @min-[440px]:inline-flex">
+          <BandBadge band={band} score={score} notApplicable={isNotApplicable} size="sm" showDot />
+        </span>
         {score != null && (
           <span className="text-xs font-semibold font-sans tabular-nums text-muted-foreground min-w-9 text-right">
             {Math.round(score)}%
@@ -165,7 +168,7 @@ export function CriterionFeedbackRow({
         open={isExpanded}
         onOpenChange={() => onInspect()}
         className={cn(
-          "transition-colors",
+          "@container transition-colors",
           isHighlighted && "bg-secondary/35"
         )}
       >
@@ -174,7 +177,7 @@ export function CriterionFeedbackRow({
             <Button
               type="button"
               variant="ghost"
-              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal hover:bg-muted/35 active:not-aria-[haspopup]:translate-y-0 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 aria-expanded:bg-transparent aria-expanded:hover:bg-muted/35 aria-expanded:text-foreground min-h-11 md:min-h-10"
+              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal whitespace-normal hover:bg-muted/35 active:not-aria-[haspopup]:translate-y-0 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 aria-expanded:bg-transparent aria-expanded:hover:bg-muted/35 aria-expanded:text-foreground min-h-11 md:min-h-10"
             />
           }
         >
@@ -196,7 +199,7 @@ export function CriterionFeedbackRow({
   return (
     <div
       className={cn(
-        "transition-colors",
+        "@container transition-colors",
         isHighlighted && "bg-secondary/35"
       )}
     >

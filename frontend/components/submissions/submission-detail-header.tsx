@@ -80,7 +80,7 @@ export function SubmissionDetailHeader({
         size="icon-sm"
         disabled={!canGoPrev}
         onClick={onPrev}
-        className="size-11 md:size-8 text-muted-foreground hover:text-foreground disabled:opacity-30"
+        className="size-11 md:size-8 text-muted-foreground hover:text-foreground disabled:opacity-100 disabled:bg-muted/30 disabled:text-muted-foreground/35"
         aria-label="Previous student (Key: K or ←)"
         title="Previous student (← / K)"
       >
@@ -100,7 +100,7 @@ export function SubmissionDetailHeader({
         size="icon-sm"
         disabled={!canGoNext}
         onClick={onNext}
-        className="size-11 md:size-8 text-muted-foreground hover:text-foreground disabled:opacity-30"
+        className="size-11 md:size-8 text-muted-foreground hover:text-foreground disabled:opacity-100 disabled:bg-muted/30 disabled:text-muted-foreground/35"
         aria-label="Next student (Key: J or →)"
         title="Next student (→ / J)"
       >
@@ -152,9 +152,35 @@ export function SubmissionDetailHeader({
     </DropdownMenu>
   );
 
+  const metadataLine = (
+    <>
+      <span className="shrink-0">
+        Uploaded by {submission.uploader_role === "parent" ? "Parent" : "Teacher"}
+      </span>
+      <span className="inline-flex items-center gap-1.5 shrink-0">
+        <span className="text-muted-foreground/60 hidden min-[340px]:inline" aria-hidden="true">
+          &middot;
+        </span>
+        <time
+          dateTime={submission.created_at}
+          title={formatDateFull(submission.created_at)}
+          className="tabular-nums shrink-0"
+        >
+          {formatDateFull(submission.created_at)}
+        </time>
+      </span>
+    </>
+  );
+
   const headerContent = (
-    <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-x-3 gap-y-2.5 w-full">
-      <div className="min-w-0 flex-1 order-1">
+    <div
+      className={
+        pagerControl
+          ? "flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 w-full"
+          : "flex items-start sm:items-center justify-between gap-3 w-full"
+      }
+    >
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           {variant === "modal" ? (
             <ResponsiveRichOverlayTitle className="font-heading text-base sm:text-xl font-semibold tracking-tight text-foreground truncate">
@@ -169,60 +195,38 @@ export function SubmissionDetailHeader({
         </div>
         {variant === "modal" ? (
           <ResponsiveRichOverlayDescription className="text-xs text-muted-foreground mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
-            <span className="shrink-0">
-              Uploaded by {submission.uploader_role === "parent" ? "Parent" : "Teacher"}
-            </span>
-            <span className="text-muted-foreground/60" aria-hidden="true">
-              &middot;
-            </span>
-            <time
-              dateTime={submission.created_at}
-              title={formatDateFull(submission.created_at)}
-              className="tabular-nums shrink-0"
-            >
-              {formatDateFull(submission.created_at)}
-            </time>
+            {metadataLine}
           </ResponsiveRichOverlayDescription>
         ) : (
           <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
-            <span className="shrink-0">
-              Uploaded by {submission.uploader_role === "parent" ? "Parent" : "Teacher"}
-            </span>
-            <span className="text-muted-foreground/60" aria-hidden="true">
-              &middot;
-            </span>
-            <time
-              dateTime={submission.created_at}
-              title={formatDateFull(submission.created_at)}
-              className="tabular-nums shrink-0"
-            >
-              {formatDateFull(submission.created_at)}
-            </time>
+            {metadataLine}
           </div>
         )}
       </div>
 
-      {pagerControl && (
-        <div className="order-3 w-full sm:w-auto sm:order-2 flex items-center shrink-0">
+      {pagerControl ? (
+        <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
           {pagerControl}
+          {moreActionsMenu}
+        </div>
+      ) : (
+        <div className="shrink-0 flex items-center">
+          {moreActionsMenu}
         </div>
       )}
-
-      <div className="order-2 sm:order-3 shrink-0 flex items-center">
-        {moreActionsMenu}
-      </div>
     </div>
   );
 
   return (
     <>
       {variant === "page" && (
-        <nav aria-label="Breadcrumb navigation" className="print:hidden pb-1 -ml-2">
+        <nav aria-label="Breadcrumb navigation" className="print:hidden pb-3 sm:pb-4 -ml-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onProtectedClose}
+            title={resolvedActivityTitle ? `Back to ${resolvedActivityTitle}` : undefined}
             className="text-xs text-muted-foreground hover:text-foreground font-medium group rounded-lg px-2 py-1.5 h-auto min-h-11 md:min-h-8 hover:bg-muted/50"
           >
             <ArrowLeft
@@ -230,9 +234,7 @@ export function SubmissionDetailHeader({
               className="transition-transform group-hover:-translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
               aria-hidden="true"
             />
-            <span className="truncate max-w-xs sm:max-w-md">
-              {resolvedActivityTitle ? `Back to ${resolvedActivityTitle}` : "Back to Activity"}
-            </span>
+            <span>Back to Activity</span>
           </Button>
         </nav>
       )}

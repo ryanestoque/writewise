@@ -22,9 +22,9 @@ export function formatMetric(
   std?: number | null | undefined,
   unit: string = ""
 ): string {
-  if (mean === null || mean === undefined) return "—";
+  if (mean === null || mean === undefined) return "N/A";
   const numMean = Number(mean);
-  if (Number.isNaN(numMean)) return "—";
+  if (Number.isNaN(numMean)) return "N/A";
   const formattedMean = Number.isInteger(numMean)
     ? numMean.toString()
     : numMean.toFixed(2);
@@ -45,9 +45,9 @@ export function formatStd(
   std: number | null | undefined,
   unit: string = ""
 ): string {
-  if (std === null || std === undefined) return "—";
+  if (std === null || std === undefined) return "N/A";
   const numStd = Number(std);
-  if (Number.isNaN(numStd)) return "—";
+  if (Number.isNaN(numStd)) return "N/A";
   const formattedStd = Number.isInteger(numStd)
     ? numStd.toString()
     : numStd.toFixed(2);
@@ -331,7 +331,7 @@ export function RawMeasurementsTable({
                   ? ` ± ${Number(measurement.slant_std).toFixed(1)}°`
                   : ""
               }`
-            : slantAnalysis ? "Not measurable" : "—",
+            : slantAnalysis ? "Not measurable" : "N/A",
         description:
           "Mean sustained stem lean from vertical, with direction variation measured within and between words. Target angles are provisional.",
         benchmark: slantBenchmark,
@@ -342,7 +342,7 @@ export function RawMeasurementsTable({
             value:
               measurement?.slant_mean != null && !Number.isNaN(Number(measurement.slant_mean))
                 ? `${Number(measurement.slant_mean).toFixed(1)}°`
-                : "—",
+                : "N/A",
           },
           {
             label: "Provisional forward lean",
@@ -353,7 +353,7 @@ export function RawMeasurementsTable({
             value:
               measurement?.slant_std != null && !Number.isNaN(Number(measurement.slant_std))
                 ? `±${Number(measurement.slant_std).toFixed(1)}°`
-                : "—",
+                : "N/A",
           },
           {
             label: "Within-word variation (RMS)",
@@ -542,7 +542,7 @@ export function RawMeasurementsTable({
                           title={`Measured value: ${c.primaryValue}`}
                         />
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
                         <span>{secondaryNote ?? c.description}</span>
                         <span className="shrink-0 font-medium">Target: {c.targetText}</span>
                       </div>

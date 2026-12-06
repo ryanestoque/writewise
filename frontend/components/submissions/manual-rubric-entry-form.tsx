@@ -855,7 +855,7 @@ export function ManualRubricEntryForm({
                           <span className={cn("size-2 rounded-full", option.dotColor)} aria-hidden="true" />
                           <span>All {option.label}</span>
                         </span>
-                        <Kbd className="ml-3 h-auto min-w-0 bg-transparent px-1 font-mono text-[11px] text-muted-foreground">
+                        <Kbd className="ml-3 h-auto min-w-0 bg-transparent px-1 font-mono text-xs text-muted-foreground">
                           Alt+{option.shortcutKey}
                         </Kbd>
                       </DropdownMenuItem>
@@ -918,15 +918,15 @@ export function ManualRubricEntryForm({
             <div className="p-2.5 rounded-lg bg-muted/40 border border-border/70 text-xs text-muted-foreground flex flex-col gap-2 animate-in fade-in-50 duration-150 motion-reduce:animate-none">
               <div className="flex items-center justify-between gap-x-3 gap-y-1.5 flex-wrap">
                 <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">1–4</Kbd> Rate</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Alt+1–4</Kbd> Quick fill</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">J/K</Kbd> Student</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">C</Kbd> Ink</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">L</Kbd> Magnify</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">+/-/0</Kbd> Zoom</span>
-                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Alt+[/]</Kbd> Focus area</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">1–4</Kbd> Rate</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">Alt+1–4</Kbd> Quick fill</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">J/K</Kbd> Student</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">C</Kbd> Ink</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">L</Kbd> Magnify</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">+/-/0</Kbd> Zoom</span>
+                  <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">Alt+[/]</Kbd> Focus area</span>
                 </div>
-                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-[11px]">Ctrl+Enter</Kbd> Submit</span>
+                <span><Kbd className="h-auto min-w-0 px-1.5 py-0.5 rounded bg-background border border-border font-mono font-semibold text-xs">Ctrl+Enter</Kbd> Submit</span>
               </div>
               <Separator className="bg-border/60" />
               <Field orientation="horizontal" className="w-full justify-between gap-2">
@@ -1018,7 +1018,7 @@ export function ManualRubricEntryForm({
                       ) : (
                         <>
                           <span className="size-1.5 rounded-full bg-muted-foreground/50 shrink-0" aria-hidden="true" />
-                          <span className="text-muted-foreground">—</span>
+                          <span className="text-muted-foreground" aria-label="Unrated">N/A</span>
                         </>
                       )}
                     </div>

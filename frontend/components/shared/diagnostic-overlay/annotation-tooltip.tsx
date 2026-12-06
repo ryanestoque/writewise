@@ -387,7 +387,7 @@ function TooltipCard({
                   e.stopPropagation();
                   onDismiss();
                 }}
-                className="relative ml-0.5 shrink-0 pointer-events-auto text-muted-foreground hover:text-foreground after:absolute after:-inset-2.5 md:after:hidden"
+                className="relative ml-0.5 shrink-0 pointer-events-auto text-muted-foreground hover:text-foreground after:absolute after:-inset-2.5 lg:after:hidden"
                 aria-label="Close annotation"
                 title="Close annotation details"
               >

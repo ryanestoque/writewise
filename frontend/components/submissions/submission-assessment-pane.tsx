@@ -523,10 +523,10 @@ export function SubmissionAssessmentPane({
                   {submission.manual_score && !isRubricFormOpen ? (
                     <>
                       <Card size="sm" className="border-border/80 shadow-none gap-2.5">
-                        <CardHeader className="items-center">
+                        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
                           <CardTitle
                             as="h3"
-                            className="flex items-center gap-2 text-base sm:text-lg font-semibold text-foreground truncate"
+                            className="flex items-center gap-2 text-base sm:text-lg font-semibold text-foreground min-w-0"
                           >
                             {recordedComposite && (
                               <span
@@ -541,7 +541,7 @@ export function SubmissionAssessmentPane({
                               {recordedComposite?.overallBandMeta.label ?? "Teacher Benchmark"}
                             </span>
                           </CardTitle>
-                          <CardAction className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 ml-auto">
                             {recordedComposite && (
                               <Badge
                                 variant="outline"
@@ -566,7 +566,7 @@ export function SubmissionAssessmentPane({
                                 <span>Edit</span>
                               </Button>
                             )}
-                          </CardAction>
+                          </div>
                         </CardHeader>
                         {recordedComposite?.isComplete && (
                           <CardContent>

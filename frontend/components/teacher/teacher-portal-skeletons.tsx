@@ -701,20 +701,20 @@ export function SubmissionDetailPageSkeleton() {
       <span className="sr-only">Loading handwriting submission details</span>
 
       {/* Top Back Navigation Trail */}
-      <div aria-hidden="true" className="py-2 -ml-1 sm:-ml-2">
-        <Skeleton className="h-4 w-32 rounded-md" />
+      <div aria-hidden="true" className="pb-3 sm:pb-4 -ml-1 sm:-ml-2">
+        <Skeleton className="h-5 w-32 rounded-md" />
       </div>
 
       {/* Header */}
-      <div aria-hidden="true" className="flex flex-col gap-2 pb-2.5 sm:pb-3">
-        <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+      <div aria-hidden="true" className="flex flex-col gap-2 pb-2 sm:pb-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Skeleton className="h-6 sm:h-7 w-40 sm:w-52 rounded-md" />
-            <Skeleton className="h-3.5 w-44 sm:w-60 rounded-md" />
+            <Skeleton className="h-3.5 w-48 sm:w-60 rounded-md" />
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Skeleton className="h-9 w-24 rounded-lg hidden sm:block" />
-            <Skeleton className="h-9 w-28 rounded-lg" />
+          <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
+            <Skeleton className="h-11 md:h-8 w-32 rounded-lg" />
+            <Skeleton className="size-11 md:size-8 rounded-lg" />
           </div>
         </div>
         <Separator className="mt-1" />

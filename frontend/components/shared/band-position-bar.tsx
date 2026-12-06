@@ -78,7 +78,7 @@ export function BandPositionBar({
 
         {showLabel && (
           <span className="font-sans text-xs font-semibold tabular-nums text-foreground min-w-[2.5rem] text-right shrink-0">
-            {numericScore !== null ? `${numericScore.toFixed(1)}%` : "—"}
+            {numericScore !== null ? `${numericScore.toFixed(1)}%` : "N/A"}
           </span>
         )}
       </div>

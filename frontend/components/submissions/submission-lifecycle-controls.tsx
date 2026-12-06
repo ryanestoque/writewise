@@ -627,7 +627,7 @@ export function SubmissionLifecycleControls({
             <Button
               size="sm"
               variant="outline"
-              className="min-h-10 sm:min-h-8"
+              className="min-h-11 md:min-h-9"
               onClick={() => setReturnOpen(true)}
               disabled={pending}
             >
@@ -637,7 +637,7 @@ export function SubmissionLifecycleControls({
           {canRelease && (
             <Button
               size="sm"
-              className="min-h-10 sm:min-h-8"
+              className="min-h-11 md:min-h-9"
               onClick={() => {
                 setError(null);
                 setReleaseConfirmOpen(true);
@@ -659,7 +659,7 @@ export function SubmissionLifecycleControls({
             <Button
               size="sm"
               variant="outline"
-              className="min-h-10 sm:min-h-8"
+              className="min-h-11 md:min-h-9"
               onClick={() => act("pin")}
               disabled={pending || !work}
             >
@@ -667,7 +667,7 @@ export function SubmissionLifecycleControls({
             </Button>
           )}
           {work?.pinned_submission_id && (
-            <Button size="sm" variant="ghost" className="min-h-10 sm:min-h-8" onClick={() => act("unpin")} disabled={pending}>
+            <Button size="sm" variant="ghost" className="min-h-11 md:min-h-9" onClick={() => act("unpin")} disabled={pending}>
               Use automatic selection
             </Button>
           )}

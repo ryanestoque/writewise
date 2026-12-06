@@ -772,38 +772,43 @@ export function WorksheetImageInspector({
       </div>
       {showImageTools && collapsibleImageTools && (
         <Collapsible open={imageToolsExpanded} onOpenChange={setImageToolsExpanded}>
-          <div className="w-full flex items-center justify-between gap-2 px-2 py-1 text-xs">
+          <div className="w-full flex items-center justify-between gap-2 p-1 sm:p-1.5 text-xs">
             <CollapsibleTrigger
               render={
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                  className={cn(
+                    "h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70",
+                    (!showShortcutsLegend || imageToolsExpanded) && "w-full justify-between"
+                  )}
                 />
               }
             >
-              <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-              <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
-              {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
-                <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
-                  {[
-                    isHighContrast ? "Contrast" : null,
-                    isLoupeActive ? "Magnify" : null,
-                    zoomScale > 1 ? `${Math.round(zoomScale * 100)}%` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </Badge>
-              )}
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
+                {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
+                  <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
+                    {[
+                      isHighContrast ? "Contrast" : null,
+                      isLoupeActive ? "Magnify" : null,
+                      zoomScale > 1 ? `${Math.round(zoomScale * 100)}%` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Badge>
+                )}
+              </span>
               <ChevronDown
                 data-icon="inline-end"
-                className={cn("opacity-70 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
+                className={cn("opacity-70 shrink-0 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
                 aria-hidden="true"
               />
             </CollapsibleTrigger>
             {!imageToolsExpanded && showShortcutsLegend && (
-              <span className="text-xs text-muted-foreground hidden sm:inline">
+              <span className="text-xs text-muted-foreground hidden sm:inline shrink-0 pr-1">
                 <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">C</Kbd> ink ·{" "}
                 <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">L</Kbd> magnify ·{" "}
                 <Kbd className="h-auto min-w-0 font-mono text-[11px] px-1 py-0.5 rounded bg-background border border-border">+/-</Kbd> zoom
@@ -813,7 +818,7 @@ export function WorksheetImageInspector({
           <CollapsibleContent>
             <div
               className={cn(
-                "w-full flex items-center justify-between gap-1 p-1 sm:p-1.5 text-xs",
+                "w-full flex items-center justify-between gap-1 p-1 sm:p-1.5 text-xs border-t border-border/60",
                 imageToolsDisclosure && "flex-wrap gap-y-2"
               )}
             >
@@ -890,7 +895,7 @@ export function WorksheetImageInspector({
           <Card
             size="sm"
             className={cn(
-              "w-full rounded-xl border-border/70 bg-muted/35 py-0 overflow-hidden shrink-0",
+              "w-full rounded-xl border-border/70 bg-muted/35 py-0 gap-0 overflow-hidden shrink-0",
               !flatFrame ? "shadow-2xs" : "shadow-none",
               showImageTools && "divide-y divide-border/60"
             )}
@@ -903,38 +908,40 @@ export function WorksheetImageInspector({
           <Card
             size="sm"
             className={cn(
-              "w-full rounded-xl border-border/70 bg-muted/35 py-0 overflow-hidden shrink-0",
+              "w-full rounded-xl border-border/70 bg-muted/35 py-0 gap-0 overflow-hidden shrink-0",
               !flatFrame ? "shadow-2xs" : "shadow-none"
             )}
           >
             <Collapsible open={imageToolsExpanded} onOpenChange={setImageToolsExpanded}>
-              <div className="w-full flex items-center justify-between gap-2 px-2 py-1 text-xs">
+              <div className="w-full flex items-center justify-between gap-2 p-1 sm:p-1.5 text-xs">
                 <CollapsibleTrigger
                   render={
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                      className="w-full justify-between h-11 md:h-8 min-h-11 md:min-h-0 px-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
                     />
                   }
                 >
-                  <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-                  <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
-                  {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
-                    <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
-                      {[
-                        isHighContrast ? "Contrast" : null,
-                        isLoupeActive ? "Magnify" : null,
-                        zoomScale > 1 ? `${Math.round(zoomScale * 100)}%` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Badge>
-                  )}
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <SlidersHorizontal className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{imageToolsExpanded ? "Hide image tools" : "Image tools"}</span>
+                    {!imageToolsExpanded && (isHighContrast || isLoupeActive || zoomScale > 1) && (
+                      <Badge variant="secondary" className="px-1.5 py-0 h-auto text-xs font-semibold tabular-nums">
+                        {[
+                          isHighContrast ? "Contrast" : null,
+                          isLoupeActive ? "Magnify" : null,
+                          zoomScale > 1 ? `${Math.round(zoomScale * 100)}%` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </Badge>
+                    )}
+                  </span>
                   <ChevronDown
                     data-icon="inline-end"
-                    className={cn("opacity-70 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
+                    className={cn("opacity-70 shrink-0 transition-transform duration-150 motion-reduce:transition-none", imageToolsExpanded && "rotate-180")}
                     aria-hidden="true"
                   />
                 </CollapsibleTrigger>
@@ -1003,7 +1010,7 @@ export function WorksheetImageInspector({
         }}
         style={dynamicAspectStyle}
         className={cn(
-          "relative w-full mx-auto rounded-xl sm:rounded-2xl border border-border/80 bg-muted/30 overflow-hidden flex items-center justify-center select-none",
+          "relative isolate z-0 w-full mx-auto rounded-xl sm:rounded-2xl border border-border/80 bg-muted/30 overflow-hidden flex items-center justify-center select-none",
           !flatFrame && "shadow-warm",
           isLoupeActive || isPinching || zoomScale > 1 ? "touch-none" : "touch-pan-y",
           "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",

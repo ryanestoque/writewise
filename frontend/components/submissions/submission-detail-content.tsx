@@ -274,21 +274,25 @@ export function SubmissionDetailContent({
     [onNavigate, isRubricDirty]
   );
 
+  const restoreEditButtonFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        editButtonRef.current?.focus();
+      });
+    });
+  }, []);
+
   const handleCancelEditingRubric = useCallback(() => {
     setIsEditingRubric(false);
     setIsRubricDirty(false);
-    setTimeout(() => {
-      editButtonRef.current?.focus();
-    }, 50);
-  }, []);
+    restoreEditButtonFocus();
+  }, [restoreEditButtonFocus]);
 
   const handleSuccessEditingRubric = useCallback(() => {
     setIsEditingRubric(false);
     setIsRubricDirty(false);
-    setTimeout(() => {
-      editButtonRef.current?.focus();
-    }, 50);
-  }, []);
+    restoreEditButtonFocus();
+  }, [restoreEditButtonFocus]);
 
   const handleScroll = useCallback(() => {
     if (!scrollContainerRef.current) return;
@@ -398,8 +402,8 @@ export function SubmissionDetailContent({
         target?.closest?.('[role="tablist"]') ||
         target?.closest?.('[role="listbox"]') ||
         target?.closest?.('[data-slot="popover-content"]') ||
-        target?.closest?.("[data-radix-focus-guard]") ||
-        target?.closest?.('[data-inspector-container="true"][data-zoomed="true"]')
+        target?.closest?.('[data-slot="button-group"]') ||
+        target?.closest?.('[data-inspector-container="true"]')
       ) {
         return;
       }

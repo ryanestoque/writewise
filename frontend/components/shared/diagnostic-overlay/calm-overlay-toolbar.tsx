@@ -17,6 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useKeyboardShortcutsEnabled } from "@/lib/utils/keyboard";
+import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, HelpCircle } from "lucide-react";
 
 export interface CalmOverlayToolbarProps {
@@ -150,101 +151,118 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
 
   const marksNoun = "writing marks";
   const marksNounCap = "Writing marks";
+  const hasStepper = showStepper && visible && attentionItems.length > 1;
 
   return (
-    <div
-      ref={toolbarRef}
-      className="flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 min-h-11 md:min-h-9 flex-wrap min-[440px]:flex-nowrap w-full"
-    >
-      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {debouncedAnnouncement}
-      </div>
+    <div className="@container w-full">
+      <div
+        ref={toolbarRef}
+        className="flex items-center justify-between gap-1.5 sm:gap-2 px-1 sm:px-1.5 py-0.5 min-h-11 md:min-h-9 flex-wrap @min-[300px]:flex-nowrap w-full"
+      >
+        <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {debouncedAnnouncement}
+        </div>
 
-      {/* Left: Switch + Label */}
-      <Field orientation="horizontal" className="w-auto min-w-0 shrink gap-1.5 sm:gap-2">
-        <Switch
-          id={switchId}
-          size="sm"
-          checked={visible}
-          onCheckedChange={onToggleVisible}
-          aria-label={`Toggle ${marksNoun} overlay`}
-        />
-
-        <FieldLabel
-          htmlFor={switchId}
-          className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-11 md:min-h-8 touch-manipulation shrink-0"
-        >
-          <span className="hidden min-[360px]:inline">{marksNounCap}</span>
-          <span className="min-[360px]:hidden">Marks</span>
-        </FieldLabel>
-      </Field>
-
-      {/* Right: Optional Focus Stepper + Paper lines toggle + Guide Popover */}
-      <div className="ml-auto flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap shrink-0">
-        {showStepper && visible && attentionItems.length > 1 && (
-          <ButtonGroup
-            aria-label="Practice areas sequential navigation stepper"
-            className="items-center shrink-0"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              onClick={handlePrevAttention}
-              className="size-11 md:size-8"
-              aria-label="Previous practice area (Key: Alt+[ or [)"
-              title="Previous practice area (Alt+[ or [)"
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-            <ButtonGroupText className="h-11 md:h-8 bg-background px-2 text-xs font-semibold tabular-nums select-none">
-              {currentIndex >= 0 ? currentIndex + 1 : 1}/{attentionItems.length}
-            </ButtonGroupText>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              onClick={handleNextAttention}
-              className="size-11 md:size-8"
-              aria-label="Next practice area (Key: Alt+] or ])"
-              title="Next practice area (Alt+] or ])"
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </ButtonGroup>
-        )}
-
-        {hasGuideLines && onToggleGuideLines && (
-          <Toggle
+        {/* Left: Switch + Label */}
+        <Field orientation="horizontal" className="w-auto min-w-0 shrink gap-1.5 sm:gap-2">
+          <Switch
+            id={switchId}
             size="sm"
-            variant="outline"
-            pressed={showGuideLines}
-            onPressedChange={onToggleGuideLines}
-            className="h-auto min-h-11 md:min-h-8 rounded-md px-2.5 md:px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:font-semibold shrink-0"
-            title="Toggle 3-line penmanship paper guides"
-          >
-            <span className="hidden sm:inline">Paper lines</span>
-            <span className="sm:hidden">Lines</span>
-          </Toggle>
-        )}
+            checked={visible}
+            onCheckedChange={onToggleVisible}
+            aria-label={`Toggle ${marksNoun} overlay`}
+          />
 
-        {visible && (
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto min-h-11 md:min-h-8 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground shrink-0"
-                  aria-label={`What the ${marksNoun} mean`}
-                  title={`What the ${marksNoun} mean`}
-                />
-              }
+          <FieldLabel
+            htmlFor={switchId}
+            className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-11 md:min-h-8 touch-manipulation shrink-0"
+          >
+            <span className={cn("hidden", hasStepper ? "@min-[390px]:inline" : "@min-[300px]:inline")}>
+              {marksNounCap}
+            </span>
+            <span className={hasStepper ? "@min-[390px]:hidden" : "@min-[300px]:hidden"}>
+              Marks
+            </span>
+          </FieldLabel>
+        </Field>
+
+        {/* Right: Optional Focus Stepper + Paper lines toggle + Guide Popover */}
+        <div className="ml-auto flex items-center justify-end gap-1 sm:gap-1.5 flex-wrap shrink-0">
+          {hasStepper && (
+            <ButtonGroup
+              aria-label="Practice areas sequential navigation stepper"
+              className="items-center shrink-0"
             >
-              <HelpCircle data-icon="inline-start" aria-hidden="true" />
-              <span className="hidden min-[380px]:inline">Guide</span>
-            </PopoverTrigger>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={handlePrevAttention}
+                className="size-11 md:size-8"
+                aria-label="Previous practice area (Key: Alt+[ or [)"
+                title="Previous practice area (Alt+[ or [)"
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <ButtonGroupText className="h-11 md:h-8 bg-background px-1.5 @min-[390px]:px-2 text-xs font-semibold tabular-nums select-none">
+                {currentIndex >= 0 ? currentIndex + 1 : 1}/{attentionItems.length}
+              </ButtonGroupText>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={handleNextAttention}
+                className="size-11 md:size-8"
+                aria-label="Next practice area (Key: Alt+] or ])"
+                title="Next practice area (Alt+] or ])"
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </ButtonGroup>
+          )}
+
+          {hasGuideLines && onToggleGuideLines && (
+            <Toggle
+              size="sm"
+              variant="outline"
+              pressed={showGuideLines}
+              onPressedChange={onToggleGuideLines}
+              className="h-auto min-h-11 md:min-h-8 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:font-semibold shrink-0"
+              title="Toggle 3-line penmanship paper guides"
+            >
+              <span className={cn("hidden", hasStepper ? "@min-[430px]:inline" : "@min-[360px]:inline")}>
+                Paper lines
+              </span>
+              <span className={hasStepper ? "@min-[430px]:hidden" : "@min-[360px]:hidden"}>
+                Lines
+              </span>
+            </Toggle>
+          )}
+
+          {visible && (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className={cn(
+                      "h-11 md:h-8 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground shrink-0",
+                      hasStepper
+                        ? "w-11 md:w-8 px-0 @min-[450px]:w-auto @min-[450px]:px-2"
+                        : "px-2"
+                    )}
+                    aria-label={`What the ${marksNoun} mean`}
+                    title={`What the ${marksNoun} mean`}
+                  />
+                }
+              >
+                <HelpCircle aria-hidden="true" />
+                <span className={cn("hidden", hasStepper ? "@min-[450px]:inline" : "@min-[330px]:inline")}>
+                  Guide
+                </span>
+              </PopoverTrigger>
             <PopoverContent
               align="end"
               className="w-72 max-w-[calc(100vw-2rem)] rounded-xl p-3.5 text-xs flex flex-col gap-2.5 shadow-warm border border-border"
@@ -299,7 +317,8 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
               </div>
             </PopoverContent>
           </Popover>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
