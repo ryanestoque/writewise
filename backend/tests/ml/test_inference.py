@@ -5,8 +5,10 @@ is good. Real model evaluation is offline (ML_PIPELINE §5).
 """
 
 import numpy as np
+import pytest
 
-from app.ml.inference import run_letter_formation_inference
+from app.ml.exceptions import ModelInferenceError
+from app.ml.inference import _run_real_inference, run_letter_formation_inference
 from app.ml.models import LetterFormationResult
 
 
@@ -89,3 +91,11 @@ class TestRunLetterFormationInference:
                 for pt in poly:
                     assert len(pt) == 2
         assert has_attention, "Expected at least one attention word across 10 stub samples"
+
+    def test_real_inference_rejects_nan_prediction(self):
+        class _NanModel:
+            def predict(self, batch, verbose=0):
+                return np.full((len(batch), 1), np.nan, dtype=np.float32)
+
+        with pytest.raises(ModelInferenceError, match="non-finite"):
+            _run_real_inference(_NanModel(), [_make_fake_crop()])

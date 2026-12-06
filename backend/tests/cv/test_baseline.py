@@ -190,3 +190,79 @@ def test_baseline_tracks_local_bowed_printed_rule():
 
     assert abs(measured_y - local_rule_y) <= 1
     assert deviation <= 0.03
+
+
+def test_baseline_ignores_printed_midline_and_topline_in_letter_gaps():
+    """Printed midline and topline in intra-word gaps must not snap baseline deviation to 1.0."""
+    topline_y, midline_y, baseline_y = 100, 200, 300
+    unit_height = 100.0
+    binary = np.zeros((420, 700), dtype=np.uint8)
+
+    # Full-width printed 3-line guidelines in raw deskew.binary
+    binary[topline_y - 1 : topline_y + 2, 10:690] = 255
+    binary[midline_y - 1 : midline_y + 2, 10:690] = 255
+    binary[baseline_y - 1 : baseline_y + 2, 10:690] = 255
+
+    # Thin-stroke cursive word (e.g. detached capital + two letters + wide crossbar) resting
+    # cleanly on baseline_y=300: ~35% of bbox columns touch the baseline, ~65% are hollow
+    # interiors, letter gaps, or upper crossbar overhang crossed by the printed midline/topline.
+    binary[100:301, 100:125] = 255  # Capital stem resting on baseline (25 cols)
+    binary[100:110, 100:240] = 255  # Wide top crossbar
+    binary[200:301, 210:250] = 255  # Letter 1 body resting on baseline (40 cols)
+    binary[200:301, 355:395] = 255  # Letter 2 body resting on baseline (40 cols)
+    # 105 / 300 (35%) columns touch baseline; remaining 195 cols (65%) are gap/overhang.
+
+    word_bbox = (100, 100, 300, 201)
+    deviation, measured_y = measure_word_baseline(
+        binary,
+        word_bbox,
+        baseline_y,
+        unit_height,
+        midline_y=midline_y,
+        topline_y=topline_y,
+    )
+
+    assert abs(measured_y - baseline_y) <= 3
+    assert deviation <= 0.05
+
+
+def test_extract_features_strips_midline_and_topline_for_baseline():
+    """Full extract_features pipeline must not let printed midline/topline corrupt baseline."""
+    from app.cv.segmentation import LineSegment, SegmentationResult, WordSegment
+
+    topline_y, midline_y, baseline_y = 100, 200, 300
+    binary = np.zeros((420, 700), dtype=np.uint8)
+    binary[topline_y - 1 : topline_y + 2, 10:690] = 255
+    binary[midline_y - 1 : midline_y + 2, 10:690] = 255
+    binary[baseline_y - 1 : baseline_y + 2, 10:690] = 255
+
+    # Realistic thin-stroke word with resting stems/bodies across 33% of bbox width and
+    # gaps/hollows across 67% of bbox width (where printed midline runs across).
+    binary[200:301, 100:135] = 255
+    binary[200:301, 230:265] = 255
+    binary[200:301, 370:400] = 255
+    word_bbox = (100, 100, 300, 201)
+    crop = binary[100:301, 100:400]
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[topline_y],
+        midline_y=[midline_y],
+        baseline_y=[baseline_y],
+    )
+    word = WordSegment(word_index=0, bbox=word_bbox, gray_crop=255 - crop, binary_crop=crop)
+    line = LineSegment(
+        line_index=0,
+        row_band=(60, 380),
+        topline_y=topline_y,
+        midline_y=midline_y,
+        baseline_y=baseline_y,
+        words=[word],
+    )
+    measurement = extract_features(SegmentationResult(lines=[line], total_word_count=1), deskew)
+    measured = measurement.lines[0].words[0]
+
+    assert abs(measured.measured_baseline_y - baseline_y) <= 3
+    assert measured.baseline_deviation_ratio <= 0.05

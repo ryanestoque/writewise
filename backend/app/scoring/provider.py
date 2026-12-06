@@ -51,6 +51,31 @@ SIZE_DEV_PENALTY_FACTOR = 120.0
 SIZE_STD_TOLERANCE = 0.06  # Natural inter-word size variation allowed without penalty
 SIZE_STD_PENALTY_FACTOR = 150.0  # Consistency penalty above tolerance (pts/ratio)
 
+# Smooth C1 asymptotic tail below 15.0 for geometric CV criteria so extreme
+# outliers stay strictly monotonic inside Needs Improvement [5, 25) instead of
+# flatlining at 0.0, while leaving all scores in [15.0, 100.0] linearly unchanged.
+MIN_CV_CRITERION_SCORE = 5.0
+_CV_TAIL_START_SCORE = 15.0
+_CV_TAIL_PENALTY_START = 100.0 - _CV_TAIL_START_SCORE
+_CV_TAIL_BAND = _CV_TAIL_START_SCORE - MIN_CV_CRITERION_SCORE
+
+
+def _score_from_penalty(penalty: float) -> float:
+    """Map non-negative CV penalty to [MIN_CV_CRITERION_SCORE, 100.0] with C1 tail decay."""
+    try:
+        p = float(penalty)
+    except (TypeError, ValueError):
+        return MIN_CV_CRITERION_SCORE
+    if not math.isfinite(p):
+        return MIN_CV_CRITERION_SCORE
+    if p <= 0.0:
+        return 100.0
+    if p <= _CV_TAIL_PENALTY_START:
+        return round(100.0 - p, 2)
+    excess = p - _CV_TAIL_PENALTY_START
+    decayed = MIN_CV_CRITERION_SCORE + _CV_TAIL_BAND / (1.0 + excess / _CV_TAIL_BAND)
+    return round(max(MIN_CV_CRITERION_SCORE, min(100.0, decayed)), 2)
+
 
 def _clamp(val: float, min_val: float = 0.0, max_val: float = 100.0) -> float:
     """Clamp numeric score to [min_val, max_val] and round to 2 decimal places."""
@@ -250,7 +275,7 @@ class CalibratedScoreProvider(ScoreProvider):
                 max(0.0, slant_std - SLANT_STD_TOLERANCE_DEG) if math.isfinite(slant_std) else 0.0
             )
             slant_std_penalty = slant_std_excess * SLANT_STD_PENALTY_FACTOR
-            slant_score = _clamp(100.0 - slant_mean_penalty - slant_std_penalty)
+            slant_score = _score_from_penalty(slant_mean_penalty + slant_std_penalty)
 
         # 2. Spacing score: requires inter-word gaps; single-word samples are N/A (None).
         # Uses an asymmetric target plateau [1.5×, 2.0×] plus an inter-word consistency
@@ -281,10 +306,10 @@ class CalibratedScoreProvider(ScoreProvider):
                 else 0.0
             )
             word_std_penalty = word_std_excess * WORD_GAP_STD_PENALTY_FACTOR
-            word_score = _clamp(100.0 - word_mean_penalty - word_std_penalty)
+            word_score = _score_from_penalty(word_mean_penalty + word_std_penalty)
             if math.isfinite(letter_spacing_mean):
                 letter_gap_dev = abs(letter_spacing_mean - LETTER_GAP_TARGET_RATIO)
-                letter_score = _clamp(100.0 - letter_gap_dev * LETTER_GAP_PENALTY_FACTOR)
+                letter_score = _score_from_penalty(letter_gap_dev * LETTER_GAP_PENALTY_FACTOR)
                 spacing_score = _clamp(
                     WORD_SPACING_WEIGHT * word_score + (1.0 - WORD_SPACING_WEIGHT) * letter_score
                 )
@@ -295,19 +320,16 @@ class CalibratedScoreProvider(ScoreProvider):
         baseline_dev_mean = self._extract_metric(
             aggregate, "baseline_deviation", "mean", default=0.0
         )
-        baseline_dev_std = self._extract_metric(
-            aggregate, "baseline_deviation", "std", default=0.0
-        )
+        baseline_dev_std = self._extract_metric(aggregate, "baseline_deviation", "std", default=0.0)
         baseline_dev_excess = max(0.0, abs(baseline_dev_mean) - BASELINE_DEV_TOLERANCE)
         baseline_std_excess = (
             max(0.0, baseline_dev_std - BASELINE_DEV_STD_TOLERANCE)
             if math.isfinite(baseline_dev_std)
             else 0.0
         )
-        baseline_score = _clamp(
-            100.0
-            - baseline_dev_excess * BASELINE_DEV_PENALTY_FACTOR
-            - baseline_std_excess * BASELINE_DEV_STD_PENALTY_FACTOR
+        baseline_score = _score_from_penalty(
+            baseline_dev_excess * BASELINE_DEV_PENALTY_FACTOR
+            + baseline_std_excess * BASELINE_DEV_STD_PENALTY_FACTOR
         )
 
         # 4. Size consistency score: penalty for mean deviation from guideline height (1.0)
@@ -318,16 +340,16 @@ class CalibratedScoreProvider(ScoreProvider):
         size_std_excess = (
             max(0.0, size_std - SIZE_STD_TOLERANCE) if math.isfinite(size_std) else 0.0
         )
-        size_score = _clamp(
-            100.0 - size_dev * SIZE_DEV_PENALTY_FACTOR - size_std_excess * SIZE_STD_PENALTY_FACTOR
+        size_score = _score_from_penalty(
+            size_dev * SIZE_DEV_PENALTY_FACTOR + size_std_excess * SIZE_STD_PENALTY_FACTOR
         )
 
         # 5. Letter formation score: identity passthrough from CNN output (ML_PIPELINE §6.4–§6.5)
         raw_formation = self._extract_letter_formation(aggregate, ml_result)
-        if raw_formation is not None:
+        if raw_formation is not None and math.isfinite(raw_formation):
             formation_score = _clamp(raw_formation)
         else:
-            # Fallback if CNN result is unavailable
+            # Fallback if CNN result is unavailable or non-finite
             formation_score = 65.0
 
         return CriterionScores(

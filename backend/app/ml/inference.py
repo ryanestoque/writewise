@@ -8,6 +8,7 @@ without running a real forward pass.
 """
 
 import logging
+import math
 from typing import Any
 
 import cv2
@@ -240,6 +241,10 @@ def _run_real_inference(
     for i, pred in enumerate(predictions):
         # Stage 2 head outputs a single scalar per crop
         raw_score = float(pred[0]) if hasattr(pred, "__len__") and len(pred) > 0 else float(pred)
+        if not math.isfinite(raw_score):
+            raise ModelInferenceError(
+                f"CNN model returned non-finite score ({raw_score!r}) for word crop {i}."
+            )
         clamped = _clamp(raw_score)
         scores.append(clamped)
 

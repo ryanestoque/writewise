@@ -237,3 +237,75 @@ def test_moderate_core_stem_with_paired_edges_is_measured():
     assert result.angle_deg is not None
     assert abs(result.angle_deg - 12) <= 3
     assert result.segment_count == 1
+
+
+def test_extract_features_weights_word_slant_by_stem_count():
+    """A single 1-stem outlier word must not overpower multi-stem words in sheet slant stats."""
+    from app.cv.features import extract_features
+    from app.cv.guide_lines import DeskewResult
+    from app.cv.segmentation import LineSegment, SegmentationResult, WordSegment
+
+    def _make_word_crop(angles: list[float]) -> np.ndarray:
+        width = max(140, len(angles) * 70 + 80)
+        crop = np.zeros((160, width), dtype=np.uint8)
+        for idx, angle in enumerate(angles):
+            x = 55 + idx * 65
+            height = 95
+            dx = round(height * np.tan(np.radians(angle)))
+            cv2.line(crop, (x + dx, 25), (x, 25 + height), 255, 5)
+        return crop
+
+    crop0 = _make_word_crop([14.0, 14.0, 14.0, 14.0, 14.0])
+    crop1 = _make_word_crop([14.0, 14.0, 14.0, 14.0, 14.0])
+    crop2 = _make_word_crop([-24.0])
+
+    canvas_w = crop0.shape[1] + crop1.shape[1] + crop2.shape[1] + 200
+    binary = np.zeros((320, canvas_w), dtype=np.uint8)
+    x0 = 40
+    x1 = x0 + crop0.shape[1] + 40
+    x2 = x1 + crop1.shape[1] + 40
+    binary[60 : 60 + 160, x0 : x0 + crop0.shape[1]] = crop0
+    binary[60 : 60 + 160, x1 : x1 + crop1.shape[1]] = crop1
+    binary[60 : 60 + 160, x2 : x2 + crop2.shape[1]] = crop2
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[60],
+        midline_y=[120],
+        baseline_y=[220],
+    )
+    words = [
+        WordSegment(
+            word_index=0,
+            bbox=(x0, 60, crop0.shape[1], 160),
+            gray_crop=255 - crop0,
+            binary_crop=crop0,
+        ),
+        WordSegment(
+            word_index=1,
+            bbox=(x1, 60, crop1.shape[1], 160),
+            gray_crop=255 - crop1,
+            binary_crop=crop1,
+        ),
+        WordSegment(
+            word_index=2,
+            bbox=(x2, 60, crop2.shape[1], 160),
+            gray_crop=255 - crop2,
+            binary_crop=crop2,
+        ),
+    ]
+    line = LineSegment(
+        line_index=0,
+        row_band=(20, 280),
+        topline_y=60,
+        midline_y=120,
+        baseline_y=220,
+        words=words,
+    )
+    measurement = extract_features(SegmentationResult(lines=[line], total_word_count=3), deskew)
+    slant = measurement.aggregate.slant
+    assert slant.mean is not None and slant.std is not None
+    assert slant.mean >= 8.0
+    assert slant.std <= 14.0

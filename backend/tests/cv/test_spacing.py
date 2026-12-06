@@ -76,3 +76,41 @@ def test_spacing_metrics_empty_or_single():
     w_single, l_single = compute_spacing_metrics([line_single])
     assert w_single.mean == 1.5 and w_single.std == 0.0
     assert l_single.mean == 0.3 and l_single.std == 0.0
+
+
+def test_spacing_excludes_isolated_missing_word_chasm():
+    """An isolated missing-word chasm (>=4.5x and >=2.5x normal gaps) must not explode stats."""
+    line = LineSegment(
+        line_index=0,
+        row_band=(0, 100),
+        topline_y=20,
+        midline_y=50,
+        baseline_y=80,
+        words=[],
+        word_gaps=[1.7, 1.8, 6.5],
+        raw_word_gaps=[170, 180, 650],
+        intra_word_gaps=[],
+    )
+    word_spacing, _ = compute_spacing_metrics([line])
+    assert word_spacing.mean is not None
+    assert word_spacing.std is not None
+    assert 1.65 <= word_spacing.mean <= 1.85
+    assert word_spacing.std <= 0.2
+
+
+def test_spacing_preserves_consistently_wide_writing():
+    """Genuinely wide writing across the page must not be filtered out as a chasm."""
+    line = LineSegment(
+        line_index=0,
+        row_band=(0, 100),
+        topline_y=20,
+        midline_y=50,
+        baseline_y=80,
+        words=[],
+        word_gaps=[4.8, 5.0, 5.2],
+        raw_word_gaps=[480, 500, 520],
+        intra_word_gaps=[],
+    )
+    word_spacing, _ = compute_spacing_metrics([line])
+    assert word_spacing.mean == 5.0
+    assert word_spacing.std == 0.2

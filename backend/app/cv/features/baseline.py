@@ -13,11 +13,84 @@ from app.cv.features.utils import get_ink_mask
 _BODY_SEARCH_BELOW_RATIO = 0.35
 
 
+def _strip_upper_ruling_band(
+    crop: np.ndarray,
+    binary_image: np.ndarray,
+    word_bbox: tuple[int, int, int, int],
+    ruling_y: int,
+    unit_height: float,
+    rule_span: int,
+) -> None:
+    """Erase bare printed upper ruling pixels (topline/midline) inside crop in-place.
+
+    Uses outside-word horizontal opening so genuine handwriting strokes crossing or
+    touching the ruling are preserved while bare ruling pixels in letter gaps are removed.
+    """
+    x, y, width, _ = word_bbox
+    bottom = y + crop.shape[0]
+    pad = max(4, round(0.20 * unit_height))
+    band_top = max(y, ruling_y - pad)
+    band_bottom = min(bottom, ruling_y + pad + 1)
+    if band_top >= band_bottom:
+        return
+
+    context_left = max(0, x - rule_span)
+    context = binary_image[band_top:band_bottom, context_left : x + width + rule_span]
+    horizontal = cv2.morphologyEx(
+        context,
+        cv2.MORPH_OPEN,
+        cv2.getStructuringElement(cv2.MORPH_RECT, (rule_span, 1)),
+    )
+    _, labels = cv2.connectedComponents(horizontal)
+    word_left = x - context_left
+    word_right = word_left + width
+    left = labels[:, :word_left]
+    right = labels[:, word_right:]
+    outside_labels = np.union1d(left, right)
+    valid_outside = outside_labels[outside_labels > 0]
+    if len(valid_outside) == 0:
+        return
+
+    rule = np.isin(labels[:, word_left:word_right], valid_outside)
+    rule |= (np.any(left > 0, axis=1) & np.any(right > 0, axis=1))[:, None]
+    if not np.any(rule):
+        return
+
+    band_start = band_top - y
+    band_end = band_bottom - y
+    band = crop[band_start:band_end]
+
+    # Preserve rule pixels connected to real non-rule handwriting ink immediately above/below.
+    non_rule = (band > 0) & ~rule
+    # Include the boundary rows right outside the band if they exist in crop
+    ext_top = max(0, band_start - 2)
+    ext_bot = min(crop.shape[0], band_end + 2)
+    ext_non_rule = np.zeros((ext_bot - ext_top, width), dtype=np.uint8)
+    rel_start = band_start - ext_top
+    rel_end = rel_start + (band_end - band_start)
+    if rel_start > 0:
+        ext_non_rule[:rel_start] = (crop[ext_top:band_start] > 0).astype(np.uint8)
+    ext_non_rule[rel_start:rel_end] = non_rule.astype(np.uint8)
+    if ext_bot > band_end:
+        ext_non_rule[rel_end:] = (crop[band_end:ext_bot] > 0).astype(np.uint8)
+
+    rule_rows = np.flatnonzero(np.any(rule, axis=1))
+    rule_thick = int(rule_rows[-1] - rule_rows[0] + 1) if len(rule_rows) > 0 else 1
+    reach_v = min(max(3, rule_thick + 2), max(5, round(0.12 * unit_height)))
+    keep_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 2 * reach_v + 1))
+    near_stroke = cv2.dilate(ext_non_rule, keep_kernel)[rel_start:rel_end] > 0
+
+    band[rule & ~near_stroke] = 0
+
+
 def measure_word_baseline(
     binary_image: np.ndarray,
     word_bbox: tuple[int, int, int, int],
     baseline_y: int,
     unit_height: float,
+    *,
+    midline_y: Optional[int] = None,
+    topline_y: Optional[int] = None,
 ) -> tuple[float, int]:
     """Measure bottom ink using pixels that the segmentation mask can trim from a word."""
     x, y, width, height = word_bbox
@@ -30,6 +103,12 @@ def measure_word_baseline(
     # An even OpenCV kernel shifts the opened pixels at the word boundary.
     if rule_span % 2 == 0:
         rule_span += 1
+
+    # Strip bare printed topline/midline pixels so intra-word gaps do not pull
+    # per-column bottoms up to midline_y/topline_y.
+    for upper_y in (topline_y, midline_y):
+        if upper_y is not None and upper_y < baseline_y - max(4, round(0.20 * unit_height)):
+            _strip_upper_ruling_band(crop, binary_image, word_bbox, upper_y, unit_height, rule_span)
     rule_top = max(y, baseline_y - max(4, round(0.20 * unit_height)))
     rule_bottom = min(bottom, search_bottom)
     effective_baseline_y = baseline_y

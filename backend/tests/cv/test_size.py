@@ -182,3 +182,62 @@ def test_extract_features_passes_known_ink_polarity_to_size_ratio():
     measurement = extract_features(seg, deskew)
     measured_ratio = measurement.lines[0].words[0].size_ratio
     assert 0.90 <= measured_ratio <= 1.10
+
+
+def test_size_ratio_small_writing_on_ruled_paper_not_masked_by_guidelines():
+    """Printed midline and baseline in binary_crop must not mask small (0.50x) writing as 1.0x."""
+    crop = np.zeros((300, 700), dtype=np.uint8)
+    crop[0:2, :] = 255  # topline
+    crop[100:102, :] = 255  # midline
+    crop[200:202, :] = 255  # baseline
+    # Small lowercase strokes: 50px tall (rows 150..199) in a 100px unit zone -> 0.50x
+    for x in range(20, 680, 45):
+        crop[150:200, x : x + 6] = 255
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=(50, 200, 700, 300),
+        midline_y=300,
+        baseline_y=400,
+        unit_height=100.0,
+        ink_is_light=True,
+    )
+    assert 0.42 <= ratio <= 0.60
+
+
+def test_size_ratio_bowed_ruling_in_core_margin_does_not_inflate_size():
+    """A bowed printed ruling dipping into core_top must not inflate 1.0x writing to 1.4x+."""
+    crop = np.zeros((300, 700), dtype=np.uint8)
+    crop[60:62, :] = 255  # bowed upper ruling inside core_top (midline_local - 45 = 55)
+    crop[100:102, :] = 255  # midline
+    crop[200:202, :] = 255  # baseline
+    for x in range(20, 680, 45):
+        crop[102:199, x : x + 6] = 255
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=(50, 200, 700, 300),
+        midline_y=300,
+        baseline_y=400,
+        unit_height=100.0,
+        ink_is_light=True,
+    )
+    assert 0.90 <= ratio <= 1.12
+
+
+def test_size_ratio_drifted_word_does_not_collapse_to_clipped_sliver():
+    """A normal-sized word drifting above the core band must not collapse to a tiny sliver ratio."""
+    # midline_y=300, baseline_y=400 (unit=100), core_top = 300 - 45 = 255.
+    # Word bbox is y=175..265 (90px tall = 0.90x), so only bottom 10px enters core_top=255.
+    crop = np.zeros((90, 200), dtype=np.uint8)
+    crop[0:90, 20:180] = 255
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=(50, 175, 200, 90),
+        midline_y=300,
+        baseline_y=400,
+        unit_height=100.0,
+        ink_is_light=True,
+    )
+    assert 0.80 <= ratio <= 1.05

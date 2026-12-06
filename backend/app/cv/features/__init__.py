@@ -8,7 +8,7 @@ import numpy as np
 from app.cv.features.baseline import measure_word_baseline
 from app.cv.features.size import compute_size_ratio
 from app.cv.features.slant import SLANT_METHOD, analyze_word_slant
-from app.cv.features.spacing import calc_stats, compute_spacing_metrics
+from app.cv.features.spacing import calc_stats, calc_weighted_stats, compute_spacing_metrics
 from app.cv.guide_lines import DeskewResult
 from app.cv.models import (
     AggregateMetrics,
@@ -43,6 +43,7 @@ def extract_features(
     """
     line_measurements: List[LineMeasurement] = []
     all_slants: List[float] = []
+    all_slant_weights: List[float] = []
     all_baseline_devs: List[float] = []
     all_size_ratios: List[float] = []
     all_slant_spreads: List[float] = []
@@ -67,6 +68,7 @@ def extract_features(
             total_words += 1
             if slant.angle_deg is not None:
                 all_slants.append(slant.angle_deg)
+                all_slant_weights.append(float(max(1, slant.segment_count)))
                 if slant.std_deg is not None:
                     all_slant_spreads.append(slant.std_deg)
 
@@ -76,6 +78,8 @@ def extract_features(
                 word_bbox=word.bbox,
                 baseline_y=line.baseline_y,
                 unit_height=unit_height,
+                midline_y=line.midline_y,
+                topline_y=line.topline_y,
             )
             all_baseline_devs.append(base_dev)
 
@@ -128,7 +132,7 @@ def extract_features(
     minimum_slant_words = max(min(2, total_words), math.ceil(total_words * 0.25))
     slant_summary = MetricSummary(None, None)
     if len(all_slants) >= minimum_slant_words:
-        slant_summary = calc_stats(all_slants)
+        slant_summary = calc_weighted_stats(all_slants, all_slant_weights)
     baseline_summary = calc_stats(all_baseline_devs)
     size_summary = calc_stats(all_size_ratios)
 

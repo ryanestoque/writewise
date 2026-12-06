@@ -422,6 +422,57 @@ class TestCalibratedScoreProvider:
         res_under = provider.compute_scores(sample_aggregate, ml_result=-10.0)
         assert res_under.letter_formation_score == 0.0
 
+    def test_extreme_cv_deviations_decay_into_needs_improvement_without_hitting_zero(self):
+        """Extreme CV outliers must stay in Needs Improvement [5, 25) and never collapse to 0.0."""
+        provider = CalibratedScoreProvider()
+        extreme = AggregateMetrics(
+            slant=MetricSummary(mean=-35.0, std=25.0),
+            word_spacing=MetricSummary(mean=0.20, std=1.50),
+            letter_spacing=MetricSummary(mean=None, std=None),
+            baseline_deviation=MetricSummary(mean=0.80, std=0.45),
+            size_consistency=MetricSummary(mean=0.10, std=0.60),
+        )
+        scores = provider.compute_scores(extreme, ml_result=40.0)
+
+        for val in (
+            scores.slant_score,
+            scores.spacing_score,
+            scores.baseline_alignment_score,
+            scores.size_consistency_score,
+        ):
+            assert val is not None
+            assert 5.0 <= val < 25.0
+
+    def test_cv_tail_remains_strictly_monotonic_below_needs_improvement(self):
+        """Worse measurements must still score strictly lower inside the Needs Improvement tail."""
+        provider = CalibratedScoreProvider()
+        bad = AggregateMetrics(
+            slant=MetricSummary(mean=-25.0, std=5.0),
+            word_spacing=MetricSummary(mean=0.60, std=0.30),
+            letter_spacing=MetricSummary(mean=None, std=None),
+            baseline_deviation=MetricSummary(mean=0.40, std=0.10),
+            size_consistency=MetricSummary(mean=0.15, std=0.10),
+        )
+        worse = AggregateMetrics(
+            slant=MetricSummary(mean=-40.0, std=15.0),
+            word_spacing=MetricSummary(mean=0.10, std=1.20),
+            letter_spacing=MetricSummary(mean=None, std=None),
+            baseline_deviation=MetricSummary(mean=0.90, std=0.40),
+            size_consistency=MetricSummary(mean=0.05, std=0.50),
+        )
+        bad_scores = provider.compute_scores(bad, ml_result=50.0)
+        worse_scores = provider.compute_scores(worse, ml_result=50.0)
+
+        assert bad_scores.slant_score > worse_scores.slant_score >= 5.0
+        assert bad_scores.spacing_score > worse_scores.spacing_score >= 5.0
+        assert bad_scores.baseline_alignment_score > worse_scores.baseline_alignment_score >= 5.0
+        assert bad_scores.size_consistency_score > worse_scores.size_consistency_score >= 5.0
+
+    def test_non_finite_letter_formation_uses_fallback_instead_of_zero(self, sample_aggregate):
+        provider = CalibratedScoreProvider()
+        res_nan = provider.compute_scores(sample_aggregate, ml_result=float("nan"))
+        assert res_nan.letter_formation_score == 65.0
+
     def test_accepts_dictionary_input(self):
         provider = CalibratedScoreProvider()
         raw_dict = {
