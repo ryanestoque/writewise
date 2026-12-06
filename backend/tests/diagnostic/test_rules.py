@@ -73,11 +73,29 @@ def test_evaluate_slant():
 def test_evaluate_letter_formation():
     sev, band, note = evaluate_letter_formation(75.0)
     assert sev == "normal"
+    assert band == "excellent"
+
+    sev, band, note = evaluate_letter_formation(74.9)
+    assert sev == "normal"
     assert band == "satisfactory"
 
-    sev, band, note = evaluate_letter_formation(45.0)
+    sev, band, note = evaluate_letter_formation(50.0)
+    assert sev == "normal"
+    assert band == "satisfactory"
+
+    sev, band, note = evaluate_letter_formation(49.9)
     assert sev == "needs_attention"
     assert band == "developing"
+    assert "\u2014" not in note
+
+    sev, band, note = evaluate_letter_formation(25.0)
+    assert sev == "needs_attention"
+    assert band == "developing"
+    assert "\u2014" not in note
+
+    sev, band, note = evaluate_letter_formation(24.9)
+    assert sev == "needs_attention"
+    assert band == "needs_improvement"
     assert "\u2014" not in note
 
     sev, band, note = evaluate_letter_formation(20.0)

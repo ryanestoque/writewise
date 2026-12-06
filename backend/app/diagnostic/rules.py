@@ -16,7 +16,9 @@ SLANT_STANDARD_MAX_DEG = 16.0
 SLANT_LINE_STDEV_MAX = 8.0
 SLANT_LINE_RANGE_MAX = 12.0
 SLANT_OUTLIER_TOLERANCE_DEG = 6.0
-FORMATION_SCORE_THRESHOLD = 62.5
+FORMATION_EXCELLENT_THRESHOLD = 75.0
+FORMATION_SCORE_THRESHOLD = 50.0
+FORMATION_DEVELOPING_THRESHOLD = 25.0
 
 
 def evaluate_baseline_drift(
@@ -104,11 +106,11 @@ def evaluate_letter_formation(score: float | None) -> tuple[Severity, str, str]:
         score = 65.0
 
     rounded = round(score, 1)
-    if score >= 85.0:
+    if score >= FORMATION_EXCELLENT_THRESHOLD:
         return "normal", "excellent", f"Excellent formation ({rounded}/100)"
-    if score >= 62.5:
+    if score >= FORMATION_SCORE_THRESHOLD:
         return "normal", "satisfactory", f"Satisfactory formation ({rounded}/100)"
-    if score >= 35.0:
+    if score >= FORMATION_DEVELOPING_THRESHOLD:
         return (
             "needs_attention",
             "developing",
