@@ -18,9 +18,22 @@ import {
   ResponsiveRichOverlayTitle,
 } from "@/components/shared/responsive-rich-overlay";
 import { Separator } from "@/components/ui/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { AssistiveNotice } from "@/components/shared/assistive-notice";
 import { ChevronsUpDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  RUBRIC_BANDS,
+  RUBRIC_CRITERIA,
+  RUBRIC_DESCRIPTORS,
+} from "@/lib/utils/scoring";
 
 interface RubricReferenceDialogProps {
   open: boolean;
@@ -105,7 +118,8 @@ const criteria: CriterionItem[] = [
     target: "Letters resting evenly on the baseline without floating or sagging",
     targetLabel: "Disciplined Baseline Grounding",
     parentTargetLabel: "Rests on the Bottom Line",
-    classroomStandard: "Letters resting flat on the bottom writing line without floating or dipping",
+    classroomStandard:
+      "Letters maintaining a stable relationship to the bottom writing line without floating or dipping",
     description:
       "Evaluates vertical placement of letters along the bottom writing guideline.",
     parentDescription:
@@ -551,6 +565,85 @@ export function RubricReferenceDialog({
                 ))}
               </div>
             </section>
+
+            {!isParent && (
+              <>
+                <Separator />
+
+                {/* Section 3: Expert-Validated 5x4 Analytic Rubric Matrix */}
+                <section aria-labelledby="analytic-matrix-heading" className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3
+                      id="analytic-matrix-heading"
+                      className="text-sm font-heading font-semibold text-foreground"
+                    >
+                      Analytic Rubric Descriptors
+                    </h3>
+                  </div>
+
+                  <div className="rounded-xl border border-border/70 bg-card overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <Table className="min-w-[680px] text-xs">
+                        <TableHeader className="bg-muted/40">
+                          <TableRow>
+                            <TableHead className="w-[132px] font-semibold text-foreground align-top py-2.5 px-3">
+                              Criterion
+                            </TableHead>
+                            {RUBRIC_BANDS.map((band) => {
+                              const rangeLabel =
+                                band.band === "needs_improvement"
+                                  ? "< 25%"
+                                  : band.band === "developing"
+                                    ? "25% – 49%"
+                                    : band.band === "satisfactory"
+                                      ? "50% – 74%"
+                                      : "75% – 100%";
+
+                              return (
+                                <TableHead
+                                  key={band.band}
+                                  className="font-semibold text-foreground align-top py-2.5 px-3"
+                                >
+                                  <span className="flex items-center gap-1.5">
+                                    <span
+                                      className={cn("size-2 rounded-full shrink-0", band.dotColor)}
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      {band.points} - {band.label}
+                                    </span>
+                                  </span>
+                                  <span className="block text-[11px] font-normal text-muted-foreground mt-0.5">
+                                    ({rangeLabel})
+                                  </span>
+                                </TableHead>
+                              );
+                            })}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {RUBRIC_CRITERIA.map((criterion) => (
+                            <TableRow key={criterion.criterionKey} className="hover:bg-muted/20">
+                              <TableCell className="font-semibold text-foreground align-top py-2.5 px-3 whitespace-normal">
+                                {criterion.shortName}
+                              </TableCell>
+                              {RUBRIC_BANDS.map((band) => (
+                                <TableCell
+                                  key={band.band}
+                                  className="text-muted-foreground leading-relaxed align-top py-2.5 px-3 whitespace-normal"
+                                >
+                                  {RUBRIC_DESCRIPTORS[criterion.criterionKey][band.band]}
+                                </TableCell>
+                              ))}
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
 
             <Separator />
 

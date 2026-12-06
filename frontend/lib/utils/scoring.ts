@@ -227,6 +227,62 @@ export const RUBRIC_CRITERIA: Array<{
     },
   ];
 
+export const RUBRIC_DESCRIPTORS: Record<
+  "letter_formation" | "size_consistency" | "spacing" | "slant" | "baseline_alignment",
+  Record<ScoreBand, string>
+> = {
+  letter_formation: {
+    needs_improvement:
+      "Shapes or joins are frequently unclear, incomplete, or distorted, making words hard to read.",
+    developing:
+      "Forms are mostly recognizable, but repeated shape, closure, or join issues reduce clarity.",
+    satisfactory:
+      "Shapes and joins are mostly clear, with minor defects that do not obscure words.",
+    excellent:
+      "Forms and joins are consistently clear, controlled, and precise with minimal defects.",
+  },
+  size_consistency: {
+    needs_improvement:
+      "Letter heights vary greatly, making proportions difficult to distinguish.",
+    developing:
+      "Inconsistencies in height and proportions are visible, but height groups are identifiable.",
+    satisfactory:
+      "Letter heights and proportions are mostly consistent, with minor deviations.",
+    excellent:
+      "Body heights and proportions remain consistently accurate across the page.",
+  },
+  spacing: {
+    needs_improvement:
+      "Frequent crowding or large gaps obscure word boundaries and disrupt flow.",
+    developing:
+      "Word boundaries are identifiable, but uneven spacing or crowding interrupts flow.",
+    satisfactory:
+      "Spacing between words and letters is mostly regular, with occasional uneven gaps.",
+    excellent:
+      "Word boundaries and spacing remain consistently clear and regular throughout.",
+  },
+  slant: {
+    needs_improvement:
+      "Strokes change direction frequently, resulting in conflicting orientations.",
+    developing:
+      "A general slant is visible, but shifting stroke directions disrupt parallelism.",
+    satisfactory:
+      "Strokes mostly share a coherent inclination, with minor local variations.",
+    excellent:
+      "Strokes maintain a uniform slant and parallel orientation across all lines.",
+  },
+  baseline_alignment: {
+    needs_improvement:
+      "Letters repeatedly float, sink, or drift substantially from the baseline.",
+    developing:
+      "Noticeable baseline drift occurs, though text generally follows the line.",
+    satisfactory:
+      "Letters rest mostly on the baseline, with only minor local deviations.",
+    excellent:
+      "Letters consistently maintain a stable relationship to the baseline throughout.",
+  },
+};
+
 export const DIAGNOSTIC_NOTES: Record<
   "letter_formation" | "size_consistency" | "spacing" | "slant" | "baseline_alignment",
   Record<ScoreBand, string>

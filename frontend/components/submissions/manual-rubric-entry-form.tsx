@@ -60,6 +60,7 @@ import {
   CV_BENCHMARK_RANGES,
   RUBRIC_BANDS,
   RUBRIC_CRITERIA,
+  RUBRIC_DESCRIPTORS,
   getBandFromScore,
   getBandMeta,
 } from "@/lib/utils/scoring";
@@ -1173,6 +1174,15 @@ export function ManualRubricEntryForm({
                     )}
                   </ToggleGroup>
 
+                  {selectedBand && selectedBand !== "not_applicable" && (
+                    <p className="text-xs text-muted-foreground leading-relaxed rounded-lg bg-card/80 border border-border/60 px-2.5 py-2">
+                      <span className="font-semibold text-foreground">
+                        {RUBRIC_BANDS.find((b) => b.band === selectedBand)?.label}:{" "}
+                      </span>
+                      {RUBRIC_DESCRIPTORS[currentCriterion.criterionKey][selectedBand]}
+                    </p>
+                  )}
+
                   <Separator />
 
                   {/* Stepper Navigation: Previous / Next Criterion */}
@@ -1380,6 +1390,15 @@ export function ManualRubricEntryForm({
                       </ToggleGroupItem>
                     )}
                   </ToggleGroup>
+
+                  {selectedBand && selectedBand !== "not_applicable" && (
+                    <p className="text-xs text-muted-foreground leading-relaxed rounded-lg bg-card/80 border border-border/60 px-2.5 py-2">
+                      <span className="font-semibold text-foreground">
+                        {RUBRIC_BANDS.find((b) => b.band === selectedBand)?.label}:{" "}
+                      </span>
+                      {RUBRIC_DESCRIPTORS[criterion.criterionKey][selectedBand]}
+                    </p>
+                  )}
                 </FieldSet>
               );
             })}
