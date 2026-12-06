@@ -79,11 +79,16 @@ export function CriterionFeedbackRow({
   const headerContent = (
     <>
       <span className="min-w-0 flex-1 text-left block">
-        <span className="block text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+        <span
+          className={cn(
+            "block text-sm font-semibold text-foreground group-hover:text-primary transition-colors",
+            isActive && "text-primary"
+          )}
+        >
           {displayLabel}
         </span>
         {hasSubtitle && (
-          <span className="mt-0.5 flex items-center gap-x-2 gap-y-1 flex-wrap">
+          <span className="mt-1 flex items-center gap-x-2 gap-y-1 flex-wrap">
             {highlightBadge === "top_strength" && (
               <span className="text-xs font-medium text-band-4-text">
                 Top strength
@@ -94,6 +99,11 @@ export function CriterionFeedbackRow({
                 Practice focus
               </span>
             )}
+            {highlightBadge && subtitleMeta && (
+              <span className="text-xs text-muted-foreground/60" aria-hidden="true">
+                ·
+              </span>
+            )}
             {subtitleMeta}
           </span>
         )}
@@ -102,7 +112,7 @@ export function CriterionFeedbackRow({
       <span className="shrink-0 flex items-center gap-2">
         <BandBadge band={band} score={score} notApplicable={isNotApplicable} size="sm" showDot />
         {score != null && (
-          <span className="text-xs font-semibold font-sans tabular-nums text-muted-foreground min-w-[2.25rem] text-right">
+          <span className="text-xs font-semibold font-sans tabular-nums text-muted-foreground min-w-9 text-right">
             {Math.round(score)}%
           </span>
         )}
@@ -110,7 +120,8 @@ export function CriterionFeedbackRow({
           <ChevronDown
             className={cn(
               "size-4 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
-              (isActive || isExpanded) && "rotate-180 text-foreground"
+              (isActive || isExpanded) && "text-foreground",
+              isExpanded && "rotate-180"
             )}
             aria-hidden="true"
           />
@@ -138,27 +149,15 @@ export function CriterionFeedbackRow({
   );
 
   const detailsBody = (
-    <>
-      {notApplicableNote && (
-        <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed">
-          {notApplicableNote}
-        </p>
-      )}
-
-      {diagnosticNote && (
-        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-          {diagnosticNote}
-        </p>
-      )}
-
-      {homePracticeTip && (
-        <p className="text-xs sm:text-sm text-foreground leading-relaxed">
-          <strong className="font-semibold text-primary">{tipLabel}</strong>{" "}
-          {homePracticeTip}
-        </p>
-      )}
-    </>
+    <CriterionDiagnosticDetails
+      notApplicableNote={notApplicableNote}
+      diagnosticNote={diagnosticNote}
+      homePracticeTip={homePracticeTip}
+      tipLabel={tipLabel}
+    />
   );
+
+  const isHighlighted = isActive || isExpanded;
 
   if (onInspect) {
     return (
@@ -167,7 +166,7 @@ export function CriterionFeedbackRow({
         onOpenChange={() => onInspect()}
         className={cn(
           "transition-colors",
-          isActive && "bg-secondary/60"
+          isHighlighted && "bg-secondary/35"
         )}
       >
         <CollapsibleTrigger
@@ -175,7 +174,7 @@ export function CriterionFeedbackRow({
             <Button
               type="button"
               variant="ghost"
-              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal hover:bg-muted/30 min-h-11 md:min-h-10"
+              className="group h-auto w-full justify-between gap-3 rounded-none px-4 py-3 font-normal hover:bg-muted/35 active:not-aria-[haspopup]:translate-y-0 focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 aria-expanded:bg-transparent aria-expanded:hover:bg-muted/35 aria-expanded:text-foreground min-h-11 md:min-h-10"
             />
           }
         >
@@ -185,7 +184,7 @@ export function CriterionFeedbackRow({
         {hasDetails && (
           <CollapsibleContent
             id={`diagnostic-note-${criterionKey}`}
-            className="flex flex-col gap-2 px-4 pb-3.5 pt-0.5"
+            className="px-4 pt-1 pb-4"
           >
             {detailsBody}
           </CollapsibleContent>
@@ -198,7 +197,7 @@ export function CriterionFeedbackRow({
     <div
       className={cn(
         "transition-colors",
-        isActive && "bg-secondary/60"
+        isHighlighted && "bg-secondary/35"
       )}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -208,9 +207,66 @@ export function CriterionFeedbackRow({
       {isExpanded && (
         <div
           id={`diagnostic-note-${criterionKey}`}
-          className="flex flex-col gap-2 px-4 pb-3.5 pt-0.5"
+          className="px-4 pt-1 pb-4"
         >
           {detailsBody}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface CriterionDiagnosticDetailsProps {
+  notApplicableNote?: string | null;
+  diagnosticNote?: string | null;
+  homePracticeTip?: string | null;
+  tipLabel?: string;
+  className?: string;
+}
+
+/**
+ * Structured diagnostic breakdown body pairing observation context
+ * with a distinct inset well for the actionable writing tip.
+ */
+export function CriterionDiagnosticDetails({
+  notApplicableNote,
+  diagnosticNote,
+  homePracticeTip,
+  tipLabel = "Writing tip:",
+  className,
+}: CriterionDiagnosticDetailsProps) {
+  const cleanTipLabel = tipLabel.replace(/:\s*$/, "");
+  const hasContext = Boolean(notApplicableNote || diagnosticNote);
+
+  if (!hasContext && !homePracticeTip) {
+    return null;
+  }
+
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      {hasContext && (
+        <div className="flex flex-col gap-2 max-w-[65ch]">
+          {notApplicableNote && (
+            <p className="text-xs sm:text-sm font-medium text-foreground/80 leading-relaxed">
+              {notApplicableNote}
+            </p>
+          )}
+          {diagnosticNote && (
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+              {diagnosticNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      {homePracticeTip && (
+        <div className="flex flex-col gap-1 rounded-lg border border-primary/15 bg-card/90 p-3">
+          <span className="text-xs font-semibold text-primary leading-snug">
+            {cleanTipLabel}
+          </span>
+          <p className="text-xs sm:text-sm text-foreground leading-relaxed max-w-[65ch]">
+            {homePracticeTip}
+          </p>
         </div>
       )}
     </div>

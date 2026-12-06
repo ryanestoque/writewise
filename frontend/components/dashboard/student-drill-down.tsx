@@ -71,6 +71,7 @@ import {
 import { getWritingTipLabel, resolveWritingTip } from "@/lib/utils/writing-tips";
 import { BandBadge } from "@/components/shared/band-badge";
 import { BandPositionBar } from "@/components/shared/band-position-bar";
+import { CriterionDiagnosticDetails } from "@/components/shared/criterion-feedback-row";
 
 const CriterionTrendChart = dynamic(
   () => import("./criterion-trend-chart").then((m) => m.CriterionTrendChart),
@@ -613,7 +614,7 @@ export function StudentDrillDownDrawer({
                     </Button>
                     {latestSubmission && (
                       <>
-                        <span className="text-muted-foreground" aria-hidden="true">•</span>
+                        <span className="text-muted-foreground/60" aria-hidden="true">·</span>
                         <span className="text-xs font-medium text-muted-foreground tabular-nums">
                           {new Date(latestSubmission.submissionDate).toLocaleDateString("en-US", {
                             month: "short",
@@ -672,11 +673,11 @@ export function StudentDrillDownDrawer({
                             (band ? DIAGNOSTIC_NOTES[criterion.criterionKey]?.[band] : null);
 
                     return (
-                      <AccordionItem value={criterion.key} key={criterion.key} className="border-0 hover:bg-muted/15 transition-colors">
-                        <AccordionTrigger className="min-w-0 w-full hover:no-underline px-4 py-3 items-center gap-3">
+                      <AccordionItem value={criterion.key} key={criterion.key} className="border-0 data-open:bg-secondary/35 transition-colors">
+                        <AccordionTrigger className="min-w-0 w-full hover:no-underline hover:bg-muted/35 px-4 py-3 items-center gap-3 min-h-11 md:min-h-10">
                           <div className="flex items-center justify-between gap-3 flex-1 min-w-0">
                             <div className="flex flex-col items-start gap-1.5 min-w-0">
-                              <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate max-w-full">
+                              <span className="text-sm font-semibold text-foreground group-hover/accordion-trigger:text-primary group-aria-expanded/accordion-trigger:text-primary transition-colors truncate max-w-full">
                                 {criterion.shortName}
                               </span>
                               {(isCriterionNA || score !== null || band !== null) && (
@@ -692,11 +693,6 @@ export function StudentDrillDownDrawer({
                             </div>
                             {(isCriterionNA || score !== null || band !== null) && (
                               <div className="flex items-center gap-2 shrink-0">
-                                {!isCriterionNA && score !== null && (
-                                  <span className="font-sans text-xs font-bold tabular-nums text-foreground">
-                                    {score.toFixed(1)}%
-                                  </span>
-                                )}
                                 <BandBadge
                                   score={isCriterionNA ? null : score}
                                   band={isCriterionNA ? null : band}
@@ -705,26 +701,23 @@ export function StudentDrillDownDrawer({
                                   showDot
                                   className="hidden sm:inline-flex"
                                 />
+                                {!isCriterionNA && score !== null && (
+                                  <span className="font-sans text-xs font-semibold tabular-nums text-muted-foreground min-w-11 text-right">
+                                    {score.toFixed(1)}%
+                                  </span>
+                                )}
                               </div>
                             )}
                           </div>
                         </AccordionTrigger>
 
-                        <AccordionContent className="px-4 pb-4 flex flex-col gap-3 border-0">
+                        <AccordionContent className="pt-1 pb-4 flex flex-col gap-3 border-0 [&_p:not(:last-child)]:mb-0">
                           <BandPositionBar score={isCriterionNA ? null : score} showLabel={false} height="sm" />
-                          {diagnosticNote && (
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                              {diagnosticNote}
-                            </p>
-                          )}
-                          {resolvedTip && (
-                            <p className="text-xs text-foreground leading-relaxed">
-                              <strong className="font-semibold text-primary">
-                                {getWritingTipLabel(resolvedTip.tone)}
-                              </strong>{" "}
-                              {resolvedTip.tip}
-                            </p>
-                          )}
+                          <CriterionDiagnosticDetails
+                            diagnosticNote={diagnosticNote}
+                            homePracticeTip={resolvedTip?.tip ?? null}
+                            tipLabel={resolvedTip ? getWritingTipLabel(resolvedTip.tone) : "Writing tip:"}
+                          />
                         </AccordionContent>
                       </AccordionItem>
                     );
