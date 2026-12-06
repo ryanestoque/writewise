@@ -20,7 +20,7 @@ Teachers can override points, assign a draft zero without an upload, excuse work
 
 ## 1. Problem Statement & Vision
 
-Cursive handwriting assessment in basic education is manual, time-consuming, and subjective — teachers evaluate letter formation, spacing, slant, baseline alignment, and size consistency by eye, across dozens of students, with no consistent standard. Parents, meanwhile, often lack the reference knowledge to judge whether their child's handwriting is on track, especially post-pandemic where cursive instruction gaps widened.
+Cursive handwriting assessment in basic education is manual, time-consuming, and subjective — teachers evaluate letter formation, spacing, slant uniformity, baseline alignment, and size consistency by eye, across dozens of students, with no consistent standard. Parents, meanwhile, often lack the reference knowledge to judge whether their child's handwriting is on track, especially post-pandemic where cursive instruction gaps widened.
 
 WriteWise is a web-based system that uses computer vision (OpenCV) and a fine-tuned CNN to automatically assess uploaded cursive handwriting activity sheets against five measurable criteria, generate explainable diagnostic feedback, and track a student's handwriting development over time — giving teachers an objective, faster grading tool and giving parents visibility into their child's progress.
 
@@ -30,7 +30,7 @@ Standard OCR is not a substitute: OCR transcribes text and discards the physical
 
 ## 2. Goals
 
-1. Automatically assess uploaded cursive handwriting using five criteria: **letter formation, size consistency, spacing, slant, and baseline alignment**.
+1. Automatically assess uploaded cursive handwriting using five criteria: **letter formation, size consistency, spacing, slant uniformity, and baseline alignment**.
 2. Provide explainable, criterion-based diagnostic feedback and a progress monitoring dashboard.
 3. Statistically validate system-generated scores against manual teacher scores (Spearman's Rho).
 4. Evaluate the fine-tuned CNN model (Accuracy, Precision, Recall, F1-Score).
@@ -59,7 +59,7 @@ There is no separate admin role for the pilot — the teacher setting up the cla
 - Photo upload of a full worksheet per activity (not per-letter)
 - Image preprocessing: grayscale conversion, noise removal, thresholding, segmentation, deskewing
 - CNN-based letter formation analysis (fine-tuned on the CCC/C-Cube cursive character dataset)
-- OpenCV-based feature extraction: spacing, slant, baseline alignment, size consistency
+- OpenCV-based feature extraction: spacing, slant uniformity, baseline alignment, size consistency
 - Diagnostic engine generating criterion scores and feedback
 - Progress monitoring dashboard (role-specific views, see §7)
 - Teacher portal and Parent portal (web-based, mobile-responsive — accessed via phone browser for photo capture/upload, not a native app)

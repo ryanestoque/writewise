@@ -72,7 +72,7 @@ const CRITERIA_METRICS: Array<{
   { key: "letterFormation", label: "Letter Formation" },
   { key: "sizeConsistency", label: "Size Consistency" },
   { key: "spacing", label: "Spacing" },
-  { key: "slant", label: "Slant Consistency" },
+  { key: "slant", label: "Slant Uniformity" },
   { key: "baselineAlignment", label: "Baseline Alignment" },
 ];
 
@@ -510,7 +510,7 @@ export const ActivityDetailHero = memo(function ActivityDetailHero({
                   ) : null}
                   <PopoverDescription className="sr-only">
                     Aggregated class diagnostic scores across Letter Formation, Size Consistency,
-                    Spacing, Slant, and Baseline Alignment.
+                    Spacing, Slant Uniformity, and Baseline Alignment.
                   </PopoverDescription>
                 </PopoverHeader>
 

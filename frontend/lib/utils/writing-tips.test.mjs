@@ -495,6 +495,7 @@ test("resists NaN, undefined, malformed overlay, and resolves labels cleanly", (
   assert.ok(safe);
   assert.doesNotMatch(safe.tip, /NaN|undefined/);
 
+  assert.equal(resolveCriterionKeyFromLabel("Slant Uniformity"), "slant");
   assert.equal(resolveCriterionKeyFromLabel("Slant Angle"), "slant");
   assert.equal(resolveCriterionKeyFromLabel("Slant"), "slant");
   assert.equal(resolveCriterionKeyFromLabel("Letter Formation"), "letter_formation");

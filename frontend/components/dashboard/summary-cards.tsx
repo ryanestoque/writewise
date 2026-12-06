@@ -33,7 +33,7 @@ const CRITERIA_CARDS: CriterionCardItem[] = [
   { key: "letter_formation", title: "Letter Formation" },
   { key: "size_consistency", title: "Size Consistency" },
   { key: "spacing", title: "Spacing" },
-  { key: "slant", title: "Slant Angle" },
+  { key: "slant", title: "Slant Uniformity" },
   { key: "baseline_alignment", title: "Baseline" },
 ];
 

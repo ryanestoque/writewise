@@ -220,7 +220,7 @@ A **horizontal band-position indicator**: a bar spanning the four bands (Needs I
 
 ### 7.6 Criterion Breakdown Panel
 
-A vertical stacked list — one row per criterion (Letter Formation, Spacing, Slant, Baseline Alignment, Size Consistency), each showing a small band-position indicator (§7.5, scaled down) plus the one-line diagnostic note (§8.2). No accordion — the diagnostic note is the content parents and teachers are actually here to read, so it shouldn't require an extra tap to reveal.
+A vertical stacked list — one row per criterion (Letter Formation, Spacing, Slant Uniformity, Baseline Alignment, Size Consistency), each showing a small band-position indicator (§7.5, scaled down) plus the one-line diagnostic note (§8.2). No accordion — the diagnostic note is the content parents and teachers are actually here to read, so it shouldn't require an extra tap to reveal.
 
 ### 7.7 Trend Charts
 
@@ -246,7 +246,7 @@ Provides safe, role-scoped removal of mistaken, illegible, or duplicate submissi
 
 ### 7.11 Unified Scoring Rubric Reference
 
-A shared interactive modal (`frontend/components/rubric-reference-dialog.tsx`) accessible from both the teacher sidebar and parent portal navigation. Outlines the 5 diagnostic penmanship criteria (Letter Formation, Line Straightness, Word Spacing, Letter Slant, Size Proportion) and their corresponding developmental rubric bands (Needs Attention, Developing, Competent, Exemplary) with concrete descriptors. Unifying this reference eliminates duplicate modal implementations between teacher and parent experiences.
+A shared interactive modal (`frontend/components/rubric-reference-dialog.tsx`) accessible from both the teacher sidebar and parent portal navigation. Outlines the 5 diagnostic penmanship criteria (Letter Formation, Size Consistency, Spacing, Slant Uniformity, Baseline Alignment) and their corresponding developmental rubric bands (Needs Attention, Developing, Competent, Exemplary) with concrete descriptors. Unifying this reference eliminates duplicate modal implementations between teacher and parent experiences.
 
 ### 7.12 Animated Cursive Stroke Canvas
 

@@ -1,7 +1,7 @@
 # Results and Discussions — Section 1 Flow
 
 **Working Title:** *Developed Computer Vision and CNN-Based Cursive Handwriting Assessment System*  
-**Aligned Objective:** Objective 1 — *To develop a Computer Vision and CNN-based system capable of automatically assessing uploaded cursive handwriting activity sheets using the criteria of letter formation, size consistency, spacing, slant, and baseline alignment.* ([objectives-of-the-study.md](objectives-of-the-study.md))
+**Aligned Objective:** Objective 1 — *To develop a Computer Vision and CNN-based system capable of automatically assessing uploaded cursive handwriting activity sheets using the criteria of letter formation, size consistency, spacing, slant uniformity, and baseline alignment.* ([objectives-of-the-study.md](objectives-of-the-study.md))
 
 ---
 
@@ -36,7 +36,7 @@
   - **Four OpenCV Geometric Criteria:**
     1. **Size Consistency:** lowercase body height ratio relative to the canonical midline-to-baseline unit height.
     2. **Spacing:** inter-word gap ratio (primary) and inter-letter gap ratio (secondary) normalized to unit height.
-    3. **Slant:** stroke stem orientation angle (`lsd_stems_v2`) and inter-word slant consistency.
+    3. **Slant Uniformity:** stroke stem orientation angle (`lsd_stems_v2`) and inter-word slant consistency.
     4. **Baseline Alignment:** vertical deviation of word baselines relative to the printed baseline.
   - **Fifth Criterion (CNN):**
     5. **Letter Formation:** each padded `96×96` grayscale word crop is passed through the MobileNetV2 Stage 1 cursive backbone and Stage 2 regression head, then averaged across the submission.

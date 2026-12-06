@@ -80,7 +80,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          WriteWise supports review of letter formation, size consistency, spacing, slant, and
+          WriteWise supports review of letter formation, size consistency, spacing, slant uniformity, and
           baseline alignment. Some results may use teacher-entered scores while automated scoring is
           being calibrated. Photo quality, handwriting style, and model limitations can affect
           results.

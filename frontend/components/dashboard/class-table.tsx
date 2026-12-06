@@ -148,7 +148,7 @@ const COLUMNS: Array<{
   },
   {
     field: "slant",
-    label: "Slant Angle",
+    label: "Slant Uniformity",
     shortLabel: "Slant",
     isNumeric: true,
     description: "Forward slant consistency and parallel tilt",

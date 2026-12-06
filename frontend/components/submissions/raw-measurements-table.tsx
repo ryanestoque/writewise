@@ -323,7 +323,7 @@ export function RawMeasurementsTable({
         ],
       },
       {
-        name: "Slant Angle",
+        name: "Slant Uniformity",
         primaryValue:
           measurement?.slant_mean != null && !Number.isNaN(Number(measurement.slant_mean))
             ? `${Number(measurement.slant_mean).toFixed(1)}°${
@@ -452,7 +452,7 @@ export function RawMeasurementsTable({
           const secondaryNote =
             c.name === "Spacing" && measurement?.letter_spacing_mean != null
               ? `Letter gap: ${formatMetric(measurement.letter_spacing_mean, measurement.letter_spacing_std, "x")}`
-              : c.name === "Slant Angle" && c.subDetails?.[3]?.value && c.subDetails[3].value !== "Not recorded"
+              : c.name === "Slant Uniformity" && c.subDetails?.[3]?.value && c.subDetails[3].value !== "Not recorded"
                 ? `Within-word: ${c.subDetails[3].value}`
                 : null;
 

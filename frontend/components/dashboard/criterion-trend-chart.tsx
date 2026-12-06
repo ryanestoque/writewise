@@ -745,7 +745,7 @@ export function CriterionTrendChart({
                 <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Letter Formation</TableHead>
                 <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Size Consistency</TableHead>
                 <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Spacing</TableHead>
-                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Slant</TableHead>
+                <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Slant Uniformity</TableHead>
                 <TableHead scope="col" className="h-auto py-2.5 px-3 text-right text-muted-foreground font-semibold">Baseline Alignment</TableHead>
               </TableRow>
             </TableHeader>

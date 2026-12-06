@@ -137,7 +137,7 @@ export const SubmissionCard = memo(function SubmissionCard({
       { key: "formation", name: "Letter Formation", short: "Form", score: letterFormation },
       { key: "size", name: "Size Consistency", short: "Size", score: sizeConsistency },
       { key: "spacing", name: "Spacing", short: "Space", score: spacing },
-      { key: "slant", name: "Slant Consistency", short: "Slant", score: slant },
+      { key: "slant", name: "Slant Uniformity", short: "Slant", score: slant },
       { key: "baseline", name: "Baseline Alignment", short: "Base", score: baselineAlignment },
     ];
     const hasAny = items.some((item) => item.score != null);
@@ -480,7 +480,7 @@ export const SubmissionCard = memo(function SubmissionCard({
                       </p>
                     )}
                     <PopoverDescription className="sr-only">
-                      Diagnostic scores across Letter Formation, Size Consistency, Spacing, Slant Consistency, and Baseline Alignment for {studentName}.
+                      Diagnostic scores across Letter Formation, Size Consistency, Spacing, Slant Uniformity, and Baseline Alignment for {studentName}.
                     </PopoverDescription>
                   </PopoverHeader>
 

@@ -153,7 +153,7 @@ WriteWise specifically evaluates cursive penmanship. To prevent printed (manuscr
 
 All four criteria operate on the binarized (post-threshold) image, per word.
 
-### 6.1 Slant Angle
+### 6.1 Slant Uniformity
 1. Normalize each word crop to a **64px baseline-to-midline unit**, with known foreground polarity. Use smooth interpolation, pad the crop, and suppress known ruling rows while retaining crossing strokes. This representation is used only for slant; other criteria retain their existing inputs.
 2. Run OpenCV's Line Segment Detector and pair opposite edges (`>= 40%` of a guideline unit each) with similar directions (`<= 12°`), a narrow ink-filled gap (`<= 32%` of a unit), and at least **35% of a guideline unit** of shared vertical overlap. Each edge can support one centerline. Aligned centerlines split by a crossbar reconnect when ink bridges the short gap. Diagonal candidates above **25°** require **65%** of a unit, and those above **35°** require **85%**. This reduces the influence of short joins while allowing sustained steep stems up to **45°**.
 3. Report **lean** as the span-weighted mean of the centerline angles. Positive angles lean forward and negative angles lean backward. Also report the weighted within-word spread, which can be large even when opposing angles average to near zero.

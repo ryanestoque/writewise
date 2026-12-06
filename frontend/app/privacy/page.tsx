@@ -80,7 +80,7 @@ const sections: LegalSection[] = [
         <p>
           Where automated assessment is enabled, image processing measures handwriting features and
           a trained model supports letter-formation analysis. Results cover letter formation, size
-          consistency, spacing, slant, and baseline alignment. Teacher-entered scores may also be
+          consistency, spacing, slant uniformity, and baseline alignment. Teacher-entered scores may also be
           used while scoring is being calibrated. Results support teacher judgment and can be
           inaccurate; they are not a medical or learning-disability diagnosis.
         </p>

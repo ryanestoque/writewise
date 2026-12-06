@@ -421,7 +421,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
       { name: "Letter Formation", score: avgFormation, count: formationCount },
       { name: "Size Consistency", score: avgSize, count: sizeCount },
       { name: "Spacing", score: avgSpacing, count: spacingCount },
-      { name: "Slant Consistency", score: avgSlant, count: slantCount },
+      { name: "Slant Uniformity", score: avgSlant, count: slantCount },
       { name: "Baseline Alignment", score: avgBaseline, count: baselineCount },
     ].filter((c) => c.count > 0);
 

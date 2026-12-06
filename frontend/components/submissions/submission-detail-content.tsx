@@ -73,6 +73,7 @@ export const CRITERION_NAME_TO_FILTER: Record<string, CriterionFilter> = {
   "Size Consistency": "size_consistency",
   "Slant": "slant",
   "Slant Angle": "slant",
+  "Slant Uniformity": "slant",
   "Baseline Alignment": "baseline_alignment",
 };
 
@@ -81,7 +82,7 @@ export const CRITERION_FILTER_TO_NAME: Record<CriterionFilter, string | null> = 
   letter_formation: "Letter Formation",
   spacing: "Spacing",
   size_consistency: "Size Consistency",
-  slant: "Slant Angle",
+  slant: "Slant Uniformity",
   baseline_alignment: "Baseline Alignment",
 };
 
@@ -615,6 +616,9 @@ export function SubmissionDetailContent({
         ).length ?? 0,
       "Spacing":
         diagnosticOverlay.spacing?.annotations?.filter((a) => a.severity === "needs_attention")
+          .length ?? 0,
+      "Slant Uniformity":
+        diagnosticOverlay.slant?.annotations?.filter((a) => a.severity === "needs_attention")
           .length ?? 0,
       "Slant Angle":
         diagnosticOverlay.slant?.annotations?.filter((a) => a.severity === "needs_attention")

@@ -49,7 +49,7 @@ export const CRITERION_CONFIG: readonly ChartCriterionConfig[] = [
   },
   {
     key: "slant",
-    label: "Slant",
+    label: "Slant Uniformity",
     lightColor: "var(--band-1-text)",
     darkColor: "var(--band-1-text)",
     strokeWidth: 2,

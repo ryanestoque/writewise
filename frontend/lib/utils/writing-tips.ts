@@ -67,6 +67,7 @@ const LABEL_TO_CRITERION_KEY: Record<string, CriterionKey> = {
   "size consistency": "size_consistency",
   size_consistency: "size_consistency",
   spacing: "spacing",
+  "slant uniformity": "slant",
   "slant angle": "slant",
   slant: "slant",
   "baseline alignment": "baseline_alignment",

@@ -64,7 +64,7 @@ const criteria: CriterionItem[] = [
   },
   {
     id: "slant",
-    name: "Slant",
+    name: "Slant Uniformity",
     category: "Forward Lean",
     target: "Consistent, comfortable forward lean across all tall stems and joins",
     targetLabel: "Steady Forward Slant",

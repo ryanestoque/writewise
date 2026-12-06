@@ -89,7 +89,7 @@ export function ScoringGuidePopover() {
             <div className="mt-1 size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
             <div>
               <strong className="font-semibold text-foreground">
-                4. Slant Angle:
+                4. Slant Uniformity:
               </strong>{" "}
               <span className="text-muted-foreground">
                 Natural, consistent forward letter tilt across each word line.

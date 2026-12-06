@@ -37,7 +37,7 @@ const CRITERION_FULL_LABELS: Record<string, string> = {
   baseline_alignment: "Baseline Alignment",
   spacing: "Spacing",
   size_consistency: "Size Consistency",
-  slant: "Slant Angle",
+  slant: "Slant Uniformity",
   letter_formation: "Letter Formation",
 };
 

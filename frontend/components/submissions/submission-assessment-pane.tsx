@@ -161,7 +161,7 @@ export function SubmissionAssessmentPane({
       },
       {
         key: "slant",
-        name: "Slant Angle",
+        name: "Slant Uniformity",
         score: measurement?.slant_score,
         band: getBandFromScore(measurement?.slant_score),
       },
@@ -299,7 +299,9 @@ export function SubmissionAssessmentPane({
               {spacingNotApplicableReason}
             </p>
           )}
-          {(selectedCriterion === "Slant" || selectedCriterion === "Slant Angle") &&
+          {(selectedCriterion === "Slant" ||
+            selectedCriterion === "Slant Angle" ||
+            selectedCriterion === "Slant Uniformity") &&
             slantNotApplicableReason && (
               <p className="text-muted-foreground font-medium leading-relaxed">
                 {slantNotApplicableReason}
@@ -494,7 +496,7 @@ export function SubmissionAssessmentPane({
                             notApplicableNote={
                               c.name === "Spacing" && isCriterionNA
                                 ? spacingNotApplicableReason
-                                : c.name === "Slant Angle" && isCriterionNA
+                                : c.name === "Slant Uniformity" && isCriterionNA
                                   ? slantNotApplicableReason
                                   : null
                             }

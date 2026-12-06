@@ -142,7 +142,7 @@ Please rate each criterion across five core measurement dimensions:
 | 4. The criterion effectively captures erratic direction changes (mixed left and right slants). | [ ] | [ ] | [ ] | [ ] | [ ] |
 | 5. Diagnostic feedback on slant encourages consistent hand/paper positioning for students. | [ ] | [ ] | [ ] | [ ] | [ ] |
 
-**Evaluator Remarks / Suggestions for Slant Angle:**  
+**Evaluator Remarks / Suggestions for Slant Uniformity:**  
 `____________________________________________________________________________________________________`  
 `____________________________________________________________________________________________________`
 

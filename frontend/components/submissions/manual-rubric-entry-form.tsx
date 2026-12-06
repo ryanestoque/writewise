@@ -110,6 +110,11 @@ export const CRITERIA_GUIDE: Record<
       "Check even gaps between letters and about one letter width between words.",
     coachingTip:
       "Aim for a one-finger space between words to prevent crowding." },
+  "Slant Uniformity": {
+    rubricGoal:
+      "Check typical forward stem lean and consistency within and between words.",
+    coachingTip:
+      "Angling the paper slightly on the desk helps maintain a steady forward lean." },
   "Slant Angle": {
     rubricGoal:
       "Check typical forward stem lean and consistency within and between words.",

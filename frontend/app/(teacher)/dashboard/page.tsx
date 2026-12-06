@@ -194,7 +194,7 @@ export default function DashboardPage() {
       "Letter Formation (%)",
       "Size Consistency (%)",
       "Spacing Regularity (%)",
-      "Slant Angle (%)",
+      "Slant Uniformity (%)",
       "Baseline Alignment (%)",
       "Overall Composite (%)",
       "Status",

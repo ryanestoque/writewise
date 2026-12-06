@@ -29,7 +29,7 @@ export const EXAMPLE_CRITERIA = [
   },
   {
     id: "slant",
-    name: "Slant",
+    name: "Slant Uniformity",
     score: 86,
     observation: "The downstrokes lean in a consistent forward direction.",
     next: "Keep that steady lean across your next sentence.",
