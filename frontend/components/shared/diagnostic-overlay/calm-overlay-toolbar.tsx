@@ -4,7 +4,6 @@ import { useId, useMemo, useCallback, useEffect, useRef, useState, memo } from "
 import type { CriterionFilter, DiagnosticOverlayData, ActiveAnnotationHover } from "./types";
 import { getAttentionItems } from "./types";
 import { OVERLAY_COLORS } from "./constants";
-import { PARENT_CRITERIA_METADATA, type CriterionKey } from "@/lib/utils/scoring";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -18,20 +17,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { useKeyboardShortcutsEnabled } from "@/lib/utils/keyboard";
-import { ChevronLeft, ChevronRight, HelpCircle, X } from "lucide-react";
-
-const CRITERION_SHORT_LABELS: Record<CriterionKey, string> = {
-  letter_formation: "Formation",
-  size_consistency: "Size",
-  spacing: "Spacing",
-  slant: "Slant",
-  baseline_alignment: "Baseline",
-};
+import { ChevronLeft, ChevronRight, HelpCircle } from "lucide-react";
 
 export interface CalmOverlayToolbarProps {
   overlay: DiagnosticOverlayData | null | undefined;
   activeCriterion: CriterionFilter;
-  onChangeCriterion: (criterion: CriterionFilter) => void;
+  onChangeCriterion?: (criterion: CriterionFilter) => void;
   visible: boolean;
   onToggleVisible: (visible: boolean) => void;
   selectedAttentionId?: string | null;
@@ -50,7 +41,6 @@ export interface CalmOverlayToolbarProps {
 export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
   overlay,
   activeCriterion,
-  onChangeCriterion,
   visible,
   onToggleVisible,
   selectedAttentionId,
@@ -160,14 +150,6 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
 
   const marksNoun = "writing marks";
   const marksNounCap = "Writing marks";
-  const fullCriterionLabel =
-    activeCriterion !== "all"
-      ? PARENT_CRITERIA_METADATA[activeCriterion as CriterionKey]?.label ?? activeCriterion
-      : "";
-  const shortCriterionLabel =
-    activeCriterion !== "all"
-      ? CRITERION_SHORT_LABELS[activeCriterion as CriterionKey] ?? activeCriterion
-      : "";
 
   return (
     <div
@@ -178,7 +160,7 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
         {debouncedAnnouncement}
       </div>
 
-      {/* Left: Switch + Contextual Label / Filter Chip */}
+      {/* Left: Switch + Label */}
       <Field orientation="horizontal" className="w-auto min-w-0 shrink gap-1.5 sm:gap-2">
         <Switch
           id={switchId}
@@ -188,40 +170,13 @@ export const CalmOverlayToolbar = memo(function CalmOverlayToolbar({
           aria-label={`Toggle ${marksNoun} overlay`}
         />
 
-        {visible && activeCriterion !== "all" ? (
-          <div className="inline-flex items-center gap-1.5 min-w-0">
-            <span className="hidden sm:inline text-xs font-medium text-foreground shrink-0">
-              {marksNounCap}:
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                onChangeCriterion("all");
-                onSelectAttentionItem?.(null);
-              }}
-              className="h-auto min-h-11 md:min-h-8 rounded-md px-2.5 md:px-2 py-1 text-xs font-medium shrink min-w-0"
-              title="Filtering by this skill. Click to show all marks."
-            >
-              <span className="hidden sm:inline truncate max-w-[140px]">
-                {fullCriterionLabel}
-              </span>
-              <span className="sm:hidden font-medium">{shortCriterionLabel}</span>
-              <X data-icon="inline-end" className="opacity-70" aria-hidden="true" />
-              <span className="sr-only">Show all marks</span>
-            </Button>
-          </div>
-        ) : (
-          <FieldLabel
-            htmlFor={switchId}
-            className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-11 md:min-h-8 touch-manipulation shrink-0"
-          >
-            <span className="hidden sm:inline">Show {marksNoun}</span>
-            <span className="hidden min-[360px]:inline sm:hidden">{marksNounCap}</span>
-            <span className="min-[360px]:hidden">Marks</span>
-          </FieldLabel>
-        )}
+        <FieldLabel
+          htmlFor={switchId}
+          className="inline-flex items-center text-xs font-medium text-foreground cursor-pointer min-h-11 md:min-h-8 touch-manipulation shrink-0"
+        >
+          <span className="hidden min-[360px]:inline">{marksNounCap}</span>
+          <span className="min-[360px]:hidden">Marks</span>
+        </FieldLabel>
       </Field>
 
       {/* Right: Optional Focus Stepper + Paper lines toggle + Guide Popover */}
