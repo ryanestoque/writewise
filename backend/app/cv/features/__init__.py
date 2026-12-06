@@ -86,6 +86,7 @@ def extract_features(
                 midline_y=line.midline_y,
                 baseline_y=line.baseline_y,
                 unit_height=unit_height,
+                ink_is_light=True,
             )
             all_size_ratios.append(size_rat)
 

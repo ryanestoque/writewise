@@ -111,3 +111,74 @@ def test_size_ratio_detects_oversized_lowercase_bodies():
         unit_height=40.0,
     )
     assert ratio > 1.25
+
+
+def test_size_ratio_with_ruling_borders_does_not_invert_polarity():
+    """Wide THRESH_BINARY_INV word crops whose top and bottom borders touch printed rulings
+    must not invert polarity and report 1.71x when known ink polarity is supplied.
+    """
+    # unit_height = 100 (midline=300, baseline=400), wide 700x300 crop
+    crop = np.zeros((300, 700), dtype=np.uint8)
+    crop[0:2, :] = 255  # topline at top border
+    crop[100:102, :] = 255  # midline
+    crop[200:202, :] = 255  # baseline
+    crop[298:300, :] = 255  # next midline at bottom border
+    for x in range(20, 680, 45):
+        crop[102:199, x : x + 6] = 255
+
+    ratio = compute_size_ratio(
+        binary_crop=crop,
+        word_bbox=(50, 200, 700, 300),
+        midline_y=300,
+        baseline_y=400,
+        unit_height=100.0,
+        ink_is_light=True,
+    )
+    assert 0.90 <= ratio <= 1.10
+
+
+def test_extract_features_passes_known_ink_polarity_to_size_ratio():
+    """extract_features must pass ink_is_light=True to compute_size_ratio so wide crops
+    bordered by rulings do not invert polarity in the full pipeline.
+    """
+    from app.cv.features import extract_features
+    from app.cv.guide_lines import DeskewResult
+    from app.cv.segmentation import LineSegment, SegmentationResult, WordSegment
+
+    binary = np.zeros((600, 900), dtype=np.uint8)
+    crop = np.zeros((300, 700), dtype=np.uint8)
+    crop[0:2, :] = 255
+    crop[100:102, :] = 255
+    crop[200:202, :] = 255
+    crop[298:300, :] = 255
+    for x in range(20, 680, 45):
+        crop[102:199, x : x + 6] = 255
+    binary[200:500, 50:750] = crop
+
+    deskew = DeskewResult(
+        gray=255 - binary,
+        denoised=255 - binary,
+        binary=binary,
+        topline_y=[200],
+        midline_y=[300],
+        baseline_y=[400],
+    )
+    word = WordSegment(
+        word_index=0,
+        bbox=(50, 200, 700, 300),
+        gray_crop=255 - crop,
+        binary_crop=crop,
+    )
+    line = LineSegment(
+        line_index=0,
+        row_band=(150, 520),
+        topline_y=200,
+        midline_y=300,
+        baseline_y=400,
+        words=[word],
+    )
+    seg = SegmentationResult(lines=[line], total_word_count=1)
+
+    measurement = extract_features(seg, deskew)
+    measured_ratio = measurement.lines[0].words[0].size_ratio
+    assert 0.90 <= measured_ratio <= 1.10

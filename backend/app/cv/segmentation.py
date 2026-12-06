@@ -114,6 +114,7 @@ def validate_cursive_script(
     expected_words: Optional[int] = None,
     min_connectivity_threshold: float = 0.40,
     all_guideline_ys: Optional[Sequence[int]] = None,
+    deskew_binary: Optional[np.ndarray] = None,
 ) -> None:
     """Validate that handwriting exhibits continuous cursive stroke connectivity (CV_PIPELINE §5.4).
 
@@ -135,6 +136,9 @@ def validate_cursive_script(
     all_guideline_ys : Optional[Sequence[int]]
         All detected guideline Y-positions across the worksheet to prevent guidelines
         from neighboring lines or baseline fragments from creating false ligatures.
+    deskew_binary : Optional[np.ndarray]
+        Full deskewed binary image; when supplied, ruling erasure tracks curved
+        rulings across the full page width while preserving crossing cursive bridges.
 
     Raises
     ------
@@ -145,31 +149,65 @@ def validate_cursive_script(
     word_ratios: List[float] = []
 
     for line in lines:
+        if not line.words:
+            continue
+
         unit_h = max(1.0, float(line.baseline_y - line.midline_y))
         line_mask_half = max(3, int(0.05 * unit_h))
         # Words must be wide enough to contain multiple characters (>= 1.1x guideline height)
         min_word_w = int(1.1 * unit_h)
 
+        # Erase printed ruling lines across the full line width while preserving
+        # crossing/thick cursive ligature bridges so baseline joins are not severed.
+        line_cleaned: Optional[np.ndarray] = None
+        line_band_top = 0
+        if deskew_binary is not None:
+            pad_y = max(10, int(0.15 * unit_h))
+            band_y1 = max(0, min(w.bbox[1] for w in line.words) - pad_y)
+            band_y2 = min(
+                deskew_binary.shape[0],
+                max(w.bbox[1] + w.bbox[3] for w in line.words) + pad_y,
+            )
+            if band_y2 > band_y1:
+                line_guidelines = set((line.topline_y, line.midline_y, line.baseline_y))
+                if all_guideline_ys is not None:
+                    for gy in all_guideline_ys:
+                        if band_y1 - line_mask_half <= gy <= band_y2 + line_mask_half:
+                            line_guidelines.add(gy)
+                raw_band = (deskew_binary[band_y1:band_y2, :] > 0).astype(np.uint8) * 255
+                line_cleaned = _erase_ruling_strip_preserving_bridges(
+                    raw_band,
+                    band_top=band_y1,
+                    guidelines=sorted(line_guidelines),
+                    unit_height=unit_h,
+                )
+                line_band_top = band_y1
+
         for w in line.words:
             if w.bbox[2] < min_word_w:
                 continue
 
-            crop = w.binary_crop.copy()
-            ink = (crop > 0).astype(np.uint8)
-
-            # Suppress ruling lines to prevent them from acting as false ligatures
-            guidelines_to_mask = set((line.topline_y, line.midline_y, line.baseline_y))
-            if all_guideline_ys is not None:
-                for gy in all_guideline_ys:
-                    if w.bbox[1] - line_mask_half <= gy <= w.bbox[1] + w.bbox[3] + line_mask_half:
-                        guidelines_to_mask.add(gy)
-
-            for gy in guidelines_to_mask:
-                rel_y = gy - w.bbox[1]
-                y1 = max(0, rel_y - line_mask_half)
-                y2 = min(crop.shape[0], rel_y + line_mask_half + 1)
-                if y1 < crop.shape[0] and y2 > 0:
-                    ink[y1:y2, :] = 0
+            bx, by, bw, bh = w.bbox
+            if line_cleaned is not None:
+                cy1 = max(0, by - line_band_top)
+                cy2 = min(line_cleaned.shape[0], by + bh - line_band_top)
+                cx1 = max(0, bx)
+                cx2 = min(line_cleaned.shape[1], bx + bw)
+                ink = (line_cleaned[cy1:cy2, cx1:cx2] > 0).astype(np.uint8)
+            else:
+                crop_bin = (w.binary_crop > 0).astype(np.uint8) * 255
+                guidelines_to_mask = set((line.topline_y, line.midline_y, line.baseline_y))
+                if all_guideline_ys is not None:
+                    for gy in all_guideline_ys:
+                        if by - line_mask_half <= gy <= by + bh + line_mask_half:
+                            guidelines_to_mask.add(gy)
+                cleaned_crop = _erase_ruling_strip_preserving_bridges(
+                    crop_bin,
+                    band_top=by,
+                    guidelines=sorted(guidelines_to_mask),
+                    unit_height=unit_h,
+                )
+                ink = (cleaned_crop > 0).astype(np.uint8)
 
             n_cc, _, stats, _ = cv2.connectedComponentsWithStats(ink)
             if n_cc <= 1:
@@ -201,16 +239,9 @@ def validate_cursive_script(
         failing_count = sum(1 for r in word_ratios if r < min_connectivity_threshold)
         failing_fraction = failing_count / len(word_ratios)
 
-        if (
-            (len(word_ratios) == 1 and mean_ratio < 0.35)
-            or (
-                len(word_ratios) == 2
-                and (mean_ratio < min_connectivity_threshold or failing_fraction >= 0.50)
-            )
-            or (
-                len(word_ratios) >= 3
-                and (mean_ratio < min_connectivity_threshold or failing_fraction >= 0.70)
-            )
+        if (len(word_ratios) == 1 and mean_ratio < 0.35) or (
+            len(word_ratios) >= 2
+            and (mean_ratio < min_connectivity_threshold or failing_fraction >= 0.70)
         ):
             exp_words = expected_words if expected_words is not None else detected_words
             raise PostSegmentationRejection(
@@ -780,7 +811,7 @@ def _erase_ruling_strip_preserving_bridges(
             strip_col_h = np.sum(strip_ink, axis=0)
             nonzero_cols = strip_col_h[strip_col_h > 0]
             if len(nonzero_cols) > int(0.25 * sw):
-                ruling_h = int(np.median(nonzero_cols))
+                ruling_h = int(np.percentile(nonzero_cols, 20))
                 thick_bridge = strip_col_h >= max(7, ruling_h + 4)
                 bridge = bridge | thick_bridge
 
@@ -792,6 +823,55 @@ def _erase_ruling_strip_preserving_bridges(
         ey, ex = np.where(erase_mask)
         if ey.size > 0:
             out[strip_yy[ey, ex], cols[ex]] = 0
+
+        # If local tracking shifted away from nominal rel_y (e.g., onto a nearby
+        # ruling remnant), also clean bare thin ruling segments at nominal rel_y
+        # without disturbing any stroke that has ink above/below or thick ligatures.
+        flat_y = np.full(sw, rel_y, dtype=np.int32)
+        shifted = np.abs(local_y - flat_y) > line_half
+        if np.any(shifted):
+            flat_yy = flat_y[None, :] + strip_offs[:, None]
+            flat_valid = (flat_yy >= 0) & (flat_yy < sh)
+            flat_ink = np.where(
+                flat_valid, out[np.clip(flat_yy, 0, sh - 1), cols[None, :]] > 0, False
+            )
+            flat_col_h = np.sum(flat_ink, axis=0)
+            f_above_yy = flat_y[None, :] + above_offs[:, None]
+            f_above_valid = (f_above_yy >= 0) & (f_above_yy < sh)
+            f_below_yy = flat_y[None, :] + below_offs[:, None]
+            f_below_valid = (f_below_yy >= 0) & (f_below_yy < sh)
+            f_has_above = (
+                np.any(
+                    np.where(
+                        f_above_valid,
+                        out[np.clip(f_above_yy, 0, sh - 1), cols[None, :]] > 0,
+                        False,
+                    ),
+                    axis=0,
+                )
+                if np.any(f_above_valid)
+                else np.zeros(sw, dtype=bool)
+            )
+            f_has_below = (
+                np.any(
+                    np.where(
+                        f_below_valid,
+                        out[np.clip(f_below_yy, 0, sh - 1), cols[None, :]] > 0,
+                        False,
+                    ),
+                    axis=0,
+                )
+                if np.any(f_below_valid)
+                else np.zeros(sw, dtype=bool)
+            )
+            bare_ruling_cols = (
+                shifted & ~f_has_above & ~f_has_below & (flat_col_h <= max(4, line_half))
+            )
+            if np.any(bare_ruling_cols):
+                flat_erase = flat_valid & bare_ruling_cols[None, :]
+                fy, fx = np.where(flat_erase)
+                if fy.size > 0:
+                    out[flat_yy[fy, fx], cols[fx]] = 0
     return out
 
 
@@ -1654,6 +1734,7 @@ def segment_lines_and_words(
             detected_words=total_words,
             expected_words=expected_word_count,
             all_guideline_ys=all_guidelines,
+            deskew_binary=deskew.binary if deskew is not None else None,
         )
 
     return SegmentationResult(

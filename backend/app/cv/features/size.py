@@ -16,6 +16,8 @@ def compute_size_ratio(
     midline_y: int,
     baseline_y: int,
     unit_height: float,
+    *,
+    ink_is_light: bool | None = None,
 ) -> float:
     """Compute the normalized core size ratio for a word.
 
@@ -31,6 +33,8 @@ def compute_size_ratio(
         Y-coordinate of the baseline guideline.
     unit_height : float
         Baseline-to-midline pixel height.
+    ink_is_light : bool | None
+        Known foreground polarity, or None to infer it from the crop border.
 
     Returns
     -------
@@ -44,7 +48,10 @@ def compute_size_ratio(
         return round(float(min(bbox_h, norm_unit) / norm_unit), 2)
 
     # Identify ink pixels
-    ink_mask = get_ink_mask(binary_crop)
+    if ink_is_light is None:
+        ink_mask = get_ink_mask(binary_crop)
+    else:
+        ink_mask = binary_crop > 128 if ink_is_light else binary_crop < 128
     ink_ys, ink_xs = np.where(ink_mask)
 
     if len(ink_ys) == 0:

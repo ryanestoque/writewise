@@ -1203,3 +1203,80 @@ def test_curved_ruling_tracking_prevents_word_bridging_and_phantom_slivers():
     result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=False)
     assert result.total_word_count == 2
     assert len(result.lines[0].words) == 2
+
+
+def test_cursive_baseline_ligatures_not_severed_by_script_validation():
+    """Cursive words whose connecting ligatures sit along the baseline must pass script
+    validation rather than being severed into letter chunks by blind guideline masking.
+    """
+    import cv2
+    import numpy as np
+
+    from app.cv.guide_lines import DeskewResult
+
+    h, w = 700, 1400
+    top_y, mid_y, base_y = 180, 280, 380  # unit_height = 100
+    binary = np.zeros((h, w), dtype=np.uint8)
+
+    # Draw thin (2px) 3-line guidelines
+    for gy in (top_y, mid_y, base_y):
+        cv2.line(binary, (40, gy), (w - 40, gy), 255, thickness=2)
+
+    # Two cursive words where each letter stem reaches down to the baseline and
+    # the thick cursive ligature loops sit right across the baseline (base_y - 3 .. base_y + 3)
+    for wx1, wx2 in ((120, 520), (660, 1020)):
+        stems = list(range(wx1, wx2, 45))
+        for idx, sx in enumerate(stems):
+            # Downstroke from midline to slightly below baseline
+            cv2.line(binary, (sx + 6, mid_y + 10), (sx, base_y + 8), 255, thickness=6)
+            if idx + 1 < len(stems):
+                nx = stems[idx + 1]
+                # Baseline ligature curving across base_y (thicker than the 2px ruling)
+                cv2.line(binary, (sx, base_y), (nx, base_y - 2), 255, thickness=8)
+
+    gray = 255 - binary
+    deskew = DeskewResult(
+        gray=gray,
+        denoised=gray,
+        binary=binary,
+        topline_y=[top_y],
+        midline_y=[mid_y],
+        baseline_y=[base_y],
+    )
+
+    result = segment_lines_and_words(deskew, expected_word_count=2, validate_script=True)
+    assert result.total_word_count == 2
+
+
+def test_two_word_cursive_with_one_faint_break_passes_script_validation():
+    """In a 2-word cursive activity, one word dipping slightly below 0.40 due to a faint
+    stroke break must not reject the submission when overall connectivity is clearly cursive.
+    """
+    import numpy as np
+
+    from app.cv.segmentation import LineSegment, WordSegment, validate_cursive_script
+
+    # Word 0: width=400, largest connected component=140 -> ratio=0.35 (< 0.40)
+    crop0 = np.zeros((120, 400), dtype=np.uint8)
+    crop0[30:90, 10:150] = 255  # w=140
+    crop0[30:90, 170:290] = 255  # w=120
+    crop0[30:90, 310:390] = 255  # w=80
+
+    # Word 1: width=300, largest connected component=260 -> ratio=0.867 (mean=0.608 >= 0.40)
+    crop1 = np.zeros((120, 300), dtype=np.uint8)
+    crop1[30:90, 20:280] = 255
+
+    line = LineSegment(
+        line_index=0,
+        row_band=(0, 140),
+        topline_y=0,
+        midline_y=20,
+        baseline_y=120,
+        words=[
+            WordSegment(word_index=0, bbox=(50, 10, 400, 120), gray_crop=crop0, binary_crop=crop0),
+            WordSegment(word_index=1, bbox=(550, 10, 300, 120), gray_crop=crop1, binary_crop=crop1),
+        ],
+    )
+
+    # Should NOT raise QUALITY_GATE_SCRIPT_NOT_CURSIVE
+    validate_cursive_script(lines=[line], detected_words=2, expected_words=2)
