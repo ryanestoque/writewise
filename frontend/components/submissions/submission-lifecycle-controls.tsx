@@ -233,7 +233,7 @@ export function SubmissionLifecycleControls({
 }: {
   submission: Submission;
   showRelease?: boolean;
-  variant?: "card" | "header" | "actions" | "completion";
+  variant?: "card" | "header" | "actions" | "completion" | "footer";
   className?: string;
   onNavigateNext?: () => void;
 }) {
@@ -249,6 +249,7 @@ export function SubmissionLifecycleControls({
   const completed = submission.status === "completed";
   const pending = release.isPending || update.isPending;
   const resolvedScore = resolveSubmissionScore(submission);
+  const isReleased = Boolean(completed && active && submission.released_at);
   const canRelease = Boolean(
     showRelease &&
       completed &&
@@ -332,6 +333,113 @@ export function SubmissionLifecycleControls({
     </AlertDialog>
   );
 
+  const returnModal = (
+    <ResponsiveModal open={returnOpen} onOpenChange={(open) => setReturnOpen(open)}>
+      <ResponsiveModalContent finalFocus={focusTarget}>
+        <ResponsiveModalHeader>
+          <ResponsiveModalTitle>Return worksheet</ResponsiveModalTitle>
+          <ResponsiveModalDescription>
+            Request another attempt from {submission.student.full_name}. The existing photo and
+            rubric are kept.
+          </ResponsiveModalDescription>
+        </ResponsiveModalHeader>
+        <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
+          {returnOpen && (
+            <ReturnForm
+              key={submission.id}
+              submission={submission}
+              onDone={() => setReturnOpen(false)}
+            />
+          )}
+        </ResponsiveModalBody>
+      </ResponsiveModalContent>
+    </ResponsiveModal>
+  );
+
+  const mobileFullWidth = variant === "footer" || variant === "completion";
+
+  const releaseButton = canRelease ? (
+    <Button
+      type="button"
+      size="sm"
+      onClick={() => {
+        setError(null);
+        setReleaseConfirmOpen(true);
+      }}
+      disabled={pending}
+      aria-busy={release.isPending}
+      className={cn(
+        "h-11 sm:h-9 min-h-11 sm:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs",
+        mobileFullWidth && "w-full sm:w-auto"
+      )}
+      title="Release score and diagnostic feedback to parent"
+    >
+      {release.isPending ? (
+        <>
+          <Spinner data-icon="inline-start" />
+          <span>Releasing…</span>
+        </>
+      ) : (
+        <>
+          <Send data-icon="inline-start" aria-hidden="true" />
+          <span>Release Result</span>
+        </>
+      )}
+    </Button>
+  ) : null;
+
+  const secondaryActionButtons = (
+    <>
+      {completed && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => setReturnOpen(true)}
+          disabled={pending}
+          className={cn(
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg",
+            mobileFullWidth && "w-full sm:w-auto"
+          )}
+          title="Return worksheet to student/parent for another attempt"
+        >
+          <RotateCcw data-icon="inline-start" aria-hidden="true" />
+          <span>Return worksheet</span>
+        </Button>
+      )}
+      {completed && !active && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => act("pin")}
+          disabled={pending || !work}
+          className={cn(
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg",
+            mobileFullWidth && "w-full sm:w-auto"
+          )}
+        >
+          Count this attempt
+        </Button>
+      )}
+      {work?.pinned_submission_id && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => act("unpin")}
+          disabled={pending}
+          className={cn(
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground",
+            mobileFullWidth && "w-full sm:w-auto"
+          )}
+        >
+          Use automatic selection
+        </Button>
+      )}
+    </>
+  );
+
   // Header badges variant: lightweight, consolidated status strip embedded directly in student metadata row
   if (variant === "header") {
     return (
@@ -374,155 +482,86 @@ export function SubmissionLifecycleControls({
     );
   }
 
-  // Completion strip variant: prominent, reassuring release CTA directly beneath recorded rubric
+  // Completion strip variant: unboxed terminal row used inside modal assessment pane
   if (variant === "completion") {
-    if (completed && active && submission.released_at) {
+    if (showRelease && isReleased) {
       return (
-        <Card
-          size="sm"
+        <div
           className={cn(
-            "py-3 sm:py-3.5 border-band-4/40 bg-band-4/10 shadow-warm-sm",
+            "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-border/70 pt-3",
             className
           )}
         >
-          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 sm:px-3.5">
-            <div className="min-w-0 flex flex-col gap-0.5">
-              <p className="text-xs font-semibold text-band-4-text flex items-center gap-1.5">
-                <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
-                <span>Result released to parent</span>
-              </p>
-              <p className="text-xs text-muted-foreground leading-snug">
-                Scores and diagnostic feedback are visible to the student&apos;s family in the parent portal.
-              </p>
-            </div>
-            {onNavigateNext && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={onNavigateNext}
-                className="h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
-              >
-                <span>Next student</span>
-                <ArrowRight data-icon="inline-end" aria-hidden="true" />
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+          <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5">
+            <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
+            <span>Result released to parent</span>
+          </p>
+          {onNavigateNext && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={onNavigateNext}
+              className="w-full sm:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
+            >
+              <span>Next student</span>
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       );
     }
 
     if (!canRelease) return null;
     return (
-      <Card
-        size="sm"
+      <div
         className={cn(
-          "py-3 sm:py-3.5 border-primary/30 bg-primary/5 shadow-warm-sm",
+          "flex flex-col sm:flex-row sm:items-center justify-end gap-2.5 border-t border-border/70 pt-3",
           className
         )}
       >
-        <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-3 sm:px-3.5">
-          <div className="min-w-0 flex flex-col gap-0.5">
-            <p className="text-xs font-semibold text-foreground">
-              Ready to share with parent
-            </p>
-            <p className="text-xs text-muted-foreground leading-snug">
-              Scores and diagnostic feedback stay private until you release this result.
-            </p>
-            {error && <FieldError className="text-xs font-medium pt-0.5">{error}</FieldError>}
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setError(null);
-              setReleaseConfirmOpen(true);
-            }}
-            disabled={pending}
-            aria-busy={release.isPending}
-            className="h-11 sm:h-9 min-h-11 sm:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
-          >
-            {release.isPending ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                <span>Releasing…</span>
-              </>
-            ) : (
-              <>
-                <Send data-icon="inline-start" aria-hidden="true" />
-                <span>Release Result</span>
-              </>
-            )}
-          </Button>
-        </CardContent>
+        {error && <FieldError className="text-xs font-medium">{error}</FieldError>}
+        {releaseButton}
         {releaseConfirmDialog}
-      </Card>
+      </div>
     );
   }
 
-  // Footer actions variant: docked terminal actions for grading completion & return flows
-  if (variant === "actions") {
+  // Unified page footer variant: single border-top action row replacing stacked cards
+  if (variant === "footer") {
+    const hasSecondary = Boolean(completed || work?.pinned_submission_id);
+    const showReleasedNote = Boolean(showRelease && isReleased);
+    if (!hasSecondary && !canRelease && !showReleasedNote) return null;
+
     return (
-      <div className={cn("flex items-center gap-2 flex-wrap", className)}>
-        {completed && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setReturnOpen(true)}
-            disabled={pending}
-            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg"
-            title="Return worksheet to student/parent for another attempt"
-          >
-            <RotateCcw data-icon="inline-start" aria-hidden="true" />
-            <span>Return worksheet</span>
-          </Button>
-        )}
-        {canRelease && (
-          <Button
-            size="sm"
-            onClick={() => {
-              setError(null);
-              setReleaseConfirmOpen(true);
-            }}
-            disabled={pending}
-            aria-busy={release.isPending}
-            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3.5 text-xs font-medium rounded-lg"
-            title="Release score and diagnostic feedback to parent"
-          >
-            {release.isPending ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                <span>Releasing…</span>
-              </>
-            ) : (
-              <>
-                <Send data-icon="inline-start" aria-hidden="true" />
-                <span>Release Result</span>
-              </>
+      <div
+        ref={focusTarget}
+        tabIndex={-1}
+        className={cn("flex flex-col gap-2.5 border-t border-border/70 pt-3", className)}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          {showReleasedNote && (
+            <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5 min-w-0">
+              <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
+              <span>Result released to parent</span>
+            </p>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:ml-auto">
+            {secondaryActionButtons}
+            {releaseButton}
+            {showReleasedNote && onNavigateNext && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onNavigateNext}
+                className="w-full sm:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
+              >
+                <span>Next student</span>
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Button>
             )}
-          </Button>
-        )}
-        {completed && !active && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => act("pin")}
-            disabled={pending || !work}
-            className="h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg"
-          >
-            Count this attempt
-          </Button>
-        )}
-        {work?.pinned_submission_id && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => act("unpin")}
-            disabled={pending}
-            className="h-11 md:h-9 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground"
-          >
-            Use automatic selection
-          </Button>
-        )}
+          </div>
+        </div>
 
         {(error || isError) && (
           <Alert variant="destructive" className="py-2 px-3 text-xs">
@@ -534,27 +573,29 @@ export function SubmissionLifecycleControls({
         )}
 
         {releaseConfirmDialog}
+        {returnModal}
+      </div>
+    );
+  }
 
-        <ResponsiveModal open={returnOpen} onOpenChange={(open) => setReturnOpen(open)}>
-          <ResponsiveModalContent finalFocus={focusTarget}>
-            <ResponsiveModalHeader>
-              <ResponsiveModalTitle>Return worksheet</ResponsiveModalTitle>
-              <ResponsiveModalDescription>
-                Request another attempt from {submission.student.full_name}. The existing photo and
-                rubric are kept.
-              </ResponsiveModalDescription>
-            </ResponsiveModalHeader>
-            <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
-              {returnOpen && (
-                <ReturnForm
-                  key={submission.id}
-                  submission={submission}
-                  onDone={() => setReturnOpen(false)}
-                />
-              )}
-            </ResponsiveModalBody>
-          </ResponsiveModalContent>
-        </ResponsiveModal>
+  // Footer actions variant: docked terminal actions for grading completion & return flows
+  if (variant === "actions") {
+    return (
+      <div className={cn("flex items-center gap-2 flex-wrap", className)}>
+        {secondaryActionButtons}
+        {releaseButton}
+
+        {(error || isError) && (
+          <Alert variant="destructive" className="py-2 px-3 text-xs">
+            <AlertCircle aria-hidden="true" />
+            <AlertDescription className="text-xs font-medium">
+              {error ?? "Could not load status"}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {releaseConfirmDialog}
+        {returnModal}
       </div>
     );
   }
@@ -662,26 +703,7 @@ export function SubmissionLifecycleControls({
         )}
       </CardContent>
       {releaseConfirmDialog}
-      <ResponsiveModal open={returnOpen} onOpenChange={(open) => setReturnOpen(open)}>
-        <ResponsiveModalContent finalFocus={focusTarget}>
-          <ResponsiveModalHeader>
-            <ResponsiveModalTitle>Return worksheet</ResponsiveModalTitle>
-            <ResponsiveModalDescription>
-              Request another attempt from {submission.student.full_name}. The existing photo and
-              rubric are kept.
-            </ResponsiveModalDescription>
-          </ResponsiveModalHeader>
-          <ResponsiveModalBody className="px-5 py-2 md:p-1 md:-m-1">
-            {returnOpen && (
-              <ReturnForm
-                key={submission.id}
-                submission={submission}
-                onDone={() => setReturnOpen(false)}
-              />
-            )}
-          </ResponsiveModalBody>
-        </ResponsiveModalContent>
-      </ResponsiveModal>
+      {returnModal}
     </Card>
   );
 }

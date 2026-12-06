@@ -721,33 +721,16 @@ export function SubmissionAssessmentPane({
         )}
       </Tabs>
 
-      {effectiveTab !== "comments" && (
-        <div className="flex flex-col gap-2.5 pt-1">
-          {!isRubricFormOpen && (
-            <SubmissionLifecycleControls
-              submission={submission}
-              showRelease
-              variant="completion"
-              onNavigateNext={onNavigateNextStudent}
-            />
-          )}
-          {variant === "page" && isSubmissionCompleted && (
-            <Card size="sm" className="py-2.5 bg-muted/25 shadow-none">
-              <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 sm:px-3.5">
-                <p className="text-xs text-muted-foreground leading-snug">
-                  Need another photo? Returning keeps this attempt in history.
-                </p>
-                <SubmissionLifecycleControls
-                  submission={submission}
-                  showRelease={false}
-                  variant="actions"
-                  className="shrink-0"
-                />
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
+      {effectiveTab !== "comments" &&
+        isSubmissionCompleted &&
+        (variant === "page" || !isRubricFormOpen) && (
+          <SubmissionLifecycleControls
+            submission={submission}
+            showRelease={!isRubricFormOpen}
+            variant={variant === "page" ? "footer" : "completion"}
+            onNavigateNext={!isRubricFormOpen ? onNavigateNextStudent : undefined}
+          />
+        )}
     </div>
   );
 }
