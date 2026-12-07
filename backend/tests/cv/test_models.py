@@ -194,7 +194,7 @@ def test_no_stem_evidence_persists_null_and_method_version():
     assert measurement.aggregate.slant.mean is None
     assert measurement.aggregate.slant.std is None
     raw = measurement.to_dict()
-    assert raw["slant_analysis"]["method"] == "lsd_paired_stems_v4"
+    assert raw["slant_analysis"]["method"] == "lsd_stems_shear_v5"
     assert raw["slant_analysis"]["measured_words"] == 0
     assert raw["slant_analysis"]["within_word_std_deg"] is None
     json.dumps(raw, allow_nan=False)

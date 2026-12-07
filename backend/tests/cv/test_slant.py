@@ -309,3 +309,54 @@ def test_extract_features_weights_word_slant_by_stem_count():
     assert slant.mean is not None and slant.std is not None
     assert slant.mean >= 8.0
     assert slant.std <= 14.0
+
+
+def test_thin_pencil_stems_recover_slant():
+    """Ultra-thin 1px slanted pencil strokes on high-res crops must still recover slant."""
+    # 1px wide strokes on unit_height=120 -> <1px wide after scaling to 64px without thickening
+    crop = np.zeros((180, 260), dtype=np.uint8)
+    for x in (60, 125, 190):
+        dx = round(85 * np.tan(np.radians(15.0)))
+        cv2.line(crop, (x + dx, 40), (x, 125), 255, 1)
+
+    result = analyze_word_slant(crop, unit_height=120.0, ink_is_light=True)
+    assert result.angle_deg is not None
+    assert abs(result.angle_deg - 15.0) <= 4.0
+    assert result.segment_count >= 2
+
+
+def test_core_stems_ending_at_guidelines_are_not_trimmed_below_threshold():
+    """Short core-zone stems that terminate right on printed midline/baseline keep full height."""
+    # unit_height=100, midline=30, baseline=130. Core stems are 44px tall (rows 86..130, 0.44x)
+    # touching the printed baseline without crossing below it.
+    crop = np.zeros((160, 260), dtype=np.uint8)
+    cv2.line(crop, (0, 30), (259, 30), 255, 4)  # printed midline
+    cv2.line(crop, (0, 130), (259, 130), 255, 4)  # printed baseline
+    for x in (60, 120, 180):
+        dx = round(43 * np.tan(np.radians(14.0)))
+        cv2.line(crop, (x + dx, 87), (x, 130), 255, 5)
+
+    result = analyze_word_slant(
+        crop,
+        unit_height=100.0,
+        guideline_rows=(30, 130),
+        ink_is_light=True,
+    )
+    assert result.angle_deg is not None
+    assert abs(result.angle_deg - 14.0) <= 4.0
+    assert result.segment_count >= 2
+
+
+def test_wobbly_curved_cursive_recovers_slant_via_shear_fallback():
+    """Curved slanted cursive loops/arcs (like 'moon'/'ceeo') that defeat LSD recover slant."""
+    crop = np.zeros((160, 340), dtype=np.uint8)
+    # 4 narrow cursive ovals leaning forward at +16 deg (major axis tilted right at top):
+    # OpenCV ellipse angle rotates clockwise from +x, so vertical oval leaning +16 deg right
+    # at top has minor_axis horizontal (12), major_axis vertical (38), angle=+16 deg.
+    for cx in (55, 125, 195, 265):
+        cv2.ellipse(crop, (cx, 80), (13, 38), 16.0, 0, 360, 255, 4)
+
+    result = analyze_word_slant(crop, unit_height=100.0, ink_is_light=True)
+    assert result.angle_deg is not None
+    assert abs(result.angle_deg - 16.0) <= 5.0
+    assert result.segment_count >= 2

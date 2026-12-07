@@ -9,9 +9,8 @@ import cv2
 import numpy as np
 
 from app.cv.features.utils import get_ink_mask
-from app.cv.tracing import suppress_guidelines_preserving_strokes
 
-SLANT_METHOD = "lsd_paired_stems_v4"
+SLANT_METHOD = "lsd_stems_shear_v5"
 _UNIT_PIXELS = 64.0
 _MIN_EDGE_HEIGHT = 0.40 * _UNIT_PIXELS
 _MIN_PAIR_OVERLAP = 0.35 * _UNIT_PIXELS
@@ -23,6 +22,11 @@ _STEEP_LEAN_DEG = 35.0
 _MIN_STEEP_STEM_HEIGHT = 0.85 * _UNIT_PIXELS
 _MAX_STEM_GAP = 0.20 * _UNIT_PIXELS
 _PADDING = 8
+_THIN_STROKE_THRESHOLD_PX = 2.5
+_SHEAR_MIN_PEAK_RATIO = 1.6
+_SHEAR_MIN_STROKE_CLUSTERS = 2
+_SHEAR_OFF_PEAK_DEG = 15.0
+_SHEAR_MAX_PEAK_SPREAD_DEG = 10.0
 
 _Segment = tuple[float, float, float, float]
 
@@ -118,6 +122,176 @@ def _join_split_stems(centerlines: list[_Segment], ink: np.ndarray) -> list[_Seg
     return stems
 
 
+def _strip_bare_guideline_rows(
+    normalized: np.ndarray,
+    guideline_ys: list[int],
+    tolerance_px: int = 3,
+) -> np.ndarray:
+    """Erase bare printed guideline pixels while preserving crossing AND endpoint-touching stems."""
+    cleaned = normalized.copy()
+    h, w = cleaned.shape[:2]
+    if h == 0 or w == 0:
+        return cleaned
+    dilate_x = np.ones((1, 5), dtype=np.uint8)
+
+    for gy in guideline_ys:
+        band_y1 = max(0, gy - tolerance_px)
+        band_y2 = min(h, gy + tolerance_px + 1)
+        if band_y1 >= band_y2:
+            continue
+
+        top_y1 = max(0, band_y1 - 4)
+        top_y2 = band_y1
+        bot_y1 = band_y2
+        bot_y2 = min(h, band_y2 + 4)
+
+        has_above = (
+            np.any(cleaned[top_y1:top_y2, :] >= 96, axis=0)
+            if top_y2 > top_y1
+            else np.zeros(w, dtype=bool)
+        )
+        has_below = (
+            np.any(cleaned[bot_y1:bot_y2, :] >= 96, axis=0)
+            if bot_y2 > bot_y1
+            else np.zeros(w, dtype=bool)
+        )
+        touching_cols = (
+            cv2.dilate((has_above | has_below).astype(np.uint8)[None, :], dilate_x)[0] > 0
+        )
+        cleaned[band_y1:band_y2, ~touching_cols] = 0
+
+    return cleaned
+
+
+def _maybe_thicken_thin_strokes(normalized: np.ndarray) -> np.ndarray:
+    """Lightly dilate ultra-thin (<2.5px) strokes so LSD resolves both opposite edges."""
+    ink_bin = normalized >= 96
+    if not np.any(ink_bin):
+        return normalized
+    padded = np.pad(ink_bin, ((0, 0), (1, 1)), constant_values=False)
+    diff = np.diff(padded.astype(np.int8), axis=1)
+    starts = np.flatnonzero(diff == 1)
+    ends = np.flatnonzero(diff == -1)
+    if len(starts) == 0 or float(np.median(ends - starts)) >= _THIN_STROKE_THRESHOLD_PX:
+        return normalized
+    kernel = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
+    return cv2.dilate(normalized, kernel)
+
+
+def _min_height_for_angle(angle_deg: float) -> float:
+    abs_angle = abs(angle_deg)
+    if abs_angle > _STEEP_LEAN_DEG:
+        return _MIN_STEEP_STEM_HEIGHT
+    if abs_angle > _DIAGONAL_LEAN_DEG:
+        return _MIN_DIAGONAL_STEM_HEIGHT
+    return _MIN_PAIR_OVERLAP
+
+
+def _estimate_shear_slant(
+    ink: np.ndarray,
+    reference_perpendicular_deg: float,
+) -> SlantEstimate | None:
+    """Tier 2 fallback: shear-projection continuous vertical-run estimation for curved cursive.
+
+    Rejects solid blobs, isolated short diagonal connectors, horizontal strokes, and
+    isotropic/circular loops via multi-stroke support and peak-sharpness gating.
+    """
+    ink_u8 = ink.astype(np.uint8) * 255
+    max_blob_w = max(4, int(round(_MAX_STEM_WIDTH)) + 1)
+    blobs = cv2.morphologyEx(
+        ink_u8,
+        cv2.MORPH_OPEN,
+        cv2.getStructuringElement(cv2.MORPH_RECT, (max_blob_w, 1)),
+    )
+    stroke_mask = ink & (blobs == 0)
+    ys, xs = np.nonzero(stroke_mask)
+    if len(ys) < int(_MIN_PAIR_OVERLAP * 2):
+        return None
+    if int(np.ptp(ys)) + 1 < _MIN_PAIR_OVERLAP:
+        return None
+
+    cy = float(ink.shape[0]) * 0.5
+    ys_f = ys.astype(np.float64) - cy
+    angles = np.arange(-45.0, 46.0, 1.0, dtype=np.float64)
+    energies = np.zeros(len(angles), dtype=np.float64)
+    cluster_counts = np.zeros(len(angles), dtype=np.int32)
+    steep_clusters = np.zeros(len(angles), dtype=np.int32)
+
+    for idx, lean_deg in enumerate(angles):
+        img_angle = lean_deg + reference_perpendicular_deg - 90.0
+        tan_rad = float(np.tan(np.radians(img_angle)))
+        sx = xs + np.rint(ys_f * tan_rad).astype(np.int32)
+
+        order = np.lexsort((ys, sx))
+        s_sx = sx[order]
+        s_ys = ys[order]
+
+        # Contiguous vertical runs in each sheared column (allow 1px quantization gap)
+        breaks = np.flatnonzero((np.diff(s_sx) != 0) | (np.diff(s_ys) > 2)) + 1
+        run_starts = np.concatenate(([0], breaks))
+        run_ends = np.concatenate((breaks - 1, [len(s_ys) - 1]))
+        run_heights = (s_ys[run_ends] - s_ys[run_starts] + 1).astype(np.float64)
+
+        # Use uniform base height across the sweep so off-peak energy has no artificial step cliff
+        valid = run_heights >= _MIN_PAIR_OVERLAP
+        if not np.any(valid):
+            continue
+
+        valid_heights = run_heights[valid]
+        energies[idx] = float(np.sum(valid_heights**2))
+
+        # Count distinct horizontal stroke clusters (columns within <=3px belong to 1 stroke)
+        valid_cols = np.unique(s_sx[run_starts[valid]])
+        cluster_counts[idx] = 1 + int(np.sum(np.diff(valid_cols) > 3))
+
+        # Also track how many clusters meet the stricter diagonal/steep height floor for this angle
+        angle_min_h = _min_height_for_angle(float(lean_deg))
+        steep_valid = run_heights >= angle_min_h
+        if np.any(steep_valid):
+            steep_cols = np.unique(s_sx[run_starts[steep_valid]])
+            steep_clusters[idx] = 1 + int(np.sum(np.diff(steep_cols) > 3))
+
+    best_idx = int(np.argmax(energies))
+    peak_energy = float(energies[best_idx])
+    if (
+        peak_energy <= 0.0
+        or int(cluster_counts[best_idx]) < _SHEAR_MIN_STROKE_CLUSTERS
+        or int(steep_clusters[best_idx]) < _SHEAR_MIN_STROKE_CLUSTERS
+    ):
+        return None
+
+    best_angle = float(angles[best_idx])
+    off_peak = energies[np.abs(angles - best_angle) >= _SHEAR_OFF_PEAK_DEG]
+    if len(off_peak) == 0:
+        return None
+    baseline_energy = float(np.median(off_peak))
+    if baseline_energy > 0.0 and (peak_energy / baseline_energy) < _SHEAR_MIN_PEAK_RATIO:
+        return None
+
+    # Refine peak angle via local energy-weighted centroid within ±5° of peak
+    local_mask = (np.abs(angles - best_angle) <= 5.0) & (energies > 0.0)
+    local_angles = angles[local_mask]
+    local_weights = energies[local_mask]
+    refined_angle = float(np.average(local_angles, weights=local_weights))
+
+    # Estimate angular spread from above-half-maximum support around the peak;
+    # isotropic/circular shapes produce a wide flat lobe (>10 deg) and must remain N/A.
+    above_half = energies >= 0.5 * peak_energy
+    spread_angles = angles[above_half]
+    spread_weights = energies[above_half]
+    spread_deg = float(
+        np.sqrt(np.average((spread_angles - refined_angle) ** 2, weights=spread_weights))
+    )
+    if spread_deg > _SHEAR_MAX_PEAK_SPREAD_DEG:
+        return None
+    return SlantEstimate(
+        round(refined_angle, 1),
+        round(spread_deg, 1),
+        int(steep_clusters[best_idx]),
+        (),
+    )
+
+
 def analyze_word_slant(
     binary_crop: np.ndarray,
     reference_perpendicular_deg: float = 90.0,
@@ -164,33 +338,33 @@ def analyze_word_slant(
         value=0,
     )
     if guideline_rows:
-        normalized = suppress_guidelines_preserving_strokes(
+        normalized = _strip_bare_guideline_rows(
             normalized,
-            [0, 0, normalized.shape[1], normalized.shape[0]],
             [round(row * scale) + _PADDING for row in guideline_rows],
         )
 
-    detected = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD).detect(normalized)[0]
-    if detected is None:
-        return unavailable
+    lsd_input = _maybe_thicken_thin_strokes(normalized)
+
+    detected = cv2.createLineSegmentDetector(cv2.LSD_REFINE_STD).detect(lsd_input)[0]
     left_edges: list[_StemEdge] = []
     right_edges: list[_StemEdge] = []
-    for line in detected.reshape(-1, 4):
-        x1, y1, x2, y2 = map(float, line)
-        # LSD orients edges by their gradient. With light ink the left and right
-        # edges of the same stroke run in opposite directions.
-        edges = left_edges if y1 < y2 else right_edges
-        if y2 < y1:
-            x1, x2, y1, y2 = x2, x1, y2, y1
-        vertical_span = y2 - y1
-        if vertical_span < _MIN_EDGE_HEIGHT:
-            continue
-        angle = _lean_deg(x1 - x2, vertical_span, reference_perpendicular_deg)
-        if abs(angle) <= 45:
-            edges.append(_StemEdge(x1, y1, x2, y2, angle))
+    if detected is not None:
+        for line in detected.reshape(-1, 4):
+            x1, y1, x2, y2 = map(float, line)
+            # LSD orients edges by their gradient. With light ink the left and right
+            # edges of the same stroke run in opposite directions.
+            edges = left_edges if y1 < y2 else right_edges
+            if y2 < y1:
+                x1, x2, y1, y2 = x2, x1, y2, y1
+            vertical_span = y2 - y1
+            if vertical_span < _MIN_EDGE_HEIGHT:
+                continue
+            angle = _lean_deg(x1 - x2, vertical_span, reference_perpendicular_deg)
+            if abs(angle) <= 45:
+                edges.append(_StemEdge(x1, y1, x2, y2, angle))
 
     # Area and linear resizing spread narrow ink strokes across adjacent pixels.
-    ink = normalized >= 96
+    ink = lsd_input >= 96
     candidates: list[tuple[float, int, int, _Segment]] = []
     for left_index, left in enumerate(left_edges):
         for right_index, right in enumerate(right_edges):
@@ -213,7 +387,8 @@ def analyze_word_slant(
         used_right.add(right_index)
         centerlines.append(centerline)
     if not centerlines:
-        return unavailable
+        fallback = _estimate_shear_slant(ink, reference_perpendicular_deg)
+        return fallback if fallback is not None else unavailable
 
     stems = _join_split_stems(centerlines, ink)
     weights = [y2 - y1 for _, y1, _, y2 in stems]
