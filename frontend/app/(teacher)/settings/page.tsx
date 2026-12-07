@@ -33,12 +33,15 @@ export default async function SettingsPage() {
   const email = user.email || teacherProfile?.email || "";
 
   return (
-    <div className="w-full min-w-0 flex flex-col gap-10 pb-20 sm:pb-16">
+    <div className="w-full min-w-0 flex flex-col gap-8 pb-20 sm:pb-16">
       {/* Page Header */}
-      <div className="border-border border-b pb-6">
+      <div className="border-border flex flex-col gap-1 border-b pb-6">
         <h1 className="font-heading text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
           Account Settings
         </h1>
+        <p className="text-muted-foreground text-sm">
+          Manage your profile, school, password, and email notifications.
+        </p>
       </div>
 
       {/* Profile Section */}

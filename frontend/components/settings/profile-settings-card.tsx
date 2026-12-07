@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,13 @@ export function ProfileSettingsCard({
 }: ProfileSettingsCardProps) {
   const router = useRouter();
   const headingId = useId();
+  const fullNameId = useId();
+  const fullNameErrorId = useId();
+  const schoolNameId = useId();
+  const schoolNameHintId = useId();
+  const emailDisplayId = useId();
+  const emailDisplayHintId = useId();
+  const fullNameInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState(initialFullName);
   const [schoolName, setSchoolName] = useState(initialSchoolName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -61,7 +68,7 @@ export function ProfileSettingsCard({
 
     if (!trimmedName) {
       setNameError("Full name is required.");
-      document.getElementById("full-name")?.focus();
+      fullNameInputRef.current?.focus();
       return;
     }
     setNameError(null);
@@ -124,7 +131,7 @@ export function ProfileSettingsCard({
       {/* Right Form Card */}
       <div>
         <Card className="gap-0 pb-0">
-          <form onSubmit={handleSave} aria-busy={isSaving} className="flex flex-col">
+          <form onSubmit={handleSave} noValidate aria-busy={isSaving} className="flex flex-col">
             <CardHeader className="pb-4">
               <CardTitle as="h3">Profile</CardTitle>
               <CardDescription>
@@ -138,16 +145,16 @@ export function ProfileSettingsCard({
                   data-invalid={nameError ? true : undefined}
                   data-disabled={isSaving || undefined}
                 >
-                  <FieldLabel
-                    htmlFor="full-name"
-                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                  >
-                    Full Name
+                  <FieldLabel htmlFor={fullNameId}>
+                    Full name
                   </FieldLabel>
                   <Input
-                    id="full-name"
+                    ref={fullNameInputRef}
+                    id={fullNameId}
                     type="text"
                     autoComplete="name"
+                    required
+                    aria-required="true"
                     disabled={isSaving}
                     value={fullName}
                     onChange={(e) => {
@@ -159,10 +166,10 @@ export function ProfileSettingsCard({
                     placeholder="e.g. Maria Santos"
                     className="h-10 sm:h-9 text-base sm:text-sm rounded-lg transition-colors"
                     aria-invalid={nameError ? true : false}
-                    aria-describedby={nameError ? "name-error" : undefined}
+                    aria-describedby={nameError ? fullNameErrorId : undefined}
                   />
                   {nameError ? (
-                    <FieldError id="name-error" aria-live="polite" className="text-xs font-medium">
+                    <FieldError id={fullNameErrorId} className="text-xs font-medium">
                       {nameError}
                     </FieldError>
                   ) : null}
@@ -170,14 +177,11 @@ export function ProfileSettingsCard({
 
                 {/* School Name */}
                 <Field data-disabled={isSaving || undefined}>
-                  <FieldLabel
-                    htmlFor="school-name"
-                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                  >
-                    School / Institution
+                  <FieldLabel htmlFor={schoolNameId}>
+                    School / institution
                   </FieldLabel>
                   <Input
-                    id="school-name"
+                    id={schoolNameId}
                     type="text"
                     autoComplete="organization"
                     disabled={isSaving}
@@ -185,9 +189,9 @@ export function ProfileSettingsCard({
                     onChange={(e) => setSchoolName(e.target.value)}
                     placeholder="e.g. Holy Cross of Davao College"
                     className="h-10 sm:h-9 text-base sm:text-sm rounded-lg transition-colors"
-                    aria-describedby="school-name-hint"
+                    aria-describedby={schoolNameHintId}
                   />
-                  <FieldDescription id="school-name-hint" className="text-xs">
+                  <FieldDescription id={schoolNameHintId} className="text-xs">
                     Appears alongside your name in the portal sidebar and class reports.
                   </FieldDescription>
                 </Field>
@@ -195,27 +199,24 @@ export function ProfileSettingsCard({
                 {/* Email (Read-only) */}
                 <Field className="pt-1" data-disabled={isSaving || undefined}>
                   <div className="flex items-center justify-between gap-2">
-                    <FieldLabel
-                      htmlFor="email-display"
-                      className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                    >
-                      Email Address
+                    <FieldLabel htmlFor={emailDisplayId}>
+                      Email address
                     </FieldLabel>
-                    <Badge variant="secondary" className="text-[11px] font-medium text-muted-foreground">
-                      Verified Login
+                    <Badge variant="secondary">
+                      Verified login
                     </Badge>
                   </div>
                   <Input
-                    id="email-display"
+                    id={emailDisplayId}
                     type="email"
                     autoComplete="email"
                     value={email}
                     readOnly
                     aria-readonly="true"
                     className="h-10 sm:h-9 text-base sm:text-sm rounded-lg bg-muted/60 text-muted-foreground cursor-default border-dashed select-all focus-visible:ring-1 focus-visible:ring-ring/40"
-                    aria-describedby="email-display-hint"
+                    aria-describedby={emailDisplayHintId}
                   />
-                  <FieldDescription id="email-display-hint" className="text-xs">
+                  <FieldDescription id={emailDisplayHintId} className="text-xs">
                     Your email is your authenticated login identifier and cannot be
                     changed here. Contact an administrator if your email address has
                     changed.
@@ -224,14 +225,14 @@ export function ProfileSettingsCard({
               </FieldGroup>
             </CardContent>
 
-            <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 px-6 py-3.5">
+            <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
               {isDirty && (
                 <Button
                   type="button"
                   variant="ghost"
                   onClick={handleReset}
                   disabled={isSaving}
-                  className="w-full sm:w-auto h-10 sm:h-9 text-xs sm:text-sm font-medium"
+                  className="w-full sm:w-auto h-11 sm:h-9 text-xs sm:text-sm font-medium touch-manipulation cursor-pointer"
                 >
                   Discard
                 </Button>
@@ -239,17 +240,17 @@ export function ProfileSettingsCard({
               <Button
                 type="submit"
                 disabled={!isDirty || isSaving}
-                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm"
+                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm touch-manipulation cursor-pointer"
               >
                 {isSaving ? (
                   <>
-                    <Spinner data-icon="inline-start" />
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
                     Saving...
                   </>
                 ) : (
                   <>
                     <Check data-icon="inline-start" aria-hidden="true" />
-                    Save Changes
+                    Save changes
                   </>
                 )}
               </Button>

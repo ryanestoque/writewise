@@ -41,7 +41,7 @@ export default async function ParentSettingsPage() {
           nativeButton={false}
           variant="ghost"
           size="sm"
-          className="-ml-2 h-10 min-h-10 text-muted-foreground hover:text-foreground sm:h-9 sm:min-h-9"
+          className="-ml-2 h-11 min-h-11 text-muted-foreground hover:text-foreground sm:h-9 sm:min-h-9"
           render={<Link href="/progress" />}
         >
           <ArrowLeft data-icon="inline-start" aria-hidden="true" />

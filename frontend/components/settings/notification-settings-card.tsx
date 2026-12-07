@@ -27,6 +27,7 @@ import {
   FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 
 interface NotificationSettingsCardProps {
   accountId: string;
@@ -48,7 +49,6 @@ export function NotificationSettingsCard({
   const [isLoading, setIsLoading] = useState(initialEnabled === null);
   const [isSaving, setIsSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [savedMessage, setSavedMessage] = useState(false);
   const generation = useRef(0);
   const pending = useRef<AbortController | null>(null);
   const saving = useRef(false);
@@ -119,7 +119,6 @@ export function NotificationSettingsCard({
       setIsLoading(false);
       setSavedEnabled(null);
       setDraftEnabled(null);
-      setSavedMessage(false);
       setFailure("Sign in again to update email settings.");
     });
     return () => subscription.unsubscribe();
@@ -132,7 +131,6 @@ export function NotificationSettingsCard({
     saving.current = true;
     setIsSaving(true);
     setFailure(null);
-    setSavedMessage(false);
     const { controller, id } = beginRequest();
     try {
       const value = await saveEmailPreference(
@@ -145,7 +143,7 @@ export function NotificationSettingsCard({
       if (controller.signal.aborted || generation.current !== id) return;
       setSavedEnabled(value);
       setDraftEnabled(value);
-      setSavedMessage(true);
+      toast.add({ type: "success", title: "Email settings saved." });
       router.refresh();
     } catch (error) {
       if (controller.signal.aborted || generation.current !== id) return;
@@ -164,6 +162,7 @@ export function NotificationSettingsCard({
   }
 
   const busy = isLoading || isSaving;
+  const isDirty = draftEnabled !== null && draftEnabled !== savedEnabled;
   return (
     <section
       aria-labelledby={headingId}
@@ -188,21 +187,21 @@ export function NotificationSettingsCard({
                 role="status"
                 aria-live="polite"
                 aria-label="Loading email settings"
-                className="flex items-center justify-between gap-4"
+                className="flex items-start justify-between gap-4"
               >
                 <span className="sr-only">Loading email settings</span>
                 <div aria-hidden="true" className="flex flex-col gap-1.5 flex-1">
                   <Skeleton className="h-4 w-24 rounded-md" />
                   <Skeleton className="h-3.5 w-64 max-w-full rounded-md" />
                 </div>
-                <Skeleton aria-hidden="true" className="h-5 w-9 rounded-full shrink-0" />
+                <Skeleton aria-hidden="true" className="h-5 w-11 rounded-full shrink-0" />
               </div>
             ) : draftEnabled !== null ? (
               <FieldGroup>
-                <Field orientation="horizontal" data-disabled={busy}>
+                <Field orientation="horizontal" data-disabled={busy || undefined}>
                   <FieldContent>
                     <FieldLabel htmlFor={controlId}>Email me</FieldLabel>
-                    <FieldDescription id={descriptionId}>
+                    <FieldDescription id={descriptionId} className="text-xs">
                       {role === "parent"
                         ? "Get email when work needs another attempt or an activity is due soon. In-app notifications stay on."
                         : "Opt in for upcoming classroom email summaries. Immediate activity updates always appear in-app."}
@@ -216,7 +215,6 @@ export function NotificationSettingsCard({
                     onCheckedChange={(value) => {
                       setDraftEnabled(value);
                       setFailure(null);
-                      setSavedMessage(false);
                     }}
                   />
                 </Field>
@@ -236,7 +234,6 @@ export function NotificationSettingsCard({
                     onClick={() => {
                       setIsLoading(true);
                       setFailure(null);
-                      setSavedMessage(false);
                       void load();
                     }}
                   >
@@ -245,23 +242,38 @@ export function NotificationSettingsCard({
                 </AlertDescription>
               </Alert>
             )}
-            {savedMessage && (
-              <Alert role="status">
-                <Check aria-hidden="true" />
-                <AlertDescription>Email settings saved.</AlertDescription>
-              </Alert>
-            )}
           </CardContent>
-          <CardFooter className="flex justify-end gap-2 border-t border-border bg-muted/20 px-6 py-3.5">
+          <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
+            {isDirty && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setDraftEnabled(savedEnabled);
+                  setFailure(null);
+                }}
+                disabled={busy}
+                className="w-full sm:w-auto h-11 sm:h-9 text-xs sm:text-sm font-medium touch-manipulation cursor-pointer"
+              >
+                Discard
+              </Button>
+            )}
             <Button
               type="submit"
               className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm touch-manipulation cursor-pointer"
-              disabled={busy || draftEnabled === null || draftEnabled === savedEnabled}
+              disabled={busy || !isDirty}
             >
-              {isSaving && (
-                <Spinner data-icon="inline-start" />
+              {isSaving ? (
+                <>
+                  <Spinner data-icon="inline-start" aria-hidden="true" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Check data-icon="inline-start" aria-hidden="true" />
+                  Save changes
+                </>
               )}
-              {isSaving ? "Saving…" : "Save changes"}
             </Button>
           </CardFooter>
         </form>

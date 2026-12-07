@@ -1166,52 +1166,120 @@ export function TeacherSettingsSkeleton() {
       role="status"
       aria-live="polite"
       aria-label="Loading account settings"
-      className="w-full min-w-0 flex flex-col gap-10 pb-20 sm:pb-16"
+      className="w-full min-w-0 flex flex-col gap-8 pb-20 sm:pb-16"
     >
       <span className="sr-only">Loading account settings</span>
 
       {/* Page Header */}
-      <div aria-hidden="true" className="border-border border-b pb-6">
+      <div aria-hidden="true" className="border-border flex flex-col gap-1 border-b pb-6">
         <Skeleton className="h-8 sm:h-9 w-52 rounded-md" />
+        <Skeleton className="h-5 w-80 max-w-full rounded-md" />
       </div>
 
-      {/* 3 Two-Column Settings Sections */}
-      {[3, 2, 1].map((fieldCount, sectionIdx) => (
-        <div key={sectionIdx} aria-hidden="true" className="flex flex-col gap-10">
-          <div className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]">
+      {/* Personal Information Section */}
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]"
+      >
+        <Skeleton className="h-7 w-44 rounded-md" />
+        <Card className="gap-0 pb-0">
+          <CardHeader className="pb-4">
+            <Skeleton className="h-6 w-20 rounded-md" />
+            <Skeleton className="h-5 w-72 max-w-full rounded-md" />
+          </CardHeader>
+          <CardContent className="pb-6 flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
-              <Skeleton className="h-6 w-44 rounded-md" />
-              <Skeleton className="h-4 w-56 max-w-full rounded-md opacity-70" />
+              <Skeleton className="h-4 w-20 rounded-md" />
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
             </div>
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-32 rounded-md" />
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
+              <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+            </div>
+            <div className="flex flex-col gap-1.5 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-24 rounded-md" />
+                <Skeleton className="h-5 w-24 rounded-md" />
+              </div>
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
+              <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+            </div>
+          </CardContent>
+          <CardFooter className="justify-end border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
+            <Skeleton className="h-11 sm:h-9 w-full sm:w-36 rounded-lg" />
+          </CardFooter>
+        </Card>
+      </div>
 
-            <Card className="gap-0 pb-0">
-              <CardContent className="p-6 flex flex-col gap-5">
-                {sectionIdx === 2 ? (
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex flex-col gap-1.5 flex-1">
-                      <Skeleton className="h-4 w-24 rounded-md" />
-                      <Skeleton className="h-3.5 w-64 max-w-full rounded-md" />
-                    </div>
-                    <Skeleton className="h-5 w-9 rounded-full shrink-0" />
-                  </div>
-                ) : (
-                  Array.from({ length: fieldCount }).map((_, fieldIdx) => (
-                    <div key={fieldIdx} className="flex flex-col gap-1.5">
-                      <Skeleton className="h-4 w-28 rounded-md" />
-                      <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
-                    </div>
-                  ))
-                )}
-              </CardContent>
-              <CardFooter className="justify-end border-t border-border bg-muted/20 px-6 py-3.5">
-                <Skeleton className="h-11 sm:h-9 w-32 rounded-lg" />
-              </CardFooter>
-            </Card>
-          </div>
+      <Separator aria-hidden="true" />
 
-          {sectionIdx < 2 && <Separator />}
-        </div>
-      ))}
+      {/* Password & Security Section */}
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]"
+      >
+        <Skeleton className="h-7 w-40 rounded-md" />
+        <Card className="gap-0 pb-0">
+          <CardHeader className="pb-4">
+            <Skeleton className="h-6 w-36 rounded-md" />
+            <Skeleton className="h-5 w-64 max-w-full rounded-md" />
+          </CardHeader>
+          <CardContent className="pb-6 flex flex-col gap-5">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-32 rounded-md" />
+                <Skeleton className="h-4 w-28 rounded-md" />
+              </div>
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-28 rounded-md" />
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
+              <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-4 w-40 max-w-full rounded-md" />
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-40 rounded-md" />
+              <Skeleton className="h-10 sm:h-9 w-full rounded-lg" />
+            </div>
+          </CardContent>
+          <CardFooter className="justify-end border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
+            <Skeleton className="h-11 sm:h-9 w-full sm:w-40 rounded-lg" />
+          </CardFooter>
+        </Card>
+      </div>
+
+      <Separator aria-hidden="true" />
+
+      {/* Notifications Section */}
+      <div
+        aria-hidden="true"
+        className="grid grid-cols-1 gap-x-8 gap-y-6 md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]"
+      >
+        <Skeleton className="h-7 w-28 rounded-md" />
+        <Card className="gap-0 pb-0">
+          <CardHeader className="pb-4">
+            <Skeleton className="h-6 w-28 rounded-md" />
+            <Skeleton className="h-5 w-60 max-w-full rounded-md" />
+          </CardHeader>
+          <CardContent className="pb-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-1.5 flex-1">
+                <Skeleton className="h-4 w-20 rounded-md" />
+                <Skeleton className="h-4 w-72 max-w-full rounded-md" />
+              </div>
+              <Skeleton className="h-5 w-11 rounded-full shrink-0" />
+            </div>
+          </CardContent>
+          <CardFooter className="justify-end border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
+            <Skeleton className="h-11 sm:h-9 w-full sm:w-36 rounded-lg" />
+          </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }

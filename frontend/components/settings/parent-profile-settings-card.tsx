@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,11 @@ export function ParentProfileSettingsCard({
   email,
 }: ParentProfileSettingsCardProps) {
   const headingId = useId();
+  const fullNameId = useId();
+  const fullNameErrorId = useId();
+  const emailDisplayId = useId();
+  const emailHintId = useId();
+  const fullNameInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [fullName, setFullName] = useState(initialFullName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -52,7 +57,7 @@ export function ParentProfileSettingsCard({
 
     if (!trimmedName) {
       setNameError("Full name is required.");
-      document.getElementById("parent-full-name")?.focus();
+      fullNameInputRef.current?.focus();
       return;
     }
     setNameError(null);
@@ -127,14 +132,12 @@ export function ParentProfileSettingsCard({
                   data-invalid={nameError ? true : undefined}
                   data-disabled={isSaving || undefined}
                 >
-                  <FieldLabel
-                    htmlFor="parent-full-name"
-                    className="text-sm font-medium text-foreground"
-                  >
+                  <FieldLabel htmlFor={fullNameId}>
                     Full name
                   </FieldLabel>
                   <Input
-                    id="parent-full-name"
+                    ref={fullNameInputRef}
+                    id={fullNameId}
                     type="text"
                     autoComplete="name"
                     required
@@ -150,10 +153,10 @@ export function ParentProfileSettingsCard({
                     placeholder="e.g. Maria Santos"
                     className="h-10 sm:h-9 text-base sm:text-sm rounded-lg transition-colors"
                     aria-invalid={nameError ? true : false}
-                    aria-describedby={nameError ? "parent-name-error" : undefined}
+                    aria-describedby={nameError ? fullNameErrorId : undefined}
                   />
                   {nameError ? (
-                    <FieldError id="parent-name-error" aria-live="polite" className="text-xs font-medium">
+                    <FieldError id={fullNameErrorId} className="text-xs font-medium">
                       {nameError}
                     </FieldError>
                   ) : null}
@@ -161,37 +164,34 @@ export function ParentProfileSettingsCard({
 
                 {/* Email (Read-only) */}
                 <Field data-disabled={isSaving || undefined}>
-                  <FieldLabel
-                    htmlFor="parent-email-display"
-                    className="text-sm font-medium text-foreground"
-                  >
+                  <FieldLabel htmlFor={emailDisplayId}>
                     Email address
                   </FieldLabel>
                   <Input
-                    id="parent-email-display"
+                    id={emailDisplayId}
                     type="email"
                     autoComplete="email"
                     value={email}
                     readOnly
                     aria-readonly="true"
                     className="h-10 sm:h-9 text-base sm:text-sm rounded-lg bg-muted/60 text-muted-foreground cursor-default border-dashed select-all focus-visible:ring-1 focus-visible:ring-ring/40"
-                    aria-describedby="parent-email-hint"
+                    aria-describedby={emailHintId}
                   />
-                  <FieldDescription id="parent-email-hint" className="text-xs">
+                  <FieldDescription id={emailHintId} className="text-xs">
                     Your email is your login identifier and cannot be changed here.
                   </FieldDescription>
                 </Field>
               </FieldGroup>
             </CardContent>
 
-            <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 px-6 py-3.5">
+            <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
               {isDirty && (
                 <Button
                   type="button"
                   variant="ghost"
                   onClick={handleReset}
                   disabled={isSaving}
-                  className="w-full sm:w-auto h-11 sm:h-9 text-xs sm:text-sm font-medium cursor-pointer"
+                  className="w-full sm:w-auto h-11 sm:h-9 text-xs sm:text-sm font-medium touch-manipulation cursor-pointer"
                 >
                   Discard
                 </Button>
@@ -199,7 +199,7 @@ export function ParentProfileSettingsCard({
               <Button
                 type="submit"
                 disabled={!isDirty || isSaving}
-                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm cursor-pointer"
+                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm touch-manipulation cursor-pointer"
               >
                 {isSaving ? (
                   <>

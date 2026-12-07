@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -112,7 +112,7 @@ function ForgotPasswordDialog({ email }: { email: string }) {
             type="button"
             variant="link"
             size="xs"
-            className="relative h-auto py-1 px-1.5 -my-1 -mr-1.5 min-h-[40px] sm:min-h-0 touch-manipulation before:absolute before:-inset-2 before:content-[''] sm:before:hidden"
+            className="relative h-auto py-1 px-1.5 -my-1 -mr-1.5 min-h-0 touch-manipulation before:absolute before:-inset-2.5 before:content-[''] sm:before:hidden"
           >
             Forgot password?
           </Button>
@@ -121,7 +121,7 @@ function ForgotPasswordDialog({ email }: { email: string }) {
       <ResponsiveModalContent className="sm:max-w-md">
         <ResponsiveModalHeader>
           <ResponsiveModalTitle className="text-base font-semibold text-foreground font-heading">
-            {isSent ? "Check Your Email" : "Reset Password"}
+            {isSent ? "Check your email" : "Reset password"}
           </ResponsiveModalTitle>
           <ResponsiveModalDescription className="text-xs text-muted-foreground leading-relaxed mt-1">
             {isSent
@@ -150,7 +150,6 @@ function ForgotPasswordDialog({ email }: { email: string }) {
                     type="button"
                     variant="default"
                     size="sm"
-                    autoFocus
                     className="w-full sm:w-auto h-11 sm:h-9 px-4 cursor-pointer touch-manipulation"
                   >
                     Done
@@ -176,14 +175,14 @@ function ForgotPasswordDialog({ email }: { email: string }) {
               </p>
             </ResponsiveModalBody>
 
-            <ResponsiveModalFooter showCloseButton={false} className="pt-2 flex gap-2 sm:justify-end">
+            <ResponsiveModalFooter showCloseButton={false} className="pt-2">
               <ResponsiveModalClose
                 render={
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-11 sm:h-9 px-4 cursor-pointer touch-manipulation"
+                    className="w-full sm:w-auto h-11 sm:h-9 px-4 cursor-pointer touch-manipulation"
                   >
                     Cancel
                   </Button>
@@ -194,15 +193,15 @@ function ForgotPasswordDialog({ email }: { email: string }) {
                 size="sm"
                 onClick={handleSendReset}
                 disabled={isSending}
-                className="font-medium h-11 sm:h-9 px-4 cursor-pointer touch-manipulation"
+                className="w-full sm:w-auto font-medium h-11 sm:h-9 px-4 cursor-pointer touch-manipulation"
               >
                 {isSending ? (
                   <>
-                    <Spinner data-icon="inline-start" />
-                    Sending Link...
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
+                    Sending link...
                   </>
                 ) : (
-                  "Send Reset Link"
+                  "Send reset link"
                 )}
               </Button>
             </ResponsiveModalFooter>
@@ -215,6 +214,14 @@ function ForgotPasswordDialog({ email }: { email: string }) {
 
 export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
   const headingId = useId();
+  const currentPasswordId = useId();
+  const currentPasswordErrorId = useId();
+  const newPasswordId = useId();
+  const newPasswordHintId = useId();
+  const passwordRequirementsId = useId();
+  const confirmPasswordId = useId();
+  const confirmPasswordStatusId = useId();
+  const currentPasswordRef = useRef<HTMLInputElement>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -269,7 +276,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
         } else {
           setCurrentPasswordError("Current password is incorrect. Please try again.");
         }
-        document.getElementById("current-password")?.focus();
+        currentPasswordRef.current?.focus();
         setIsSubmitting(false);
         return;
       }
@@ -337,20 +344,15 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                   data-disabled={isSubmitting || undefined}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="current-password">
+                    <FieldLabel htmlFor={currentPasswordId}>
                       Current password
                     </FieldLabel>
                     <ForgotPasswordDialog email={email} />
                   </div>
-                  <InputGroup
-                    className={cn(
-                      "h-10 sm:h-9 rounded-lg border border-input bg-background",
-                      currentPasswordError &&
-                        "border-destructive has-[[data-slot=input-group-control]:focus-visible]:border-destructive has-[[data-slot=input-group-control]:focus-visible]:ring-destructive/30"
-                    )}
-                  >
+                  <InputGroup className="h-10 sm:h-9 rounded-lg border border-input-border bg-surface">
                     <InputGroupInput
-                      id="current-password"
+                      ref={currentPasswordRef}
+                      id={currentPasswordId}
                       type={showCurrent ? "text" : "password"}
                       autoComplete="current-password"
                       required
@@ -367,7 +369,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                       className="h-full text-base sm:text-sm"
                       aria-invalid={currentPasswordError ? true : false}
                       aria-describedby={
-                        currentPasswordError ? "current-password-error" : undefined
+                        currentPasswordError ? currentPasswordErrorId : undefined
                       }
                     />
                     <InputGroupAddon align="inline-end">
@@ -376,7 +378,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                         size="icon-sm"
                         disabled={isSubmitting}
                         onClick={() => setShowCurrent(!showCurrent)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="relative text-muted-foreground hover:text-foreground touch-manipulation before:absolute before:-inset-1.5 before:content-[''] sm:before:hidden"
                         aria-label={showCurrent ? "Hide current password" : "Show current password"}
                       >
                         {showCurrent ? (
@@ -388,7 +390,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                     </InputGroupAddon>
                   </InputGroup>
                   {currentPasswordError ? (
-                    <FieldError id="current-password-error" aria-live="polite" className="text-xs font-medium">
+                    <FieldError id={currentPasswordErrorId} className="text-xs font-medium">
                       {currentPasswordError}
                     </FieldError>
                   ) : null}
@@ -399,12 +401,12 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                   data-invalid={newPassword.length > 0 && !allCriteriaMet ? true : undefined}
                   data-disabled={isSubmitting || undefined}
                 >
-                  <FieldLabel htmlFor="new-password">
+                  <FieldLabel htmlFor={newPasswordId}>
                     New password
                   </FieldLabel>
-                  <InputGroup className="h-10 sm:h-9 rounded-lg border border-input bg-background">
+                  <InputGroup className="h-10 sm:h-9 rounded-lg border border-input-border bg-surface">
                     <InputGroupInput
-                      id="new-password"
+                      id={newPasswordId}
                       type={showNew ? "text" : "password"}
                       autoComplete="new-password"
                       required
@@ -414,7 +416,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Enter new password"
                       className="h-full text-base sm:text-sm"
-                      aria-describedby="new-password-hint"
+                      aria-describedby={newPasswordHintId}
                       aria-invalid={newPassword.length > 0 && !allCriteriaMet}
                     />
                     <InputGroupAddon align="inline-end">
@@ -423,7 +425,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                         size="icon-sm"
                         disabled={isSubmitting}
                         onClick={() => setShowNew(!showNew)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="relative text-muted-foreground hover:text-foreground touch-manipulation before:absolute before:-inset-1.5 before:content-[''] sm:before:hidden"
                         aria-label={showNew ? "Hide new password" : "Show new password"}
                       >
                         {showNew ? (
@@ -435,13 +437,13 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                     </InputGroupAddon>
                   </InputGroup>
 
-                  <FieldDescription id="new-password-hint" className="sr-only">
+                  <FieldDescription id={newPasswordHintId} className="sr-only">
                     Password must be at least 10 characters and include uppercase, lowercase, and a number.
                   </FieldDescription>
 
                   {/* Real-time criteria checklist */}
                   <ul
-                    id="password-requirements"
+                    id={passwordRequirementsId}
                     aria-label="Password requirements"
                     className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-muted-foreground list-none p-0 m-0"
                   >
@@ -480,12 +482,12 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                   data-invalid={confirmPassword.length > 0 && !passwordsMatch ? true : undefined}
                   data-disabled={isSubmitting || undefined}
                 >
-                  <FieldLabel htmlFor="confirm-password">
+                  <FieldLabel htmlFor={confirmPasswordId}>
                     Confirm new password
                   </FieldLabel>
-                  <InputGroup className="h-10 sm:h-9 rounded-lg border border-input bg-background">
+                  <InputGroup className="h-10 sm:h-9 rounded-lg border border-input-border bg-surface">
                     <InputGroupInput
-                      id="confirm-password"
+                      id={confirmPasswordId}
                       type={showConfirm ? "text" : "password"}
                       autoComplete="new-password"
                       required
@@ -496,7 +498,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                       placeholder="Re-enter new password"
                       className="h-full text-base sm:text-sm"
                       aria-describedby={
-                        confirmPassword.length > 0 ? "confirm-password-status" : undefined
+                        confirmPassword.length > 0 ? confirmPasswordStatusId : undefined
                       }
                       aria-invalid={confirmPassword.length > 0 && !passwordsMatch}
                     />
@@ -506,7 +508,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                         size="icon-sm"
                         disabled={isSubmitting}
                         onClick={() => setShowConfirm(!showConfirm)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="relative text-muted-foreground hover:text-foreground touch-manipulation before:absolute before:-inset-1.5 before:content-[''] sm:before:hidden"
                         aria-label={showConfirm ? "Hide confirm password" : "Show confirm password"}
                       >
                         {showConfirm ? (
@@ -520,7 +522,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                   {confirmPassword.length > 0 ? (
                     passwordsMatch ? (
                       <FieldDescription
-                        id="confirm-password-status"
+                        id={confirmPasswordStatusId}
                         role="status"
                         aria-live="polite"
                         className="text-xs font-medium text-primary flex items-center gap-1"
@@ -529,8 +531,7 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
                       </FieldDescription>
                     ) : (
                       <FieldError
-                        id="confirm-password-status"
-                        aria-live="polite"
+                        id={confirmPasswordStatusId}
                         className="text-xs font-medium flex items-center gap-1"
                       >
                         <X className="size-3.5" aria-hidden="true" /> Passwords do not match
@@ -541,15 +542,15 @@ export function SecuritySettingsCard({ email }: SecuritySettingsCardProps) {
               </FieldGroup>
             </CardContent>
 
-            <CardFooter className="flex justify-end border-t border-border bg-muted/20 px-6 py-3.5">
+            <CardFooter className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-border bg-muted/20 py-4 [.border-t]:pt-4">
               <Button
                 type="submit"
                 disabled={!canSubmit}
-                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm cursor-pointer"
+                className="w-full sm:w-auto h-11 sm:h-9 px-4 sm:px-5 text-xs sm:text-sm font-medium shadow-warm-sm touch-manipulation cursor-pointer"
               >
                 {isSubmitting ? (
                   <>
-                    <Spinner data-icon="inline-start" />
+                    <Spinner data-icon="inline-start" aria-hidden="true" />
                     Updating...
                   </>
                 ) : (
