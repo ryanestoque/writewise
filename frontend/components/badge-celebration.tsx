@@ -4,7 +4,13 @@ import { useEffect, useRef } from "react";
 import { BadgeIcon } from "@/components/badge-icon";
 import { usePortalAccountId } from "@/components/providers";
 import { StudentAvatar } from "@/components/student-avatar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
 import { BADGES, BORDER_NAMES, getBorderTier, type BadgeType } from "@/lib/badges";
 import { useWorksheetBadgeAwards } from "@/lib/hooks/use-student-badges";
 
@@ -43,17 +49,23 @@ function AwardReveal({ accountId, awardId, type }: {
     <li ref={ref} className="flex min-w-0 items-start gap-3">
       <BadgeIcon type={type} />
       <div className="min-w-0">
-        <p className="font-medium">{badge.label}</p>
+        <p className="font-medium text-foreground">{badge.label}</p>
         <p className="text-muted-foreground text-sm">{badge.requirement}</p>
       </div>
     </li>
   );
 }
 
-export function BadgeCelebration({ submissionId, studentName, visible }: {
+export function BadgeCelebration({
+  submissionId,
+  studentName,
+  visible,
+  defaultOpen = false,
+}: {
   submissionId?: string;
   studentName: string;
   visible: boolean;
+  defaultOpen?: boolean;
 }) {
   const accountId = usePortalAccountId();
   const { data: awards } = useWorksheetBadgeAwards(accountId, submissionId, visible);
@@ -61,30 +73,70 @@ export function BadgeCelebration({ submissionId, studentName, visible }: {
 
   const { student, student_id } = awards[0];
   const tier = getBorderTier((student?.awards ?? awards).map(({ badge_type }) => badge_type));
+  const heading = awards.length === 1 ? "Growth badge earned" : "Growth badges earned";
+
   return (
-    <Card className="@container border-primary/20 bg-secondary/45" role="region" aria-label="Growth badges earned">
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <StudentAvatar
-            size="lg"
-            studentId={student_id}
-            studentName={studentName}
-            avatarId={student?.avatar_id}
-            borderTier={tier}
-          />
-          <div className="min-w-0">
-            <CardTitle>{awards.length === 1 ? "Growth badge earned" : "Growth badges earned"}</CardTitle>
-            <p className="text-muted-foreground text-sm">{BORDER_NAMES[tier]} border</p>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <ul className="grid gap-3 @min-[38rem]:grid-cols-2">
-          {awards.map((award) => (
-            <AwardReveal key={award.id} accountId={accountId} awardId={award.id} type={award.badge_type} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <section className="@container" aria-label={heading}>
+      <Accordion
+        key={submissionId ?? "badges"}
+        multiple
+        defaultValue={defaultOpen ? ["badges"] : []}
+        className="rounded-2xl border-primary/20 bg-secondary/45"
+      >
+        <AccordionItem value="badges" className="border-0 data-open:bg-transparent">
+          <AccordionTrigger className="items-center gap-3 px-4 py-3 cursor-pointer hover:no-underline hover:bg-secondary/70 transition-colors focus-visible:ring-primary/40">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <StudentAvatar
+                size="lg"
+                studentId={student_id}
+                studentName={studentName}
+                avatarId={student?.avatar_id}
+                borderTier={tier}
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-heading text-sm font-semibold leading-snug text-foreground">
+                    {heading}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="border-primary/20 bg-background/80 text-primary font-sans tabular-nums"
+                  >
+                    {awards.length}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground text-xs sm:text-sm font-normal">
+                  {BORDER_NAMES[tier]} border
+                </p>
+              </div>
+            </div>
+            <div
+              aria-hidden="true"
+              className="hidden @min-[28rem]:flex items-center gap-1.5 shrink-0 group-aria-expanded/accordion-trigger:hidden"
+            >
+              {awards.map((award) => (
+                <BadgeIcon
+                  key={award.id}
+                  type={award.badge_type}
+                  className="size-7"
+                />
+              ))}
+            </div>
+          </AccordionTrigger>
+          <AccordionContent className="border-t border-primary/15 pt-3.5 pb-4 [&_p:not(:last-child)]:mb-0">
+            <ul className="grid gap-3 @min-[38rem]:grid-cols-2">
+              {awards.map((award) => (
+                <AwardReveal
+                  key={award.id}
+                  accountId={accountId}
+                  awardId={award.id}
+                  type={award.badge_type}
+                />
+              ))}
+            </ul>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </section>
   );
 }
