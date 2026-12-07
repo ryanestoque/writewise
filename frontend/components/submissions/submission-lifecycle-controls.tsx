@@ -357,6 +357,12 @@ export function SubmissionLifecycleControls({
   );
 
   const mobileFullWidth = variant === "footer" || variant === "completion";
+  const mobileButtonWidthClass =
+    variant === "footer"
+      ? "w-full @min-[24rem]:w-auto"
+      : variant === "completion"
+        ? "w-full @min-[22rem]:w-auto"
+        : "";
 
   const releaseButton = canRelease ? (
     <Button
@@ -370,7 +376,7 @@ export function SubmissionLifecycleControls({
       aria-busy={release.isPending}
       className={cn(
         "h-11 sm:h-9 min-h-11 sm:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs",
-        mobileFullWidth && "w-full sm:w-auto"
+        mobileFullWidth && mobileButtonWidthClass
       )}
       title="Release score and diagnostic feedback to parent"
     >
@@ -398,8 +404,8 @@ export function SubmissionLifecycleControls({
           onClick={() => setReturnOpen(true)}
           disabled={pending}
           className={cn(
-            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg",
-            mobileFullWidth && "w-full sm:w-auto"
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg shrink-0",
+            mobileFullWidth && mobileButtonWidthClass
           )}
           title="Return worksheet to student/parent for another attempt"
         >
@@ -415,8 +421,8 @@ export function SubmissionLifecycleControls({
           onClick={() => act("pin")}
           disabled={pending || !work}
           className={cn(
-            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg",
-            mobileFullWidth && "w-full sm:w-auto"
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-3 text-xs font-medium rounded-lg shrink-0",
+            mobileFullWidth && mobileButtonWidthClass
           )}
         >
           Count this attempt
@@ -430,8 +436,8 @@ export function SubmissionLifecycleControls({
           onClick={() => act("unpin")}
           disabled={pending}
           className={cn(
-            "h-11 md:h-9 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground",
-            mobileFullWidth && "w-full sm:w-auto"
+            "h-11 md:h-9 min-h-11 md:min-h-0 px-2.5 text-xs font-medium rounded-lg text-muted-foreground hover:text-foreground shrink-0",
+            mobileFullWidth && mobileButtonWidthClass
           )}
         >
           Use automatic selection
@@ -488,25 +494,27 @@ export function SubmissionLifecycleControls({
       return (
         <div
           className={cn(
-            "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-border/70 pt-3",
+            "@container border-t border-border/70 pt-3",
             className
           )}
         >
-          <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5">
-            <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
-            <span>Result released to parent</span>
-          </p>
-          {onNavigateNext && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={onNavigateNext}
-              className="w-full sm:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
-            >
-              <span>Next student</span>
-              <ArrowRight data-icon="inline-end" aria-hidden="true" />
-            </Button>
-          )}
+          <div className="flex flex-col @min-[22rem]:flex-row @min-[22rem]:items-center justify-between gap-2.5">
+            <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
+              <span>Result released to parent</span>
+            </p>
+            {onNavigateNext && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onNavigateNext}
+                className="w-full @min-[22rem]:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
+              >
+                <span>Next student</span>
+                <ArrowRight data-icon="inline-end" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         </div>
       );
     }
@@ -515,13 +523,15 @@ export function SubmissionLifecycleControls({
     return (
       <div
         className={cn(
-          "flex flex-col sm:flex-row sm:items-center justify-end gap-2.5 border-t border-border/70 pt-3",
+          "@container border-t border-border/70 pt-3",
           className
         )}
       >
-        {error && <FieldError className="text-xs font-medium">{error}</FieldError>}
-        {releaseButton}
-        {releaseConfirmDialog}
+        <div className="flex flex-col @min-[22rem]:flex-row @min-[22rem]:items-center justify-end gap-2.5">
+          {error && <FieldError className="text-xs font-medium">{error}</FieldError>}
+          {releaseButton}
+          {releaseConfirmDialog}
+        </div>
       </div>
     );
   }
@@ -529,6 +539,7 @@ export function SubmissionLifecycleControls({
   // Unified page footer variant: single border-top action row replacing stacked cards
   if (variant === "footer") {
     const hasSecondary = Boolean(completed || work?.pinned_submission_id);
+    const hasExtraSecondary = Boolean((completed && !active) || work?.pinned_submission_id);
     const showReleasedNote = Boolean(showRelease && isReleased);
     if (!hasSecondary && !canRelease && !showReleasedNote) return null;
 
@@ -536,17 +547,29 @@ export function SubmissionLifecycleControls({
       <div
         ref={focusTarget}
         tabIndex={-1}
-        className={cn("flex flex-col gap-2.5 border-t border-border/70 pt-3", className)}
+        className={cn("@container flex flex-col gap-2.5 border-t border-border/70 pt-3", className)}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div
+          className={cn(
+            "flex flex-col gap-2.5",
+            hasExtraSecondary
+              ? "@min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:justify-between"
+              : "@min-[34rem]:flex-row @min-[34rem]:items-center @min-[34rem]:justify-between"
+          )}
+        >
           {showReleasedNote && (
-            <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5 min-w-0">
+            <p className="text-xs font-medium text-band-4-text flex items-center gap-1.5 whitespace-nowrap shrink-0">
               <CheckCircle2 className="size-3.5 text-band-4-text shrink-0" aria-hidden="true" />
               <span>Result released to parent</span>
             </p>
           )}
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:ml-auto">
+          <div
+            className={cn(
+              "flex flex-col @min-[24rem]:flex-row @min-[24rem]:flex-wrap items-stretch @min-[24rem]:items-center @min-[24rem]:justify-end gap-2",
+              hasExtraSecondary ? "@min-[44rem]:ml-auto" : "@min-[34rem]:ml-auto"
+            )}
+          >
             {secondaryActionButtons}
             {releaseButton}
             {showReleasedNote && onNavigateNext && (
@@ -554,7 +577,7 @@ export function SubmissionLifecycleControls({
                 type="button"
                 size="sm"
                 onClick={onNavigateNext}
-                className="w-full sm:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
+                className="w-full @min-[24rem]:w-auto h-11 md:h-9 min-h-11 md:min-h-0 px-4 text-xs font-semibold shrink-0 rounded-lg shadow-xs"
               >
                 <span>Next student</span>
                 <ArrowRight data-icon="inline-end" aria-hidden="true" />
