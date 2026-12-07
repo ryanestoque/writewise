@@ -309,7 +309,7 @@ export function NotificationList({
           </EmptyContent>
         </Empty>
       ) : (
-        <ScrollArea className="flex-1 min-h-0">
+        <ScrollArea className="flex-1 min-h-0" viewportClassName="overscroll-contain">
           <div className="flex flex-col gap-3 pr-2 pb-2">
             {groups.map((group) => (
               <div key={group.label} className="flex flex-col gap-1">
