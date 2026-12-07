@@ -724,7 +724,6 @@ export function ProgressPageContent() {
                 userId={userId}
                 childId={selectedChildId}
                 childName={selectedChild.fullName}
-                childAvatarId={selectedChild.avatarId}
                 history={history}
                 onOpenRubric={openRubric}
                 onOpenCursiveGuide={openCursiveGuide}
