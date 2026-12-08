@@ -111,14 +111,14 @@ export function WorksheetHistory({
         }
       />
       <SheetContent className="w-full sm:max-w-lg flex flex-col">
-        <SheetHeader className="pr-12 pb-2">
+        <SheetHeader className="px-4 pt-4 pb-3 pr-14 sm:px-6 sm:pt-5 sm:pb-3 sm:pr-14 border-b border-border/70">
           <SheetTitle>Worksheet History</SheetTitle>
           <SheetDescription>
             {studentName} · {attempts.length} {attempts.length === 1 ? "attempt" : "attempts"} submitted, newest first.
             Inspect assessment feedback or switch displayed attempts.
           </SheetDescription>
         </SheetHeader>
-        <ol className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-6 pb-6 pt-2">
+        <ol className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 sm:px-6 pb-6 pt-4">
           {attempts.map((attempt, index) => {
             const score = resolveSubmissionScore(attempt);
             const status =

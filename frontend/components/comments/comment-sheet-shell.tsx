@@ -50,7 +50,7 @@ export function CommentSheetContent({
 
   return (
     <SheetContent className={cn("w-full overflow-y-auto sm:max-w-lg", className)}>
-      <SheetHeader className="shrink-0 px-4 pt-3.5 pb-2 pr-14 sm:pt-4">
+      <SheetHeader className="shrink-0 px-4 pt-4 pb-3 pr-14">
         <SheetTitle className="line-clamp-2" title={title}>
           {title}
         </SheetTitle>

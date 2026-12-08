@@ -757,7 +757,7 @@ function UploadFlow({
       </p>
 
       <ResponsiveRichOverlayHeader className="shrink-0 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-3.5 border-b border-border">
-        <div className="min-w-0 pr-10 sm:pr-8">
+        <div className="min-w-0 pr-12 sm:pr-8">
           <ResponsiveRichOverlayTitle className="text-base sm:text-lg font-semibold text-foreground">
             Upload Student Worksheet
           </ResponsiveRichOverlayTitle>

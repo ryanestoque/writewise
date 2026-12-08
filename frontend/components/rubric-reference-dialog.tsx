@@ -411,8 +411,8 @@ export function RubricReferenceDialog({
         overlayClassName="bg-foreground/25 supports-backdrop-filter:backdrop-blur-xs"
         className="p-0 overflow-hidden flex flex-col gap-0 shadow-warm w-[calc(100%-1.5rem)] sm:max-w-2xl max-h-[min(90dvh,calc(100dvh-2rem))] rounded-2xl"
       >
-        <ResponsiveRichOverlayHeader className="p-4 sm:p-5 pb-2 shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 pr-10 sm:pr-8">
+        <ResponsiveRichOverlayHeader className="p-4 sm:p-5 pb-3 sm:pb-3.5 border-b border-border/80 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 pr-12 sm:pr-10">
             <ResponsiveRichOverlayTitle className="text-base sm:text-lg font-heading font-semibold text-foreground tracking-tight">
               {isParent ? "Score Guide" : "Scoring Rubric"}
             </ResponsiveRichOverlayTitle>

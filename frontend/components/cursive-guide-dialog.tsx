@@ -423,7 +423,7 @@ export function CursiveGuideDialog({
         {/* Streamlined Header: Title + Stepper (Mobile) / Search (Desktop) */}
         <ResponsiveRichOverlayHeader className="shrink-0 gap-3 border-b border-border/70 bg-card/95 p-3.5 pb-3 backdrop-blur-xs sm:p-5 sm:pb-3.5 print:hidden">
           {isMobile && mobileView === "detail" ? (
-            <div className="flex min-w-0 items-center justify-between gap-2 pr-14 sm:pr-8">
+            <div className="-mt-1.5 flex min-w-0 items-center justify-between gap-2 pr-12 sm:pr-8">
               {/* Back to Grid Button */}
               <div className="flex min-w-0 items-center gap-2">
                 <Button
@@ -472,7 +472,7 @@ export function CursiveGuideDialog({
               </div>
             </div>
           ) : (
-            <div className="flex min-w-0 items-center justify-between gap-3 pr-14 sm:pr-8">
+            <div className="flex min-w-0 items-center justify-between gap-3 pr-12 sm:pr-8">
               <ResponsiveRichOverlayTitle className="truncate font-heading text-base font-semibold tracking-tight text-foreground sm:text-lg">
                 Cursive Alphabet Guide
               </ResponsiveRichOverlayTitle>

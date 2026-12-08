@@ -1171,8 +1171,8 @@ export function QualityErrorCard({
             className="w-[calc(100%-1.5rem)] max-w-3xl sm:max-w-3xl p-0 gap-0 overflow-hidden flex flex-col max-h-[min(92dvh,calc(100dvh-2rem))] border border-border shadow-warm"
           >
             {/* Modal Header: Title and Zoom Toolbar */}
-            <ResponsiveRichOverlayHeader className="p-3 sm:p-3.5 bg-muted/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
-              <div className="flex items-center gap-2 pr-10 sm:pr-0">
+            <ResponsiveRichOverlayHeader className="px-4 py-3.5 sm:p-4 bg-muted/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+              <div className="flex items-center gap-2 pr-12 sm:pr-0">
                 <ResponsiveRichOverlayTitle className="text-sm sm:text-base font-semibold text-foreground">
                   Captured Worksheet Photo
                 </ResponsiveRichOverlayTitle>

@@ -1087,7 +1087,7 @@ function PhotoPreviewDialog({
       <ResponsiveRichOverlay open={open} onOpenChange={onOpenChange}>
         <ResponsiveRichOverlayContent className="w-[calc(100%-1.5rem)] sm:max-w-3xl max-h-[90dvh] p-0 gap-0 overflow-hidden flex flex-col shadow-warm">
           <ResponsiveRichOverlayHeader className="p-4 sm:p-5 border-b border-border/70">
-            <div className="flex items-start justify-between gap-2 pr-12 md:pr-9">
+            <div className="flex items-start justify-between gap-2 pr-12 md:pr-11">
               <div className="min-w-0 flex flex-col gap-1">
                 <ResponsiveRichOverlayTitle className="font-heading text-base sm:text-lg font-semibold text-foreground break-words">
                   {title}
@@ -1111,7 +1111,7 @@ function PhotoPreviewDialog({
                         variant="outline"
                         size="icon-sm"
                         disabled={deleteMutation.isPending}
-                        className="-mt-1 size-11 md:size-8 rounded-lg border-border/70 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer touch-manipulation"
+                        className="-mt-2 size-10 md:mt-0 md:size-8 rounded-lg border-border/70 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer touch-manipulation"
                         aria-label="Worksheet options"
                       />
                     }

@@ -66,7 +66,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="bg-secondary/80 hover:bg-secondary absolute top-3 right-3 sm:top-4 sm:right-4 size-11 md:size-9 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] cursor-pointer touch-manipulation"
+                className="bg-secondary/80 hover:bg-secondary absolute after:absolute after:-inset-0.5 md:after:hidden top-2 right-3 md:top-4 md:right-4 size-10 md:size-9 cursor-pointer touch-manipulation"
                 size="icon"
               />
             }
