@@ -31,7 +31,7 @@ const criteria = [
   },
   {
     id: "slant",
-    name: "Slant Uniformity",
+    name: "Slant uniformity",
     body: "Letters lean in one consistent direction across the page, with downstrokes running parallel.",
     note: "One letter tips backward. Next: keep downstrokes parallel to the forward slant guide.",
     Specimen: SlantSpecimen,
