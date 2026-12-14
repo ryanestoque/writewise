@@ -1,24 +1,11 @@
 # WriteWise — DEPLOYMENT.md
 
-## Phase 3 Slice 6 rollout
-
-Preserve the five historical comment migrations, including the separate enum addition, then apply 20261110122835, 20261110123032 and 20261110123214 in order. Never combine an enum addition and first use in one transaction. Each cutover file uses its own explicit transaction. Regenerate/compare actual API/database types and pass all seven upgrade proofs, full tests, network guard and security advisors on the paired source first.
-
-Cutover requires zero legacy private comments and zero comment_posted notices, including tombstones/read notices. Preflight locks old tables and fails closed with "Submission comment cutover requires empty legacy conversations"; failure leaves data/schema/migration history unchanged. Never guess an upload for old messages or silently delete test conversations/reset hosted data. The user's confirmation of test/no conversations is not hosted-cleanup authorization. Observed old rows need separately authorized resolution.
-
-Coordinate schema/backend/frontend: prevent old comment writers during cutover, migrate, deploy compatible exact-source backend/frontend, then validate independent source A/B privacy, unread/lock, Return and source deletion. Pair-only RPCs are retired; old HTTP writes safely return NOT_FOUND and old destinations require an upload choice. Ordinary notices, grades and email behavior remain. Rollback hides conversation entry points while retaining new schema/history/version guards; never restore pair writers or drop private data. No new env variable, worker, service or email configuration is required.
-
-Slice 4 email closeout may be deferred while core features and Slice 6 are accepted. Keep `EMAIL_DISPATCH_ENABLED=false` until sender, credentials, Vault/network permissions and manual/live-delivery QA are complete. Retain the email schema/outbox/preferences/helpers because later gradebook migrations reference that foundation. In-app notices continue independently; outbound due-soon/Return email remains unavailable or unverified. Pending outbox rows may accumulate, so review their eligibility before later activation. This closeout changes no delivery configuration.
-
-Feature-branch CI authorization covers disposable runners only. Hosted migrations/reset, main merge/deployment and email activation remain separate under existing platform/key-holder rules. Slice 4 manual/operational gates remain independent.
-
-
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 
-- **Document type:** Internal engineering operational runbook (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md)
+- **Document type:** Internal engineering operational runbook (companion to `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `CV_PIPELINE.md`, `ML_PIPELINE.md`, `DATABASE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `TESTING.md`)
 - **Team:** Ryan Christopher B. Estoque, John Lawrence V. Monleon, James David B. Asoy, Saara Eliana G. Ibag
-- **Status:** Draft v1
-- **Scope:** the concrete, actionable half of "how does this actually get deployed and operated" — one-time platform setup, ordered provisioning, config specifics, model deploy/rollback, backups, go-live sequencing, and decommission. This document answers **"what do I actually click/run, in what order."** For **"why is it structured this way,"** see ARCHITECTURE.md (system design), TECH_STACK.md (local dev, versions), TESTING.md (CI mechanics), and SECURITY.md (access-control rationale) — none of that is repeated here.
+- **Status:** Production (Post-Defense, December 2026)
+- **Scope:** the concrete, actionable half of "how does this actually get deployed and operated" — platform setup, config specifics, model deploy/rollback, backups, Phase 3/4 rollout notes, and decommission options. This document answers **"what do I actually click/run, in what order."** For **"why is it structured this way,"** see `ARCHITECTURE.md`, `TECH_STACK.md`, `TESTING.md`, and `SECURITY.md`.
 
 ---
 
@@ -38,10 +25,10 @@ All platform accounts (Vercel, Railway, Supabase, the GitHub repo) live under **
 
 ## 2. Environments & URLs
 
-Per ARCHITECTURE.md §3, there are exactly two environments (`dev`, `prod`) and no third staging environment. This document adds the concrete URL/hosting decisions ARCHITECTURE.md left unspecified:
+Per `ARCHITECTURE.md` §3, there are two environments (`dev`, `prod`) and no third staging environment:
 
-- **No custom domain.** The pilot runs on free platform subdomains — a Vercel `*.vercel.app` URL for the frontend and a Railway `*.up.railway.app` URL for the backend. This is a closed, invite-only pilot (small cohort, size TBD); a custom domain would add real cost and DNS/renewal overhead for zero functional benefit.
-- **Region:** Railway service deployed to the nearest available region to the Philippines at signup time (verify actual regional availability when provisioning — it varies by plan).
+- **Live domain:** Production frontend runs on **`https://writewise.tech`** (with contact/legal address `info@writewise.tech`, plus Vercel `*.vercel.app` preview URLs for PRs), backed by the Railway FastAPI service (`*.up.railway.app`).
+- **Region:** Railway service deployed to the nearest available region to the Philippines.
 
 ---
 
@@ -67,7 +54,7 @@ Deployment itself is **not** owned by GitHub Actions — Vercel's and Railway's 
 | Start command | `uv run uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` (or via Procfile) |
 | Region | Nearest available to Philippines |
 
-**Why a paid tier, given the team's preference to avoid subscriptions:** Railway removed its genuine free tier in 2023. What remains post-trial is a $1/mo "Free" plan capped at 0.5GB RAM / 0.5GB storage — not enough headroom for TensorFlow + OpenCV + a resident CNN model. The only real free-tier alternative (Render) trades that for a 512MB-RAM instance that spins down after 15 minutes of inactivity, adding a 30-60s cold start on top of the PRD's synchronous "wait in the same session" upload flow — a real risk during a live pilot, and untested against the actual model's memory footprint. Given that, the team elected to treat Railway's ~$5/mo as **one deliberate, team-split, one-time pilot expense** rather than reopen ARCHITECTURE.md's hosting choice — not an ongoing subscription commitment beyond the pilot's life (see §12 for what happens to this cost post-defense).
+**Why a paid tier, given the team's preference to avoid subscriptions:** Railway removed its genuine free tier in 2023. What remains post-trial is a $1/mo "Free" plan capped at 0.5GB RAM / 0.5GB storage — not enough headroom for TensorFlow + OpenCV + resident CNN/HTR models. The Railway Hobby (~$5/mo) plan provides the memory headroom and avoids cold starts on synchronous worksheet uploads (see §14 for post-defense lifecycle/decommission policy).
 
 ---
 
@@ -134,7 +121,7 @@ Self-service signup requires specific configuration in both `writewise-dev` and 
 | **Confirm email** | Auth → Providers → Email | **Enabled (ON)** | Requires users to verify email before their first sign-in. Prevents ghost accounts. |
 | **Minimum password length** | Auth → Password Policy | **10** | Enforces SECURITY.md §3 policy at the auth engine level. |
 | **Leaked password protection** | Auth → Password Policy | **Enabled (ON)** | Checks HaveIBeenPwned database on password set/reset. |
-| **Redirect URLs** | Auth → URL Configuration | Add `http://localhost:3000/auth/callback` (dev) and `https://<app>.vercel.app/auth/callback` (prod) | Required whitelist for email redirect validation. |
+| **Redirect URLs** | Auth → URL Configuration | Add `http://localhost:3000/auth/callback` (dev), `https://writewise.tech/auth/callback` (prod), and any active `https://<app>.vercel.app/auth/callback` URLs | Required whitelist for email redirect validation. |
 | **CAPTCHA protection** | Auth → Attack Protection (Bot and Abuse Protection) | **Enabled**, provider **Cloudflare Turnstile**, paste the Turnstile **Secret Key** | Protects signup, password sign-in, and password recovery. Pair with `NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY` in local development and Vercel env vars (Production + Preview). Add `localhost` and deployed domains to the Turnstile widget's allowed hostnames. Enable the setting and set the site key in the same deploy — enabling it without frontend CAPTCHA support blocks these auth requests. Login and recovery forms send a fresh token and reset the challenge after every attempt. |
 | **Confirm signup email template** | Auth → Email Templates → Confirm signup | `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/login` | Uses `token_hash` OTP verification so links work reliably across devices/browsers (skipping PKCE cookie constraints). |
 
@@ -142,10 +129,10 @@ Self-service signup requires specific configuration in both `writewise-dev` and 
 
 ## 9. Health-Ping Keep-Alive Workflow
 
-`writewise-prod`'s Supabase free-tier project auto-pauses after 7 days of inactivity (SECURITY.md §5.1). A scheduled GitHub Action pings the backend's health endpoint to prevent this.
+`writewise-prod`'s Supabase free-tier project auto-pauses after 7 days of inactivity (`SECURITY.md` §5.1). *(Note: `.github/workflows/health-ping.yml` is not yet committed to the repository; the snippet below is the reference template if enabling automated keep-alive.)*
 
 ```yaml
-# .github/workflows/health-ping.yml
+# .github/workflows/health-ping.yml (optional template — not yet committed)
 name: Health Ping
 on:
   schedule:
@@ -161,36 +148,35 @@ jobs:
 ```
 
 - **Daily cron**, well inside the 7-day auto-pause window, with margin for a missed run.
-- **`writewise-dev` is deliberately not pinged** — it's touched constantly during active development (every local `npm run dev` / `uv run uvicorn` session hits it), so it's very unlikely to sit idle for 7 days *during the build phase*. This becomes a real risk again once active development stops — see §12.
-- **Failure handling:** relies on GitHub's default behavior of emailing the repo owner when a scheduled workflow fails — no custom alerting built, consistent with the project's broader "no third-party observability service" stance (ARCHITECTURE.md §15).
+- **`writewise-dev` is deliberately not pinged** — once active development stops, it may auto-pause unless periodically visited (see §14).
+- **Failure handling:** relies on GitHub's default workflow-failure email notification.
 
 ---
 
-## 10. CNN Model Artifact Deployment & Versioning
+## 10. CNN & HTR Model Artifact Deployment & Versioning
 
-ARCHITECTURE.md §9 already establishes *where* the model lives (Supabase Storage, downloaded once at container startup) and *why* (updates shouldn't require a code redeploy). This section adds the concrete mechanics.
+`ARCHITECTURE.md` §9 establishes where the models live (private Supabase Storage bucket `MODEL_STORAGE_BUCKET=model-artifacts`, downloaded once at container startup and disk-cached in `backend/.cache/models/`).
 
 **Versioned filenames, never overwritten:**
 
 ```
-models/writewise-cnn-v1.keras
-models/writewise-cnn-v2.keras
-models/writewise-cnn-v3.keras
-...
+writewise-model.keras         # Active Stage 2 calibrated CNN (2.34M params)
+writewise-model-v2.keras      # Versioned CNN candidate artifact
+simplehtr_iam.keras           # SimpleHTR CTC transcription & alignment model
 ```
 
-`MODEL_ARTIFACT_PATH` (Railway env var, TECH_STACK.md §8.3) points at whichever version is currently active.
+`MODEL_ARTIFACT_PATH` and `HTR_MODEL_ARTIFACT_PATH` (Railway env vars, `TECH_STACK.md` §8.3) point at the active artifacts.
 
 **Deploying a new model version:**
-1. Upload the new `.keras` file to Supabase Storage under a new version filename (never overwrite an existing one)
-2. Update `MODEL_ARTIFACT_PATH` in Railway's dashboard to the new filename
-3. Railway auto-redeploys on any env var change — the new model loads at the next container startup (lifespan event, ARCHITECTURE.md §9)
+1. Upload the new `.keras` file to Supabase Storage (`model-artifacts`) via `training/upload_model.py` under a new versioned filename (never overwrite an existing one)
+2. Update `MODEL_ARTIFACT_PATH` (or `HTR_MODEL_ARTIFACT_PATH`) in Railway's dashboard to the new filename
+3. Railway auto-redeploys on env var change — the new model loads at container startup (lifespan event, `ARCHITECTURE.md` §9)
 
 **Rolling back a bad model:**
-1. Update `MODEL_ARTIFACT_PATH` back to the previous version's filename
+1. Update `MODEL_ARTIFACT_PATH` / `HTR_MODEL_ARTIFACT_PATH` back to the previous version's filename
 2. Redeploy (same env-var-change trigger)
 
-Old model versions are never deleted from Storage during the pilot — they're the safety net that makes rollback a one-line env var change instead of a scramble to reconstruct a prior training run.
+Old model versions are retained in Storage so rollback is a one-line env var change.
 
 ---
 
@@ -203,7 +189,7 @@ SECURITY.md §5.1 already decided the mechanism: a weekly manual `pg_dump` (via 
 - **Location:** one **shared** private cloud folder (e.g. a Google Drive folder shared only between the two named key-holders), access-restricted the same way as Railway/Supabase-prod (§7) — not two disconnected personal locations. If the person who ran last week's backup is unreachable, the other key-holder still needs to find it.
 - **Naming:** timestamped per run — `writewise-prod-backup-YYYY-MM-DD/` containing the `.sql` dump and the Storage bucket copy.
 - **Cadence:** weekly during the live Phase 1 window (SECURITY.md §5.1), by whichever key-holder is current.
-- **Retention:** backups are deleted on the **same 6-months-post-defense schedule as prod itself** (§12).
+- **Retention:** backups are deleted on the **same 6-months-post-defense schedule as prod itself** (§14).
 
 > ✅ **Resolved:** SECURITY.md §6.3 now explicitly extends the 6-months-post-defense deletion commitment to backup copies, not just the live database and Storage bucket.
 
@@ -225,42 +211,31 @@ Both platforms retain deployment history, so the fastest response to a broken de
 
 ---
 
-## 13. Phase 1 Go-Live Runbook
+## 13. Go-Live & Production Smoke Checklist *(Completed for Pilot / Defense)*
 
-TESTING.md §8 defines the **conditions** that must be true before Phase 1 launches (tests green, manual QA complete, backup/health-ping exercised, dependency audit done, second key-holder named). This section is the **ordered sequence of actions** for launch day itself, targeted for early September per PRD.md §5.
+Initial production rollout, Stage 2 calibration swap (`SCORING_ENGINE=calibrated`, `MODEL_ARTIFACT_PATH=writewise-model.keras`), and final defense are complete. Whenever shipping major schema or scoring updates:
 
-1. Confirm every item on TESTING.md §8's checklist is checked off
-2. Final `main` merge containing everything Phase 1 needs (teacher portal, upload, raw CV display, manual rubric entry) — auto-deploys to prod via Vercel/Railway
-3. **Manually smoke-test the actual prod URLs end-to-end** — create a real test activity, upload a real photo, confirm it processes correctly — before any real teacher touches the system. **Non-negotiable**: this is the last checkpoint before real children's data starts flowing, and the easiest step to skip under September time pressure.
-4. Create the real teacher accounts against `writewise-prod` (resolves ARCHITECTURE.md §5's "provisioning TBD" note)
-5. Hand off prod URLs + credentials to the pilot teachers, with a short orientation given they're non-technical users on a live system for the first time
-6. Monitor Railway's structured logs closely for the first several real submissions (ARCHITECTURE.md §15 — this is where that logging investment starts paying off)
+1. Confirm CI is green on `main` (lint, TypeScript, 8 migration upgrade proofs, OpenAPI/DB contract drift, full pytest, security advisors)
+2. Apply pending migrations in order against the verified target Supabase project (`supabase db push` without resetting hosted data)
+3. Verify `/api/health` returns `status: "ok"`, `scoring_engine: "calibrated"`, `model_stub: false`
+4. Smoke-test end-to-end upload, release, gradebook, comments, avatars, and badges on the live URLs and inspect Railway logs for errors
 
 ---
 
-## 14. Post-Defense Decommission Plan
+## 14. Post-Defense Retention & Decommission Policy
 
-At the **6-month-post-defense mark** (the same milestone SECURITY.md §6.3 already ties identified-data deletion to):
+Final defense completed in December 2026. Per `SECURITY.md` §6.3 (RA 10173), identified capstone pilot student data is retained for a 6-month buffer post-defense (covering panel follow-up or re-validation), after which the team executes either a clean identified-data purge (if keeping the platform running for new cohorts) or full capstone decommission:
 
-1. **Cancel the Railway subscription.** Once prod data is deleted, there's nothing left running that's worth the ongoing ~$5/mo.
-2. **Delete the `writewise-prod` Supabase project entirely** — not just emptied. This matches SECURITY.md §6.3's language of "a documented deletion pass, not left indefinitely" and avoids a project sitting around that would later need explaining.
-3. **Delete `writewise-dev`** as well — no more active development means no more reason to keep it running (and it becomes a fresh auto-pause risk with no health-ping covering it, per §9's noted revisit item).
-4. **Let the Vercel deployment go stale, rather than actively tearing it down.** It costs nothing on the free tier, and once Railway is cancelled it'll just show a non-functional login screen — harmless, and not worth a dedicated teardown step.
-5. **The GitHub repo stays up indefinitely** as the thesis artifact — this was never in question.
-
-This is a clean, deliberate decommission rather than an indefinite live deployment: the identified-data legal commitment (SECURITY.md §6.3, RA 10173) drives the infrastructure teardown timeline too, rather than the two being handled separately.
+1. Purge identified pilot rows and `submission-images` from `writewise-prod` plus all weekly backup archives (preserving only anonymized research exports)
+2. If decommissioning entirely: cancel the Railway subscription, delete `writewise-prod` and `writewise-dev` Supabase projects, leave Vercel dormant, and retain the GitHub repository as the capstone artifact
 
 ---
 
-## 15. Open Items / Cross-Doc Follow-Ups
+## 15. Open Operational Items
 
-Things this document surfaced that need a small edit elsewhere, not resolved here:
-
-- ~~SECURITY.md §2.1 needs a one-line addition making explicit that the two-named-key-holder restriction covers Railway dashboard access~~ — **Resolved**, SECURITY.md §2.1 now states this explicitly.
-- ~~SECURITY.md §6.3 needs a one-line addition extending the 6-months-post-defense deletion commitment to backup copies~~ — **Resolved**, SECURITY.md §6.3 now states this explicitly.
-- **Second Railway/Supabase-prod key-holder** is still unnamed (mirrors SECURITY.md §11's existing open item) — needs a name before Phase 1 launch, since §7's access restriction depends on knowing who the second person is.
-- **Region availability at Railway signup** should be verified at actual provisioning time (§4) rather than assumed — regional options can vary by plan and change over time.
-- **`writewise-dev`'s auto-pause exposure post-defense** (§9, §14): once active development stops but before the 6-month decommission point, `writewise-dev` has no health-ping covering it and could auto-pause. Low-stakes since it only holds seeded fake data, but worth a conscious decision rather than an accidental pause if `dev` is still wanted for any reason during that window.
+- **Second Railway/Supabase-prod key-holder (§7):** Record the designated second key-holder in ops documentation.
+- **Health-ping keep-alive workflow (§9):** Optional `.github/workflows/health-ping.yml` not yet committed.
+- **Optional Slice 4 hosted email timer activation (below):** Code and retirement migration are merged to `main`; `EMAIL_DISPATCH_ENABLED` remains `false` until hosted timer/inbox smoke is authorized.
 
 ## Phase 3 Slice 3 — Notification operations
 
@@ -282,10 +257,7 @@ If an authorized operator must pause this app's sweep, use `cron.alter_job(job_i
 
 ## Phase 3 Slice 4 - External email timer activation
 
-The external caller and retirement migration are implemented on the feature
-branch; implementation/CI, hosted rollout, timer execution and inbox receipt
-are distinct gates. No service or hosted migration is created by repository
-files. Keep both caller and backend dispatch disabled until activation review.
+The external caller (`ops/email-dispatch/`) and retirement migration (`20261112094548_retire_database_email_dispatch.sql`) are merged to `main` and CI-verified; hosted rollout, timer execution, and inbox receipt remain distinct operational gates. Keep both caller and backend dispatch disabled (`EMAIL_DISPATCH_ENABLED=false`) until activation review.
 
 Apply all versioned migrations, including
 `20261112094548_retire_database_email_dispatch.sql`, through the approved
@@ -372,3 +344,17 @@ secret, pause both, update their values privately, restart as needed, verify a
 controlled smoke, then restore the reviewed activation state. Rotate Resend keys
 only in backend settings. Do not restore the old pg_net path as rollback, reset
 queue rows, alter payload fingerprints or replay terminal messages.
+
+---
+
+## Phase 3 Slice 6 — Private submission comments rollout
+
+Preserve the five historical comment migrations, including the separate enum addition, then apply `20261110122835`, `20261110123032`, and `20261110123214` in order. Never combine an enum addition and first use in one transaction. Regenerate/compare API/database types and pass all eight upgrade proofs, full tests, and security advisors first.
+
+Cutover requires zero legacy private comments and zero `comment_posted` notices, failing closed with `"Submission comment cutover requires empty legacy conversations"`. Coordinate schema/backend/frontend rollout; rollback hides conversation entry points while retaining schema/history/version guards. Slice 4 email dispatch remains independently off (`EMAIL_DISPATCH_ENABLED=false`) until the external email timer activation sequence above completes.
+
+---
+
+## Phase 4 — Nullable spacing, Student avatars & Growth badges rollout
+
+Apply migrations `20261125000000` through `20261201160341` in order (`nullable_spacing_score`, `require_core_criteria_for_measurement_composite`, `phase4_student_avatars`, `phase4_badge_events`, `phase4_badge_store`, `phase4_first_steps_release`, `phase4_growth_badge_rules`). No new environment variables or background workers are required; the 16 stationery student avatar SVGs are bundled as static frontend assets under `frontend/public/avatars/`.

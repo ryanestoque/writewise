@@ -68,3 +68,10 @@ However, verifying cursive text presents specific challenges:
 ### Negative / Known Limitations
 - **Processing Overhead:** HSV filtering and morphological ruling line suppression add latency to the CV pipeline before inference occurs.
 - **Grayscale Scans:** The HSV line suppression strategy relies on colored ruling lines. Worksheets scanned strictly in grayscale will fall back to morphological line suppression, which can occasionally thin out genuine horizontal strokes (like the cross on a `t`).
+
+---
+
+## 5. Implementation Update (December 2026)
+
+- **Non-Rejecting Annotation Mode:** While `verify_target_text(...)` (with `0.65` / `0.60` thresholds and `CURSIVE_CONFUSION_PAIRS`) remains implemented in `backend/app/ml/htr.py`, `backend/app/api/submissions.py` no longer rejects submissions with `TARGET_TEXT_MISMATCH`. Instead, HTR runs after `run_cv_pipeline()` to record `detected_text`, `transcription_similarity`, and casing notes on `raw_output`, supply optional Pass C word-reconciliation tie-breaking, and power **CTC Viterbi forced-alignment letter zoning** (`ctc_forced_align`, `predict_word_with_probs`, returning `(128, 32, 1)` transposed input + `effective_width_ratio`).
+- **Stub Fallback Scope:** `app/ml/htr.py` falls back to stub mode in **any** environment when `ENVIRONMENT=test`, when `HTR_MODEL_ARTIFACT_PATH` is empty, or if model download/loading fails (non-fatal fallback with local disk caching via `backend/app/ml/cache.py`).

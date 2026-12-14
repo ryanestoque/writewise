@@ -1,46 +1,11 @@
 # WriteWise — TESTING.md
 
-## Phase 3 Slice 6 verification
+**Software Testing Strategy — Build & Verification Guide**
 
-**Verification closeout (2026-11-10):** After receiving the rollout and teacher/parent QA instructions, the user reported that everything was good and explicitly requested closeout on 2026-11-10 (Asia/Singapore). This closes the manual portal acceptance gate as **overall user-reported sign-off**; no independently observed or itemized teacher/two-parent/two-sibling walkthrough is claimed. [Current-head CI 42830142069](https://github.com/ryanestoque/writewise/actions/runs/42830142069), exact head `786210308420facd18fbacbb519bf6c05ca3bb60`, completed successfully: **1,038 tests**, all seven upgrade proofs, Ruff/ESLint/TypeScript, generated API/database comparisons, network guard and security advisors. This was rechecked through the GitHub Actions API at closeout; application/schema/test/workflow sources are unchanged from the previously verified application head `2eb8b7d`. Slice 6 is **Verified** and Phase 3 is **5/6 verified**. This documentation-only closeout changes no runtime/schema/test source. Slice 4 email remains pending; no hosted migration, production deployment, integration or live email activation is established by this acceptance.
-
-**Earlier automated checkpoints (manual gate pending at the time):**
-
-**Submission redesign final application-head result:** [CI 42827341087](https://github.com/ryanestoque/writewise/actions/runs/42827341087) on exact application source `2eb8b7dee85c02912162eacb0c1ecce1449b4486` passed **1,038 tests**, all seven upgrade proofs, Ruff/ESLint/TypeScript, actual API/database drift checks, network guard and security advisors. The final production webpack build and controlled actual-source browser/SDK/cache checks also passed. Temporary preview routes, build outputs, fixture processes and the focused checkpoint workflow are removed; existing dev server, environment files and dependencies are preserved. This documentation closeout changes no application/schema/test source. Real signed-in portal acceptance remains open; no hosted rollout or Slice 6 Verified claim follows.
-
-
-**Submission redesign (2026-11-10):** Current source uses separate submission threads. Historical results below verify the superseded activity-level design only. Red checkpoints [42815369719](https://github.com/ryanestoque/writewise/actions/runs/42815369719) and [42815585325](https://github.com/ryanestoque/writewise/actions/runs/42815585325) reproduced missing store/new RPCs; exact-source artifact 13765472700 from schema SHA 107137baf0c03d714390ff986b465f50ee50ff09 supplies actual DB types. Focused storage/read/write/notification/race/real-JWT tests passed 90 cases at 00e1955 and 95 at 26b21a5; a later checkpoint adds selective bulk deletion. The final application-head evidence above completes automated regression; real portal acceptance remains separate.
-
-The seventh localhost-only proof starts at 20261109131320: successful empty cutover preserves academic/ordinary notification/email fingerprints; separate legacy-comment and legacy-notice resets require atomic rejection and unchanged hashes/migration history. Never use hosted test data for these proofs. Existing six baseline proofs remain required.
-
-Controlled actual-source browser/SDK/QueryClient checks covered source A/B feed/Return/lock isolation, counted/newest/explicit selection, deep-link validation, no-upload state, draft separation, sign-out body hiding, source cache cleanup, 360px long-text layout, 1000 Unicode characters, Escape and opener focus. A delayed imperative older-page response reproduced stale deleted-body restoration without the guard, then remained unavailable with the guard. These checks do not constitute signed-in teacher/two-parent/two-sibling acceptance in the actual portals. Temporary fixtures and servers are removed; no frontend runner/dependency is added. Current evidence and open gates: [replacement execution record](superpowers/plans/2026-11-10-submission-private-comments.md).
-
-**Historical activity-thread evidence follows.**
-
-**Final application-head result:** [CI 42627290823](https://github.com/ryanestoque/writewise/actions/runs/42627290823) on paired source `ec580782fb454884e58e55bf2776c27feef8b301` is green: **1011 passed**, all six upgrade proofs, lint/types, actual API/database comparisons, network guard and security advisors. Expanded cases include the real gradebook CSV/log privacy sentinel, both observed single-read/post lock orders and recipient unlink before a teacher's gate. The final production webpack build excludes the removed browser fixture. User portal acceptance is still open; no hosted rollout or Slice 6 Verified claim follows from these checks.
-
-The inline implementation uses red-first database-free contracts/real-SDK transport cases and disposable-stack signed-in RLS/real-JWT API tests. CI `42624126430` on source `0daca8f` passed **1007 backend cases**, all six upgrade proofs, API drift, the network guard and security advisors; its sole expected provisional failure was the unpaired receipt database contract. Its exact-source actual artifact is paired before final-head verification. Final evidence and remaining user QA live in IMPLEMENTATION_STATUS.md and the [Slice 6 execution record](superpowers/plans/2026-11-09-phase3-private-comments.md).
-
-Database cases cover no-upload posting, current links/foreign teacher isolation, archived/unassigned history, scrubbing, Unicode limits, Return chronology/microseconds, 52-entry alert visibility, summary pagination/generic former-roster labels, fanout/coalescing/no self-alert/no email, rollback on either receipt or notice failure, preserved released grades, observed activity-lock revocations and concurrent monotonic posts. Read races use observed PostgreSQL waits, including a post coalescing behind an all-read snapshot. Ordinary read and prior-slice cases remain in the full suite. The sixth proof starts at `20261108062937` and hashes old work/grade/publication/notice/receipt/outbox/preferences and parent-visible facts before migration; the pre-upgrade schema assertion must fail.
-
-Ignored controlled probes exercise exact token lifetime during fetch and success/error parsing, expired refresh, 204 deletion, malformed response/pair checks, microsecond retention, older tombstones and exact alerted-entry presence. A temporary public-under-login fixture mounts the actual components against a localhost-only synthetic backend, then is removed before delivery. Browser checks cover 360px/desktop layout, long text, emoji counts, line breaks/escaping, deletion, both-role lock behavior, all read-only reasons, selected-child draft isolation, unread acknowledgment, keyboard focus, sign-out and denied-read body removal. The browser probe found and reproduced Strict Mode controller reuse, textarea overflow and in-flight cache removal retaining text; their fixes must be rerun before final verification. These checks are independent controlled evidence, not user-reported real-portal sign-off or hosted activation.
-
-## Phase 3 Slice 5 verification
-
-**User-reported QA closeout (2026-11-09):** The user reported Slice 5 was all good and explicitly requested closeout after receiving the teacher/parent checklist and discussing Unexcuse and decimal scoring. Overall user-reported sign-off closes the real-portal manual acceptance gate; it is not an independently observed or itemized walkthrough. [Final implementation-head CI 42474197080](https://github.com/ryanestoque/writewise/actions/runs/42474197080) on `4044746` passed full pytest, all five upgrade proofs, lint/types, actual generated contracts, the network guard and security advisors. Slice 5 is Verified; Phase 3 is 4/6 verified. Slice 4 email manual/operational gates, integration and hosted deployment remain separate.
-
-Gradebook tests cover recorded manual midpoints/calibrated precedence, Decimal half-up conversion, strict request/decimal response models, shared JSON/CSV assembly, hidden parent drafts, formula-safe CSV text, safe column grants and real-JWT isolation. A 1,092-cell integration case uses the actual caller timeout. SQL tests cover no-upload zero, publication revisions/idempotency, excused exclusion, maximum/removal rollback, lifecycle synchronization and coordinated deletion. Observed PostgreSQL lock waits establish race ordering; failed event insertion must roll back rubric and grade publication together.
-
-The upgrade proof starts at complete Slice 4 schema `20261103132241`, preparing two synthetic families, released/draft scores, notices/receipts, preferences and pending/skipped email. A schema assertion is deliberately red before migration application. Afterward, hashes and RLS reads check historical state, bands-only defaults, new zero/release, cross-family denial and retained metadata. The temporary manifest holds synthetic identifiers and an expected hash, never names, images, passwords or tokens.
-
-Docker/Podman is unavailable on the implementation machine; the user authorized this feature branch's disposable GitHub Actions runner. Delivered migrations are paired with actual generated artifacts from their exact tested SHAs. Local unit tests, Ruff, ESLint, TypeScript and production webpack build complement CI. Controlled browser fixtures verify rendering/interactions without establishing a hosted migration, live email or user manual QA sign-off. Exact evidence and open gates remain in `IMPLEMENTATION_STATUS.md` and the Slice 5 execution record.
-
-**Software Testing Strategy — Build Guide**
-
-- **Document type:** Internal engineering build guide (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, DEPLOYMENT.md)
-- **Scope:** the single source of truth for how this system's *code* is verified to work correctly — unit tests, integration tests, security tests, manual QA, and the milestone checklists that gate Phase 1 launch and the October defense. Absorbs the testing-strategy content previously scattered across ARCHITECTURE.md §13, CV_PIPELINE.md §11, ML_PIPELINE.md §10, and SECURITY.md §10 — those sections now point here rather than repeating it, the same "one place to update" move DATABASE.md already made on ARCHITECTURE.md §6.
-- **Explicitly out of scope:** the statistical/research validation — Spearman's Rho correlation against teacher scores, CNN Stage 1 accuracy/precision/recall/F1. That's a different question ("is the system's *judgment* accurate") than this document answers ("does the *code* do what it claims"), and it's already correctly owned by PRD.md §5/§11 and ML_PIPELINE.md §5 — see §1 below for why the line is drawn there.
-- **Status:** Draft v1
+- **Document type:** Internal engineering verification guide (companion to `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `CV_PIPELINE.md`, `ML_PIPELINE.md`, `DATABASE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `DEPLOYMENT.md`)
+- **Scope:** the single source of truth for how this system's *code* is verified — unit tests, integration tests, RLS/security tests, migration upgrade proofs, contract drift checks, external email caller tests, and manual QA.
+- **Explicitly out of scope:** offline statistical/research validation (Spearman's Rho correlation against teacher scores, CNN Stage 1 CCC metrics), which live in `PRD.md` §11, `ML_PIPELINE.md` §5, and `CALIBRATION_SCORING_GUIDE.md` §7.
+- **Status:** Production (Post-Defense, December 2026)
 
 ---
 
@@ -151,27 +116,27 @@ For the pre-Slice-1 baseline, replace `uv run pytest` with `uv run pytest tests/
 
 ### 3.2 CNN Mocking in Tests
 
-ML_PIPELINE.md §8 has the deployed container **fail startup entirely** if the model artifact can't load — correct behavior in production, but a blocker for testing: no fine-tuned model exists until Stage 1/2 training finishes (targeted late September), and PRD.md §5 explicitly wants Phase 2 built *in parallel* with that, not gated behind it.
+`ML_PIPELINE.md` §8 has the deployed container **fail startup entirely** if a configured model artifact can't load. In tests (`ENVIRONMENT=test`), `app.ml.inference.run_letter_formation_inference` runs in deterministic stub mode — returning a fixed, in-range score per word crop with no real forward pass or `.keras` download required.
 
-**Decision:** `app.ml.inference.run_letter_formation_inference` is swapped for a deterministic stub in every test run — returns a fixed, in-range score per word crop, no real forward pass, no real artifact required. The app's startup lifespan event (which downloads and loads the real model) is skipped entirely in test mode via a new `ENVIRONMENT=test` value — see §10, this is one line of new scope on top of TECH_STACK.md §8.3's existing `dev`/`prod` values.
+**HTR model mocking** follows the same pattern: `app.ml.htr` activates stub mode automatically in `ENVIRONMENT=test` or whenever `HTR_MODEL_ARTIFACT_PATH` is empty/unset (or fails to load).
 
-**HTR model mocking** follows the same pattern: `app.ml.htr` uses a module-level singleton loaded at startup. In `ENVIRONMENT=test`, it activates stub mode automatically — `verify_target_text()` returns `(True, target_text, 1.0)` for all inputs, and `predict_word_text()` returns an empty string. Unlike the CNN mock (which prevents startup failure), the HTR stub is the module's own built-in fallback — no test-specific patching needed. This also applies across any environment (dev or prod) when `HTR_MODEL_ARTIFACT_PATH` is empty or unset. Similarly, an unset or empty `MODEL_ARTIFACT_PATH` activates deterministic stub inference across environments.
-
-> **Why mock rather than require a real model in CI:** this unblocks integration-test writing from day one instead of gating it behind a September milestone, keeps CI fast and deterministic, and correctly stays in this document's lane (§1) — integration tests verify the pipeline is *wired together correctly*, not that the model's judgment is *good*, which is ML_PIPELINE §5/§10's separate, offline job. The real model gets exercised for real for the first time in an actual Railway deployment, exactly where ML_PIPELINE §8's fail-loud behavior is designed to catch a genuine problem.
+> **Why mock rather than require real models in CI:** keeps CI fast, deterministic, and independent of external Storage downloads while testing pipeline wiring end-to-end. Real `.keras` artifacts (`writewise-model.keras`, `simplehtr_iam.keras`) are verified offline (`training/`, `research/output/model_verification/`) and at container startup on Railway.
 
 ### 3.3 CI Job Steps
 
-Extends ARCHITECTURE.md §14's existing "why" (CI is a required merge-gate; Vercel/Railway's own integrations handle deploy, not Actions) with the "how":
+Actual steps executed by `.github/workflows/ci.yml` on every PR and push to `main`:
 
-1. Checkout, set up Node 24 + Python 3.13/`uv` (TECH_STACK §1).
-2. Install deps: `npm ci` (frontend), `uv sync` (backend).
-3. Lint/type-check: `ruff check .`, `eslint`, `tsc --noEmit`.
-4. `supabase start` — spins up the ephemeral stack (§3.1).
-5. Apply migrations: `supabase db reset` (or equivalent CLI migrate command).
-6. `uv run pytest` — full backend suite (§4, §5, §6.1) against the ephemeral stack, with the CNN mock (§3.2) active via `ENVIRONMENT=test`.
-7. `supabase stop` — tear down. Nothing persists to the next run.
+1. **Email timer unit & container check:** `node --test ops/email-dispatch/dispatch.test.mjs` (9 tests) + `docker build` & `docker run --rm` verifying default disabled mode.
+2. **Frontend static checks:** `npm ci`, `npm run lint` (ESLint), `npx tsc --noEmit`.
+3. **Backend lint:** `uv sync`, `uv run ruff check .`.
+4. **Ephemeral Supabase stack:** `supabase start` (CLI `2.115.0`) + `supabase db reset --local`.
+5. **8 legacy migration upgrade proofs:** `assignment`, `release`, `notification`, `email`, `gradebook`, `comment`, `submission_comment` (+ legacy-data cutover rejection), and `email_scheduler` retirement (`backend/tests/migrations/`).
+6. **Generated contract drift checks:** regenerates `frontend/types/api.ts` (`openapi-typescript@7.13.0`) and `frontend/types/database.ts` (`supabase gen types`) and enforces `git diff --exit-code`.
+7. **Full backend suite:** `uv run pytest` with `ENVIRONMENT=test` (87 `test_*.py` files / 837 `def test_` functions expanding to >1,050 collected test cases across API, RLS, CV, ML, scoring, diagnostic, core, and unit suites).
+8. **Security advisors gate:** `supabase db advisors --local --type security --level warn --fail-on error`.
+9. **Teardown:** `supabase stop --no-backup`.
 
-No frontend automated test step exists (§7 explains why), so the frontend side of this job is lint/type-check only.
+*(Note: Frontend utility logic also has 3 Node `node:test` files — 30 tests under `frontend/lib/utils/`: `activity-review.test.mjs`, `attempt-selection.test.mjs`, and `writing-tips.test.mjs` — runnable locally via `node --test frontend/lib/utils/*.test.mjs`; training notebook regression suites live in `training/tests/` with 25 tests.)*
 
 ---
 
@@ -218,8 +183,8 @@ Stage 1's real evaluation (CCC held-out test set, Accuracy/Precision/Recall/F1) 
 
 ### 4.3 Scoring Layer Tests (`backend/app/scoring/`)
 
-- **`ManualScoreProvider`:** trivial by design (ARCHITECTURE §10) — test that it returns exactly the `manual_score` values it was given, unmodified.
-- **`CalibratedScoreProvider`:** test that a known raw measurement, run through a known threshold formula, produces the expected score — deterministic formula-application testing, **not** a test that the thresholds themselves are *correct* (that's the Spearman's Rho validation, §1's out-of-scope line). Until PRD §5's "Between Phases" calibration step actually derives real thresholds, this provider's tests necessarily use placeholder formulas — see §11.
+- **`ManualScoreProvider`:** returns `null` automated scores while preserving teacher-entered `manual_score` ratings.
+- **`CalibratedScoreProvider` (`backend/tests/scoring/test_provider.py`):** deterministic verification of the empirically calibrated formulas (`SLANT_TARGET_DEG = 12.97`, C1 hyperbolic tail `MIN_CV_CRITERION_SCORE = 5.0`, nullable single-word spacing, nullable unsupported slant, and dynamic 3/4/5-criterion composite averaging). Also covered by `backend/tests/unit/test_gradebook_scoring.py` for Decimal point conversion.
 
 ---
 
@@ -231,11 +196,9 @@ Covers ARCHITECTURE.md §8's synchronous pipeline end-to-end: upload → quality
 
 | Test case | Expected result |
 |---|---|
-| Valid submission, `SCORING_ENGINE=manual` | `201`, `scores.*` and `overlay` all `null` (API_SPEC §3.3) |
-| Valid submission, `SCORING_ENGINE=calibrated` | `201`, `scores.*` populated via mocked-formula `CalibratedScoreProvider` |
-| Valid submission, HTR text matches target | `201`, submission proceeds to scoring |
-| Valid submission, HTR text does not match target | `422 TARGET_TEXT_MISMATCH`, rejected `Submission` row persisted |
-| Submission with `bypass_text_check=true` despite HTR mismatch | `201`, submission proceeds despite mismatch |
+| Valid submission, `SCORING_ENGINE=manual` | `201`, `scores.*` are `null`; `overlay` is populated (`API_SPEC.md` §3.4) |
+| Valid submission, `SCORING_ENGINE=calibrated` | `201`, `scores.*` populated via `CalibratedScoreProvider` (with nullable spacing/slant when N/A) |
+| Valid submission, HTR transcription | `201`, `detected_text`, `transcription_similarity`, casing notes & CTC letter zones recorded (non-rejecting annotation) |
 | Blurry / dark / low-contrast / low-resolution image | `422`, matching `QUALITY_GATE_*` code, `submission` row persisted with `status = 'rejected'` |
 | Word count wildly off from `activity.target_text` | `422 SEGMENTATION_COUNT_MISMATCH` |
 | Wrong MIME type | `400 UNSUPPORTED_FILE_TYPE` |
@@ -257,7 +220,7 @@ Covers ARCHITECTURE.md §8's synchronous pipeline end-to-end: upload → quality
 
 `tests/api/test_submission_deletion_failures.py` exercises the actual routes and Supabase SDK with controlled HTTP responses. These tests cover failure orchestration, not Postgres transaction semantics. Normal suite collection still loads `tests/conftest.py` and requires the ephemeral stack. To run only the transport cases without that bootstrap, configure dummy local Supabase settings and `ENVIRONMENT=test`, then run `uv run pytest --confcutdir=tests/api tests/api/test_submission_deletion_failures.py` from `backend/`. The success tests in `test_submissions.py` and `test_submissions_parent.py` exercise real Storage deletion and cascades against the ephemeral stack. A change to deletion still requires the full ephemeral suite (§3.3).
 
-> The last two rows close API_SPEC.md §8's own flagged gap ("`MANUAL_SCORING_DISABLED` has no automated end-to-end test yet"). Both are testable today by setting the config flag in the test environment — neither depends on real calibration thresholds existing yet, so there's no reason to wait for PRD §5's "Between Phases" step to close this.
+> The `PATCH /submissions/{id}/manual-score` rows above verify both rubric persistence and `403 MANUAL_SCORING_DISABLED` when `SCORING_ENGINE=calibrated`.
 
 ---
 
@@ -293,108 +256,78 @@ For the RLS-gated direct-read paths FastAPI never touches (ARCHITECTURE §4) —
 
 ---
 
-## 7. Frontend Manual QA Checklist
+## 7. Frontend Testing & Manual QA Checklist
 
-ARCHITECTURE.md §13's call stands: **no automated frontend test suite** — not worth the setup/maintenance cost for a 4-person team on a compressed runway relative to what manual click-through testing already catches at this scale. What was missing was a *checklist* to make "QA'd manually" actually mean something consistent, rather than depending on whoever happens to look at a screen that week remembering what to check.
+Pure TypeScript helper modules have automated Node unit tests (`node --test frontend/lib/utils/*.test.mjs`, 30 tests covering activity review, attempt selection, and dynamic writing tips). Full rendered browser UI flows remain verified via targeted manual QA against `docs/DESIGN.md`:
 
-One row per DESIGN.md §6 screen, run pre-launch (Phase 1 rows) and pre-defense (full inventory):
-
-| Screen | Pass conditions |
+| Area / Screen | Pass conditions |
 |---|---|
-| Login | Role-aware redirect lands teacher/parent on the correct portal |
-| Parent invite/accept | Invite link → set password → lands in parent portal, correctly linked to child |
-| Settings | Profile/password/sign-out work for both roles |
-| Class roster | Add/edit student works; empty state matches DESIGN §8.3 |
-| Create activity | Target text saves; no way to submit an empty target |
-| Activity list | Empty state matches DESIGN §8.3 |
-| Submission upload | Native picker opens; confirm step names correct student + activity (DESIGN §7.1); Submit button disables on tap (API_SPEC §5) |
-| Processing state | Staged progress text advances; doesn't outlast or undershoot real backend timing |
-| Phase 1 result view | Raw measurements display; manual rubric segmented-button-group submits all five bands together |
-| Phase 2 result view | Calibrated score, band, and overlay render; replaces (not duplicates) the Phase 1 view |
-| Class-wide dashboard | Sortable by weakest criterion; band-color indicators pair with text labels (DESIGN §9) |
-| Per-student drill-down | Per-criterion trend history renders correctly |
-| Child progress dashboard (parent) | Per-criterion + composite trend renders; multi-child switcher works if applicable |
-| Latest diagnostic feedback (parent) | Overlay + text breakdown render at correct visual weight (DESIGN §7.4) |
-| Parent submission upload | Same pass conditions as teacher upload, scoped to assigned take-home activity |
-| Submission attempt deletion (teacher) | "Delete Attempt" confirmation dialog removes submission and measurements, updates roster and activity attempt lists |
-| Take-home submission deletion (parent) | "Delete Upload" visible on un-graded assignments, confirmation removes upload; hidden/disabled once graded |
+| Public Landing (`/`) & Legal (`/privacy`, `/terms`) | Interactive `Assessment marks` demo, responsive nav, readable legal TOC and links |
+| Auth (`/login`, `/signup`, `/reset-password`, `/accept-invite`) | Turnstile CAPTCHA renders, role-aware redirects, parent invite link works |
+| Settings (`/settings`, `/parent-settings`) | Profile, School/Institution (teacher), password update, email notification toggle persist |
+| Class Roster & Sections (`/roster`) | Add/edit/bulk-add students, manage sections, resend parent invite, avatar picker |
+| Activities & Targeting (`/activities`, `/activities/[id]`) | Title, instructions, due date, close-after-due, points, section/student targeting, archive/CSV |
+| Submission Upload & Processing | Native picker, 13-code quality gate feedback, staged progress, Return/Release/pinning |
+| Assessment & Diagnostics | Calibrated bands (`25/50/75`), `Writing marks` SVG overlay, accordion notes, dynamic `Writing tip`, N/A spacing/slant |
+| Gradebook (`/gradebook`) | Section grid, overrides, Assign 0, Excuse, release controls, formula-safe CSV download |
+| Notifications & Private Comments | Header bell polling, deep links, mark read/all-read, per-submission threads, lock/delete |
+| Parent Portal (`/progress`) | 4 tabs (`Recent`, `Practice`, `Progress`, `Grades`), always-visible numeric scores, urgent practice banner, Growth badges, avatar picker, take-home upload/delete |
+| Reference Dialogs | `CursiveGuideDialog` (SVG Alphabet + custom `Word Preview`), `RubricReferenceDialog` (5×4 analytic descriptors) |
 
-Every row also gets a quick pass against DESIGN.md's token system generally: no red anywhere in the diagnostic band system, role-based routing actually blocks the wrong role (not just hides nav), keyboard focus visible.
+Every pass also checks `DESIGN.md` invariants: no alarm red in diagnostic bands, dual-signal color + text labels, full-width fluid canvas, keyboard focus visibility, and `prefers-reduced-motion`.
 
 ---
 
-## 8. Pre-Phase-1-Launch Checklist
+## 8. Milestone Checklists (Historical — Completed Through December 2026 Defense)
 
-Consolidates scattered "needs to happen before real student data flows" items from SECURITY.md §8/§11 into one place to check off, targeted for early September per PRD.md §5's roadmap:
-
-- [ ] Full backend test suite green in CI (§4, §5, §6.1)
-- [ ] Manual QA checklist (§7) run against the Phase 1 screen set (roster, activity creation, upload, processing, Phase 1 result view)
-- [ ] Weekly backup script exercised at least once, with an actual restore test performed — not just "the script ran without erroring" (SECURITY §11)
-- [ ] Health-ping GitHub Action exercised and confirmed working
-- [ ] `pip-audit` and `npm audit` run, any serious findings triaged (SECURITY §8)
-- [ ] Second prod-key holder (SECURITY §2.1/§11) named and access confirmed working
+- [x] Full backend test suite green in CI (87 test modules, 8 upgrade proofs, contract drift, security advisors)
+- [x] Automated negative-auth, upload-hardening, and RLS test suites implemented (`backend/tests/api/`, `tests/core/`, `tests/rls/`)
+- [x] `MODEL_ARTIFACT_PATH` configured in production pointing to calibrated `writewise-model.keras` (`SCORING_ENGINE=calibrated`, `model_stub=false`)
+- [x] Phases 1–4 manual QA sign-offs completed (Phase 3 Slice ④ hosted email timer activation remains intentionally deferred/OFF)
+- [ ] Optional ops follow-ups: commit `.github/workflows/health-ping.yml` if keep-alive automation is needed; finalize hosted email timer smoke before enabling `EMAIL_DISPATCH_ENABLED`
 
 ---
 
-## 9. Pre-Defense Checklist
+## 9. Actual Test Suite Structure
 
-Targeted for October, ahead of the technical defense:
-
-- [ ] Full backend test suite green in CI (§4, §5, §6.1)
-- [ ] Manual RLS checklist (§6.2) run
-- [ ] Manual QA checklist (§7) run against the **full** screen inventory (Phase 1 + Phase 2 + parent screens)
-- [ ] `MODEL_ARTIFACT_PATH` configured in production Railway environment variables pointing to calibrated `.keras` artifact in Supabase Storage (disables stub fallback mode)
-- [ ] `pip-audit` and `npm audit` run again, findings triaged (SECURITY §8)
-- [ ] Dependency versions confirmed still inside their supported window (TECH_STACK §1's "actively supported through defense season" table)
-
----
-
-## 10. Module Structure
-
-Mirrors `backend/app/`'s structure (CV_PIPELINE §9, ML_PIPELINE §9, API_SPEC §6), which ARCHITECTURE §2 already reserves `backend/tests/` for:
+Mirrors `backend/app/` plus dedicated RLS, unit, and migration upgrade directories (**87 `test_*.py` files / 837 `def test_` functions**):
 
 ```
 backend/tests/
-├── conftest.py             # shared pytest fixtures: ephemeral Supabase client,
-│                             auth-token factories, ENVIRONMENT=test wiring
-├── synthetic.py             # CV synthetic-image generator functions (§4.1) —
-│                             not fixture files, generator functions
-├── cv/
-│   ├── test_quality_gate.py
-│   ├── test_preprocessing.py
-│   ├── test_guide_lines.py
-│   ├── test_segmentation.py
-│   └── features/
-│       ├── test_slant.py
-│       ├── test_spacing.py
-│       ├── test_baseline.py
-│       └── test_size.py
-├── ml/
-│   └── test_inference.py    # Stage 2 plumbing tests only (§4.2)
-├── scoring/
-│   └── test_score_providers.py
-├── integration/
-│   └── test_submissions.py  # §5's full table
-└── security/
-    └── test_auth_negative_paths.py   # §6.1's table
+├── conftest.py                       # ephemeral Supabase fixtures, auth factories, ENVIRONMENT=test guard
+├── test_analyze_correlations.py      # correlation & threshold derivation tests
+├── test_export_dataset.py            # anonymized exporter tests
+├── test_main.py                      # /api/health & app wiring tests
+├── test_scan_attempt_audit.py        # scan attempt export audit tests
+├── test_synthetic.py                 # synthetic image generator tests
+├── api/                              # 9 route integration suites (activities, assignments, auth_metadata,
+│                                     # avatars, sections, students, submissions, submissions_parent, deletion_failures)
+├── core/                             # test_image_hardening.py (magic bytes, pixel cap, EXIF stripping)
+├── cv/                               # 14 modules (alignment, baseline, guide_lines, models, pipeline, preprocessing,
+│                                     # quality_gate, reconciliation, scale_normalization, segmentation, size, slant,
+│                                     # spacing, tracing)
+├── diagnostic/                       # test_engine.py, test_rules.py (25/50/75 cutoffs, N/A spacing overlay)
+├── migrations/                       # 8 legacy upgrade proof scripts (assignment, release, notification, email,
+│                                     # gradebook, comment, submission_comment, email_scheduler)
+├── ml/                               # 5 modules (cache, gradcam, htr, inference, models)
+├── rls/                              # 27 RLS & transactional SQL suites (Phase 3 Slices 1–6 + Phase 4 avatars & badges)
+├── scoring/                          # test_provider.py (35 calibrated/manual/nullable/tail tests)
+└── unit/                             # 23 database-free contract, route, email caller, and gradebook unit suites
 ```
 
+Outside `backend/tests/`:
+- `ops/email-dispatch/dispatch.test.mjs` — 9 Node 24 tests for the scheduled email caller (in CI)
+- `frontend/lib/utils/*.test.mjs` — 30 Node tests for frontend review/attempt/writing-tips utilities
+- `training/tests/` — 25 tests for Stage 1 training & comparison notebooks
+
 ---
 
-## 11. Dependencies on Other Documents
+## 10. Known Risks & Open Items
 
-**Resolved:** TECH_STACK.md §8.3's `ENVIRONMENT` variable now documents a third value, `test`, alongside `dev`/`prod` — exactly what §3.2 needs so the app's startup lifespan event knows to skip the real CNN model download/load and use the mocked inference function instead.
-
----
-
-## 12. Known Risks & Open Items
-
-- **The ephemeral CI Supabase stack (§3.1) is new infrastructure, unexercised until the first real CI run using it.** The PR that introduces this workflow deserves closer review than a typical change — if `supabase start` proves flaky or slow in GitHub Actions, this needs a fallback plan before it becomes a merge-blocking bottleneck for a 4-person team.
-- **Mocked CNN inference (§3.2) means integration tests never catch a real model-loading regression.** That's an accepted trade — it's caught instead by ML_PIPELINE §8's fail-loud startup behavior in an actual Railway deployment — but it does mean a broken model artifact could theoretically reach a Railway deploy attempt before anyone notices, rather than being caught in CI.
-- **`CalibratedScoreProvider` tests (§4.3) can't be meaningful until real thresholds exist.** Until PRD §5's "Between Phases" calibration step runs, these tests necessarily exercise placeholder/example formulas, not the real ones — revisit and rewrite once calibration lands, don't treat early green checkmarks here as validating the real thing.
-- ~~The TECH_STACK.md §8.3 dependency (§11) is not yet implemented there~~ — **Resolved**, see §11.
-- **Manual QA and the milestone checklists (§7, §8, §9) are process, not automation** — they depend on someone actually running them, the same category of risk SECURITY §11 already flags for the backup/restore test. A checklist that exists but never gets executed provides zero actual assurance.
-- **No numeric coverage target (§4) is a deliberate choice, not an oversight** — if it ever proves too loose in practice (real bugs slipping through untested code paths), the fallback is introducing a coverage tool as a *visibility* aid, not a gate, without changing the underlying "named checklist over percentage" philosophy.
+- **Mocked CNN/HTR inference in CI (§3.2):** CI verifies pipeline wiring deterministically without downloading `.keras` files; real artifact loading is verified offline and by Railway fail-loud startup.
+- **No numeric coverage gate (§4):** Deliberate choice — tests assert domain ground truth and RLS boundaries rather than chasing line coverage.
+- **Frontend utility tests not yet wired into CI:** `frontend/lib/utils/*.test.mjs` currently run locally (`node --test`); can be added to `.github/workflows/ci.yml` anytime.
+- **Resolved items:** Ephemeral CI Supabase stack, `CalibratedScoreProvider` real thresholds, and automated negative-auth/RLS suites are all live and passing in CI.
 
 ## 13. Phase 3 Slice 2 verification
 
@@ -505,3 +438,18 @@ rollout and automatic delivery remain open. The user authorized code merge with
 dispatch OFF without closing those activation gates. See the [execution
 record](superpowers/plans/2026-11-03-phase3-email-notifications.md) for the exact
 follow-up matrix. Prior pending-only statements above are historical checkpoints.
+
+---
+
+## 15. Phase 3 Slices 5 & 6 — Gradebook & Private Comments Verification
+
+- **Slice 5 (Points & Gradebook — Verified 2026-11-09):** Verified via CI run `42474197080` and combined merged-main CI `43246028765`, covering recorded manual midpoints & calibrated precedence, Decimal half-up arithmetic, caller-JWT RLS JSON/CSV assembly, hidden parent drafts, formula-safe CSV escaping, column-level `SELECT` grants omitting `source_signature`, 1,092-cell integration load, and upgrade proof #5.
+- **Slice 6 (Private Submission Comments — Verified 2026-11-10):** Verified via CI run `42830142069` (`1,038` tests) and merged-main CI `43246028765`, covering per-submission thread isolation, author deletion scrubbing, per-source locking, version-aware unread acknowledgment, legacy-data fail-closed cutover (upgrade proof #7), and controlled browser/SDK race checks.
+
+---
+
+## 16. Phase 4 — Student Avatars, Growth Badges & Late-2026 Verification
+
+- **Avatars:** `backend/tests/api/test_avatars.py` and `backend/tests/rls/test_student_avatars.py` verify the 16-avatar catalog + `"auto"`, `INVALID_AVATAR` (`400`), roster-teacher authorization, and linked-parent `update_linked_student_avatar` RPC locking/isolation.
+- **Growth badges:** `backend/tests/rls/test_growth_badge_storage.py`, `test_growth_badge_release.py`, and `test_growth_badge_rules.py` verify `student_badge` RLS, idempotent evaluation across all 10 `badge_type` milestones, `first_rubric_released_at`, and `badge_earned` notification delivery.
+- **Nullable spacing & dynamic writing tips:** Covered in `backend/tests/scoring/test_provider.py`, `backend/tests/diagnostic/test_engine.py`, `backend/tests/cv/test_spacing.py`, and `frontend/lib/utils/writing-tips.test.mjs` (13 unit tests).

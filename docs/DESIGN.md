@@ -2,7 +2,7 @@
 
 ## Phase 3 Slice 6 - private submission conversations
 
-Each actual upload has its own thread. Teacher submission viewers and parent worksheet/pending viewers share Details/Comments tabs. Processing, rejected, draft, released and returned attempts retain separate conversations. Activity/gradebook shortcuts use an explicit upload picker, initially the counted upload or newest upload; an open selection stays fixed across uploads/pin changes. Older attempts remain selectable. No-upload work says "Comments are available after a worksheet is uploaded." Point grades alone never create threads.
+Each actual upload has its own thread. Scored submission viewers use `Assessment | Comments` tabs (Teacher Phase 1 uses `Rubric | CV Metrics | Comments`; ungraded/pending/rejected viewers use `Status | Comments`). Processing, rejected, draft, released and returned attempts retain separate conversations. Activity/gradebook shortcuts use an explicit upload picker, initially the counted upload or newest upload; an open selection stays fixed across uploads/pin changes. Older attempts remain selectable. No-upload work says "Comments are available after a worksheet is uploaded." Point grades alone never create threads.
 
 Retained activity/selected-child history lists sources separately with upload timestamps. Per-source unread indicators appear in picker/history/view tabs; gradebook cells aggregate across all attempts for the student/activity. Details alone never acknowledges messages. The shared Message/Bubble/Marker/Scroller view renders escaped text, chronological entries, Load older/Jump to latest, exact-source Return markers and author tombstones. Author deletion is confirmed inline. Teacher lock/unlock affects only this source. Show all assignment/archive/lock reasons while retaining readable history and authorized author deletion.
 
@@ -16,7 +16,7 @@ Teacher navigation includes Gradebook. Choose a section, search students and fil
 
 Opening a cell shows its reviewed revision, override/clear/Assign 0, excuse/unexcuse and release controls, plus existing deadline, counted-attempt and Return controls. Work details load only while open. Saved grade changes require another review/release; a revision conflict refreshes data and asks the teacher to reopen and review, without automatically releasing a newer revision. Bulk confirmation names selected/currently eligible counts and authoritative changed/skipped results. Activity-wide release explicitly names its cross-section scope. Removing points uses a confirmation explaining cleared overrides and withdrawn point grades.
 
-Parent Progress includes Grades, grouped by teacher with released-only totals. Pending point grades say “Not yet released” and retain their public maximum; no hidden value, synthetic zero or Draft badge appears. Bands-only work keeps its released handwriting assessment. Excused work is labelled and excluded. No-upload/points-only result notices open Grades; an unavailable target offers a return to Grades. Clearing a notification destination preserves the selected sibling. Inactive accounts suppress rendered grades/dialogs as well as clearing caches. Existing Latest Feedback, Practice, progress trends and upload permissions are retained.
+Parent Progress includes `Grades`, grouped by teacher with released-only totals. Pending point grades say "Not yet released" and retain their public maximum; no hidden value, synthetic zero or Draft badge appears. Bands-only work keeps its released handwriting assessment. Excused work is labelled and excluded. No-upload/points-only result notices open `Grades`; an unavailable target offers a return to `Grades`. Clearing a notification destination preserves the selected sibling. Inactive accounts suppress rendered grades/dialogs as well as clearing caches. Existing `Recent`, `Practice`, and `Progress` tabs and upload permissions are retained.
 
 The student avatar appears beside the name in the roster, dashboard, worksheet review, and parent progress header. The roster form offers an optional avatar field. On the parent progress header, open the avatar’s badge details and choose **Change avatar**. The shared picker puts **Automatic** first, supports arrow keys and touch, and restores focus to its trigger when it closes. A failed save leaves the picker open with a retry message. Automatic uses the student ID and the fixed first 16 catalog options. **Add Another** resets the avatar to Automatic and keeps the selected section.
 
@@ -26,10 +26,10 @@ Teacher worksheet review and the parent’s released worksheet details highlight
 
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 
-- **Document type:** Internal design guide (companion to PRD.md, ARCHITECTURE.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
-- **Design Tokens & Theme Tokens Source:** see [DESIGN.md (root)](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/DESIGN.md) for the active YAML tokens, CSS variables, and Impeccable specifications.
+- **Document type:** Internal design guide (companion to `PRD.md`, `ARCHITECTURE.md`, `CV_PIPELINE.md`, `ML_PIPELINE.md`, `DATABASE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `TESTING.md`, `DEPLOYMENT.md`, `LEGAL_PAGES.md`)
+- **Design Tokens & Theme Tokens Source:** see [DESIGN.md (root)](../DESIGN.md) for the active YAML tokens, CSS variables, and Impeccable specifications.
 - **Team:** Ryan Christopher B. Estoque, John Lawrence V. Monleon, James David B. Asoy, Saara Eliana G. Ibag
-- **Status:** Draft v1 — reflects decisions locked as of this document's creation. Update this file whenever a UX, flow, screen, or copy decision changes; it is the single source of truth for **product UX, screen inventory, interaction patterns, and copy**, while [DESIGN.md (root)](../DESIGN.md) is the single source of truth for **visual tokens and component styling**.
+- **Status:** Production (Post-Defense, December 2026) — reflects the shipped Phases 1–4 UX, screen inventory, interaction patterns, and copy, while [DESIGN.md (root)](../DESIGN.md) is the single source of truth for **visual tokens and component styling**.
 - **Secondary use:** this document is written to be readable both as a build spec (concrete tokens/values a developer implements directly) and as source material for an AI UI-generation prompt (Figma AI / Google Stitch), if one is drafted later from it.
 
 ---
@@ -68,25 +68,20 @@ Three principles run through the whole system:
 
 ### 2.6 Motion
 
-**Framer Motion**, scoped to a short list of purposeful moments only — not applied broadly across the app:
+Motion is implemented without `framer-motion` (not installed), using lightweight native primitives scoped to purposeful moments:
+- **CSS transitions, `@keyframes`, and View Transitions (`tw-animate-css`, `frontend/app/globals.css`, `next.config.ts` `experimental.viewTransition`)** for dialogs, drawers, hovers, and route transitions.
+- **Web Animations API (`element.animate`)** in `BadgeCelebration` for one-time Growth badge reveals.
+- **`requestAnimationFrame`** in SVG `CursiveStrokeCanvas` for stroke-by-stroke letter drawing.
 
-- Simulated staged-progress sequence during submission processing (§8.2)
-- Composite → per-criterion drill-in transition on the diagnostic overlay (§8.4)
-- Band badge reveal on the result screen
-
-Everything else (dropdowns, hovers, page-load) uses default shadcn/Tailwind transitions. Standard duration: 200–250ms, ease-out. Drill-in highlight: spring, low bounce.
-
-> **Why scoped, not broad:** motion reinforces "something intelligent just happened" at the few moments that matter (processing, diagnosis) — applied everywhere, it becomes noise and a timeline risk on a 9–10 week runway where motion polish isn't part of the thesis validation.
+All motion respects `prefers-reduced-motion` (`motion-reduce:*` utilities, `@media (prefers-reduced-motion: reduce)`, and `matchMedia` checks).
 
 ---
 
 ## 3. Component Strategy
 
-**Themed shadcn/ui.** Component structure, behavior, and accessibility patterns are used as-is from shadcn — no bespoke component rebuilds. Visual identity is expressed entirely through token overrides: the color palette (§2.1), font pairing (§2.2), radius/shadow split (§2.4), applied via `tailwind.config` and CSS variables.
+**Strict shadcn/ui (`base-luma` / `@base-ui/react`) + Tailwind CSS v4.** Visual identity is expressed through CSS variables and `@theme inline` in `frontend/app/globals.css` (no `tailwind.config`). App-wide notifications use **Base UI Toast** (`frontend/components/ui/toast.tsx`, not Sonner).
 
-> **Why not bespoke:** every design decision in this document is expressible as a token override on top of shadcn's existing components. Rebuilding components visually from scratch would add real build time for a 4-person team against a compressed defense timeline, without changing anything the thesis is actually evaluated on (CV/CNN accuracy, Spearman's Rho, ISO/IEC 25010).
-
-**Dark mode:** not designed or shipped for the pilot (no requirement in the PRD), but because shadcn's theming already runs on CSS variables, the token structure supports adding it later without a re-architecture. This costs nothing now — it's a property of the approach already locked, not separate scope.
+**Dark mode tokens:** `frontend/app/globals.css` defines a complete `.dark` variable palette alongside light mode tokens (no user-facing theme toggle is exposed in the portals).
 
 ---
 
@@ -117,14 +112,14 @@ Role-differentiated, matching how much "surface area" each role actually manages
   - **Collapsed Desktop Mode:** Icon-only navigation with rich Base UI tooltips, preserving the teacher's identity indicator via an initials avatar (`getInitials`) that reveals full name and email on hover/focus. The existing `sidebar_state` cookie restores the expanded/collapsed preference on reload; missing or invalid values default to expanded.
   - **Mobile Drawer:** Sheet drawer auto-dismisses (`setOpenMobile(false)`) immediately upon link navigation to prevent background trapping. The header toggle, drawer close button, upload button, navigation/reference rows, and account-menu actions retain at least 40px targets below the 768px desktop breakpoint.
   - **Sidebar Toggle:** The header toggle and desktop rail expose expanded state and identify the controlled sidebar. The header toggle's label and tooltip describe the current action: Open/Close navigation on mobile and Expand/Collapse sidebar on desktop.
-  - **Keyboard Shortcuts:** A visible account-menu entry opens the shortcut guide. Sidebar, header, and guide hints consistently display Ctrl/Alt on Windows and Command/Option on macOS. Inline upload and reference shortcut badges appear only at desktop widths; the expanded upload label stays on one line alongside its compact badge.
+  - **Keyboard Shortcuts:** A visible account-menu entry (`Keyboard shortcuts` with inline `<Kbd>?</Kbd>`) opens the shortcut guide. Sidebar upload and reference shortcut hints (`Ctrl/⌘+K`, `Alt/⌥+C`, `Alt/⌥+R`) appear inside Base UI Tooltips rather than inline on the sidebar buttons.
   - **Sign-out Recovery:** Failed sign-out keeps the confirmation open and re-enables its action for retry. The notification uses plain language with connection/retry guidance and never displays raw authentication error messages.
-  - **Subroute Matching:** Prefix-aware active state highlighting (`pathname === href || pathname.startsWith(href + '/')`) to maintain parent tab highlighting on nested detail pages (e.g. `/roster/[id]`).
-  - **Constrained-height navigation:** The collapsed desktop rail preserves vertical scrolling so reference actions remain reachable in short windows. Settings marks the account trigger active and its menu link as the current page.
+  - **Subroute Matching:** Prefix-aware active state highlighting (`pathname === href || pathname.startsWith(href + '/')`) maintains parent tab highlighting on nested detail pages (e.g. `/activities/[id]`, `/activities/[id]/submissions/[submissionId]`).
+  - **Constrained-height navigation:** The collapsed floating desktop rail (`variant="floating"`) preserves vertical scrolling so reference actions remain reachable in short windows. Settings marks the account trigger active and its menu link as the current page.
   - **Upload setup guidance:** The upload details step distinguishes loading, failed reads, missing activities, missing roster students, unassigned students, and unmatched searches. Missing setup includes a destination to Activities, Class Roster, or the selected activity's assignments; navigation closes the upload dialog first.
-  - **Student Avatar Simplification:** Student initials avatars have been removed across student views (roster, class table, drill-down, submission cards) to prioritize clear typography, responsive scannability, and reduce visual noise. Teacher profile avatar is preserved.
-- **Parent:** lightweight top nav, mobile-first — the parent's world is effectively one screen (their child's progress) plus an upload action, so a full sidebar would be wasted structure.
-- **Multi-child parents:** on tablet/desktop (`>= sm`), the child selector sits centered in the top parent nav (a plain text pill for a single child; a dropdown switcher when multiple children are linked). On phones (`< sm`), the active child's name and section anchor the page header while multi-child parents get a one-handed radio-pill switcher directly above the header.
+  - **Stationery Student Avatars & Growth Badge Frames (Phase 4):** Illustrated `StudentAvatar` portraits (wrapped in `BadgePopover` with Tier 1–5 Growth badge frames) appear beside student names across the roster, class dashboard table, drill-down drawer, submission cards, badge celebrations, parent header, and progress views.
+- **Parent:** lightweight top nav (`ParentNav`), mobile-first.
+- **Multi-child parents:** When a parent has only one linked child, the center of `ParentNav` stays clean (no redundant pill). When multiple children are linked, tablet/desktop (`>= sm`) shows a centered dropdown switcher in `ParentNav`, and phones (`< sm`) show a centered pill button in `ParentNav` that opens a bottom sheet `Drawer` ("Switch student").
 
 Class-related management (which roster/section a teacher is linked to) lives on the Roster screen, not in Settings — one source of truth for "class" information.
 
@@ -132,42 +127,30 @@ Class-related management (which roster/section a teacher is linked to) lives on 
 
 ## 6. Screen Inventory
 
-**Shared**
-1. Login (Supabase Auth, role-aware redirect)
-2. Parent invite/accept (set password → land in parent portal)
-3. Settings — profile, password, sign out. Same minimal shape for both roles; no class-management here (see §5).
+**Public & Auth**
+1. Public Landing Page (`/`) — interactive assessment studio demo, 5 criteria, growth strip, role signup CTAs
+2. Sign In (`/login`), Self-Service Sign Up (`/signup`), Password Reset (`/reset-password`), Parent Invite Accept (`/accept-invite`) — all auth forms protected by Cloudflare Turnstile
+3. Public Legal Pages (`/privacy`, `/terms`) — server-rendered RA 10173 disclosures (`docs/LEGAL_PAGES.md`)
 
-**Teacher — Phase 1**
-4. Class roster (list, add/edit student)
-5. Create activity (target text entry)
-6. Activity list
-7. Submission upload (native photo picker → preview/confirm → submit)
-8. Processing state ("Analyzing handwriting...", staged)
-9. Phase 1 result view — raw measurements + manual rubric-score entry
+**Teacher Portal**
+4. Dashboard (`/dashboard`) — class-wide roster table sortable by weakest criterion, class-average trend, per-student drill-down drawer (with Growth badges & dynamic writing tips)
+5. Class Roster (`/roster`) — student CRUD, bulk add/move, `ManageSectionsDialog`, parent invite/resend, stationery avatar picker
+6. Activities (`/activities`) & Activity Detail (`/activities/[id]`) — targeted activity creation/editing/archiving/duplication, unified student work review queue, release controls, worksheet history
+7. Submission Assessment Workstation (`/activities/[id]/submissions/[submissionId]`) — full-width studio inspector, `Writing marks` SVG overlay, calibrated `Assessment | Comments` tabs (or Phase 1 `Rubric | CV Metrics | Comments`; rejected `Status | Comments`), Return/Release/pinning controls, Growth badge celebration accordion
+8. Gradebook (`/gradebook`) — section coursework grid, cell editor (`WorkGradeSheet`), overrides, Assign 0, Excuse, bulk release, formula-safe CSV export
+9. Teacher Settings (`/settings`) — profile, School/Institution, password update, and email notification toggle (`NotificationSettingsCard`); sign out lives in the sidebar account menu
 
-**Teacher — Phase 2** (adds to / replaces Phase 1 screens)
-10. Phase 2 result view — calibrated score, band, diagnostic overlay, text breakdown (*replaces #9*)
-11. Class-wide dashboard — roster table sortable by weakest criterion, class-average trend
-12. Per-student drill-down — per-criterion trend history
+**Parent Portal**
+10. Child Progress Workspace (`/progress`) — 4-tab layout (`Recent`, `Practice`, `Progress`, `Grades`), urgent practice banner, take-home upload dialog, `WorksheetViewDialog` (`Assessment | Comments`), `PendingWorksheetDialog` (`Status | Comments`), `BadgeSection`, and `AvatarPickerPopover`
+11. Parent Settings (`/parent-settings`) — profile, password update, email notification toggle; sign out lives in `ParentNav`
 
-**Parent — Phase 2 only**
-13. Child progress dashboard — per-criterion + composite trend
-14. Latest diagnostic feedback view
-15. Submission upload — same core flow as teacher's, scoped to an assigned activity
+**Parent progress hierarchy (`/progress`):** Desktop uses the full viewport width with normal page gutters (`px-4 sm:px-6`). The view is organized into a sticky 4-tab bar (**`Recent`**, **`Practice`**, **`Progress`**, and **`Grades`**):
+- **`Recent` (default once scored worksheets exist, or when no take-home practice is assigned):** `LatestSubmissionCard` pairs the latest worksheet photo with prompt, date/trend, composite `BandBadge` + always-visible percentage (`Math.round(score)%`), composite `BandPositionBar`, and **`View worksheet & marks`** / **`Comments`** actions. Below it, the 5-row `Skill breakdown` card lists each criterion (with optional `Top strength` / `Practice focus` label, `BandBadge`, `%`, and chevron); tapping a row opens `WorksheetViewDialog` focused on that criterion.
+- **`Practice` (default on zero-result onboarding when open take-home worksheets exist; shows live open-work count):** Displays assigned take-home worksheets (`TakeHomeActivities`) in a responsive grid alongside the current practice-focus tip, Cursive Guide trigger, and inline `WorkCommentsButton`.
+- **`Progress`:** Leads with **`BadgeSection`** (all 10 Growth badges + collapsible full collection), followed by full-width longitudinal `CriterionTrendChart` (always showing numeric score details — no percentage toggle) and `PastWorksheetsSection`.
+- **`Grades`:** Renders `<ParentGrades />` grouped by teacher with released-only totals and inline `WorkCommentsButton` on rows.
 
-**Parent progress hierarchy:** Desktop uses the full viewport width with normal page gutters; do not introduce a centered maximum-width container. The `/progress` view is organized into a segmented 4-tab layout (`Latest Feedback`, `Practice`, `Progress`, and `Grades`) so parents focus on one task at a time:
-- **`Latest Feedback` (default once scored worksheets exist, or when no take-home practice is assigned):** Pairs the latest worksheet photo with coaching (photo-first on phones, side-by-side on desktop), then shows its five-skill breakdown (`LatestSubmissionCard`) with compact band-position indicators and diagnostic notes.
-- **`Practice` (default on zero-result onboarding when open take-home worksheets exist; shows a live badge count of open worksheets):** Displays assigned take-home practice worksheets (`TakeHomeActivities`) in a responsive 1/2/3-column grid alongside the current practice-focus tip and teacher comment threads.
-- **`Progress`:** Gives full width to longitudinal skill trends (`CriterionTrendChart`) and the sortable archive of past worksheets (`PastWorksheetsSection`).
-- **`Grades`:** Pairs released coursework totals (`ParentGrades`) with teacher comment threads (`ParentActivityThreads`), expanding coursework to full width when no comment threads exist.
-
-On all viewports, an urgent-task prompt precedes the tab bar when an open worksheet needs a replacement photo, is overdue but still accepts uploads, or is due within 48 hours. It names the worksheet and opens its existing upload dialog directly (and links to the `Practice` tab when multiple worksheets need attention). Replacement photos take priority, then overdue work, then the nearest upcoming deadline. Processing uploads and closed assignments never receive this upload prompt.
-
-The overview leads with a practical home tip and an available strength, followed by the latest assessment band and optional numeric details. Lower scores use an explicit comparison with the first worksheet; score differences are percentage points. Supporting worksheet and chart surfaces use quieter borders without competing shadows. Submitted work remains distinct from closed work that still needs a photo: the latter is called out even when the submitted/closed list is collapsed, and must never produce an “all turned in” message. The zero-result screen keeps take-home activities and the sample report; the one-result screen explains when the chart becomes available.
-
-Read failures must never appear as an unlinked child or an empty assessment history. Show a retry action, retain previously loaded records with a refresh warning, and reserve onboarding for successfully loaded empty history. Invalid or unavailable notification destinations offer a return to progress without clearing an accessible child profile. Each skill in the latest worksheet shows its diagnostic sentence directly; the photo dialog provides supporting visual evidence. Band explanations describe the worksheet and do not imply grade-level attainment. Overview and chart comparisons use the first counted worksheet; history changes use the previous counted worksheet. Changes of at least 1.5 percentage points in either direction receive a directional label, while smaller changes are described as steady, including when numeric details are shown.
-
-On desktop, the latest worksheet photo sits beside the prompt and coaching. On phones, the photo comes first. "View worksheet" opens Details and Comments for that upload. Below it, five skill rows show ratings and diagnostic notes and open the corresponding worksheet overlay. The percentage switch sits beside the skills and progress chart, "Score Guide" accompanies the ratings, and the cursive guide lives in Practice. Keep the actionable Practice count; the Progress tab has no count badge. Dates, deadlines, returned-work notes, and upload actions remain visible where needed.
+Below the sticky tab bar and page header (hidden on `Practice`), `UrgentPracticeBanner` appears when an open worksheet needs a replacement photo, is overdue but still open, or is due within 48 hours. Replacement photos take priority, then overdue work, then the nearest upcoming deadline. Numeric percentages are **always visible** alongside band badges across both portals (no percentage toggle switch).
 
 ---
 
@@ -183,44 +166,25 @@ On desktop, the latest worksheet photo sits beside the prompt and coaching. On p
 
 ### 7.2 Processing / Loading State
 
-A single spinner with **rotating, simulated staged progress text** advancing on a fixed timer, not a live backend status feed:
-
-> "Checking image quality…" → "Analyzing letters…" → "Calculating scores…"
-
-Timer intervals should be calibrated against real per-stage timing already captured by application logging (ARCHITECTURE §15), not guessed.
-
-> **Why simulated, not backend-driven:** a real stage-by-stage status feed would need new backend surface (polling or SSE) that isn't in the current architecture — unjustified complexity for a pilot at this scale. Simulated timing, calibrated from real logged durations, gives the same reassurance to the user with zero backend changes.
+A single `Spinner` with rotating, staged progress copy tailored by role:
+- **Teacher (`quick-upload-dialog.tsx`):** `"Checking image quality…" → "Analyzing handwriting…" → "Calculating scores…"`
+- **Parent (`parent-upload-dialog.tsx`):** `"Checking photo clarity…" → "Reading handwriting lines…" → "Sending to teacher…"`
 
 ### 7.3 Quality-Gate Rejection State
 
-Inline banner on the same upload screen (no navigation to a separate screen), with a specific tip per error code rather than the raw backend message:
+Inline `QualityErrorCard` (`frontend/components/submissions/quality-error-card.tsx`) maps **13 quality-gate and pipeline codes** (`BLUR`, `BRIGHTNESS`, `LIGHTING`, `CONTRAST`, `RESOLUTION`, `SKEW`, `OCCLUDED`, `NO_TEXT`, `NO_GUIDELINES`, `OFF_GUIDELINES`, `SCRIPT_NOT_CURSIVE`, `SEGMENTATION_COUNT_MISMATCH`, `TARGET_TEXT_MISMATCH`) to role-specific teacher/parent guidance, actionable multi-bullet tips, a zoomable photo inspection modal, and an immediate **Retake** action. Capture tips preserve the original worksheet (never asking students to retrace existing writing).
 
-| Error code | Copy |
-|---|---|
-| `QUALITY_GATE_BLUR` | "This photo is too blurry to analyze. Hold the camera steady and try again." |
-| `QUALITY_GATE_BRIGHTNESS` | Tailor to dark versus bright-with-insufficient-detail using error details: "Retake in even, indirect light without glare." A bright readable white page is permitted. |
-| `QUALITY_GATE_CONTRAST` | "This photo looks washed out. Try adjusting the lighting or angle and retake it." |
-| `QUALITY_GATE_RESOLUTION` | "This photo doesn't have enough detail to analyze. Move a little closer and retake it." |
+### 7.4 Diagnostic Overlay (`Writing marks`)
 
-Capture tips must preserve the original worksheet. Adjust lighting, focus, and framing; do not ask the student to retrace or darken existing writing to pass a photo-quality check. A contrast rejection describes visibility in this photo, not a judgment about the student's handwriting.
-
-A **Retake** button re-opens the native picker immediately.
-
-### 7.4 Diagnostic Overlay (Phase 2)
-
-Five annotation types, one per criterion — baseline drift line, spacing highlight, size highlight, slant indicator, and a subtle per-word highlight/underline for letter formation (visually distinct from the other four's geometric lines/boxes, since it's not marking a specific measured distance/angle but flagging *which words* the CNN scored weakest, per ML_PIPELINE.md §6.1's per-word output). Default view: all five shown at once, at **low visual weight** (subtle lines/boxes, not heavy markup) alongside the text criterion breakdown. Selecting a criterion in the text breakdown highlights just that annotation type on the image and dims the others.
-
-> **Why composite-by-default with drill-in, not one-at-a-time or all-at-once-heavy:** a parent or teacher genuinely wants the full picture in one glance, but five overlapping annotation types at full visual weight on one worksheet photo risks looking like the paper is covered in red flags — exactly the alarm signal the whole band-color system (§2.1) is designed to avoid. The drill-in interaction itself is frontend-only state (the coordinates already live on the Measurement record per ARCHITECTURE §7) — no backend cost.
+Five annotation layers — one per criterion (`Letter Formation` via vector stroke tracing & CTC letter zones, `Size Consistency`, `Spacing` with N/A handling on single-word samples, `Slant Uniformity`, and `Baseline Alignment`) — rendered as an interactive SVG layer over the worksheet photo via `CalmOverlayToolbar` (`Writing marks` toggle, `Paper lines` toggle, floating `Guide` popover; Teacher adds a practice-area focus stepper). Parent `WorksheetViewDialog` defaults to the child's `practiceFocus` criterion to keep the photo calm; selecting any criterion spotlights its marks (`0.92` opacity) and dims others (`0.25`).
 
 ### 7.5 Composite Score Display
 
-A **horizontal band-position indicator**: a bar spanning the four bands (Needs Improvement → Developing → Satisfactory → Excellent) with a marker showing where the score falls, number displayed alongside — not a bare number, not a circular gauge.
-
-> **Why position-on-a-range, not a gauge:** a gauge (common in fitness/health apps) frames the number as a target hit or missed. A position indicator frames it as "here's where the child is right now, and here's what's next" — consistent with the developmental, non-evaluative framing in §1.
+A **horizontal band-position indicator** (`BandPositionBar`) spanning the four bands (`Needs Improvement` / `Developing` / `Satisfactory` / `Excellent`, `25 / 50 / 75` cutoffs) with an always-visible numeric percentage alongside the `BandBadge`.
 
 ### 7.6 Criterion Breakdown Panel
 
-A vertical stacked list — one row per criterion (Letter Formation, Spacing, Slant Uniformity, Baseline Alignment, Size Consistency), each showing a small band-position indicator (§7.5, scaled down) plus the one-line diagnostic note (§8.2). No accordion — the diagnostic note is the content parents and teachers are actually here to read, so it shouldn't require an extra tap to reveal.
+A vertical stacked list in canonical criterion order (**Letter Formation, Size Consistency, Spacing, Slant Uniformity, Baseline Alignment**) rendered via `Collapsible` accordion rows (`CriterionFeedbackRow`). Expanding a row highlights its corresponding `Writing marks` on the worksheet photo and reveals the diagnostic sentence plus the deterministic dynamic **`Writing tip`** / **`Keep it up`** coaching callout. Unmeasurable criteria (single-word spacing or unsupported slant) display an `N/A` badge with an explanation.
 
 ### 7.7 Trend Charts
 
@@ -246,11 +210,13 @@ Provides safe, role-scoped removal of mistaken, illegible, or duplicate submissi
 
 ### 7.11 Unified Scoring Rubric Reference
 
-A shared interactive modal (`frontend/components/rubric-reference-dialog.tsx`) accessible from both the teacher sidebar and parent portal navigation. Outlines the 5 diagnostic penmanship criteria (Letter Formation, Size Consistency, Spacing, Slant Uniformity, Baseline Alignment) and their corresponding developmental rubric bands (Needs Attention, Developing, Competent, Exemplary) with concrete descriptors. Unifying this reference eliminates duplicate modal implementations between teacher and parent experiences.
+A shared interactive modal (`frontend/components/rubric-reference-dialog.tsx`) accessible from both the teacher sidebar (`Scoring Rubric`) and parent portal (`Score Guide`). Covers all 5 canonical criteria (**Letter Formation, Size Consistency, Spacing, Slant Uniformity, Baseline Alignment**) and the 4 developmental bands (**Needs Improvement** `0–24%`, **Developing** `25–49%`, **Satisfactory** `50–74%`, **Excellent** `75–100%`) with expandable 3-line SVG geometry diagrams. For teachers, Section 3 also surfaces the expert-validated **5×4 Analytic Rubric Descriptors** matrix (`RUBRIC_DESCRIPTORS`).
 
-### 7.12 Animated Cursive Stroke Canvas
+### 7.12 Interactive Cursive Guide & Custom Word Preview
 
-An interactive HTML5 canvas component (`frontend/components/cursive-stroke-canvas.tsx`) that renders stroke-by-stroke handwriting animations across uppercase and lowercase cursive characters. Demonstrates proper pen movement, ascender/descender trajectory, and connective ligature flow according to standard handwriting motion mechanics, providing visual pedagogical context.
+`CursiveGuideDialog` (`frontend/components/cursive-guide-dialog.tsx`) offers two tabs:
+- **`Alphabet`:** Powered by the SVG stroke animation component `frontend/components/cursive-stroke-canvas.tsx` (`<svg viewBox="0 0 400 115">`, animated via `requestAnimationFrame` with `prefers-reduced-motion` support). Includes search, 5 zone filters (`All`, `Ascenders`, `Midline`, `Descenders`, `High Joiners`), mobile filter drawer + swipe/stepper detail view, and `Upper (A–Z)` / `Lower (a–z)` toggle (slant guide and pairs mode were intentionally removed for visual clarity).
+- **`Word Preview`:** Powered by `CursiveTextPreview` (`frontend/components/cursive-text-preview.tsx`), allowing teachers and parents to type custom text (up to 120 characters) or pick quick sample pills to preview joined cursive words on a single-line 3-rule `.cursive-preview-rules` sheet in the Learning Curve typeface.
 
 ### 7.13 Minimalist Dialog & Header Hierarchy
 
@@ -295,7 +261,7 @@ Twenty template notes — five criteria × four bands:
 | Satisfactory | Spacing is mostly even and easy to read. Small refinements will make it even more consistent. |
 | Excellent | Spacing is even and consistent throughout, which makes the writing easy to read at a glance. |
 
-**Slant**
+**Slant Uniformity**
 | Band | Note |
 |---|---|
 | Needs Improvement | Letter slant varies noticeably across the page. Slower, more deliberate strokes often help even this out. |
@@ -319,60 +285,48 @@ Twenty template notes — five criteria × four bands:
 | Satisfactory | Letter sizes are mostly consistent with minor variation. Small refinements will make this even steadier. |
 | Excellent | Letter sizes are consistent throughout the page, showing a strong, steady hand. |
 
+**Dynamic Writing Tips Engine (`frontend/lib/utils/writing-tips.ts`):** Alongside the 20 baseline notes above, a deterministic synthesis engine inspects scalar CV measurements, per-word anomalies, and CTC letter zones (with 26 per-letter cursive cues) to generate audience-adapted **`Writing tip:`** and **`Keep it up:`** callouts across teacher submission detail, student drill-down drawers, parent worksheet views, and parent take-home practice focus (omitting raw numeric CV formulas from user-facing prose).
+
 ### 8.3 Empty States
 
-Built using the Base UI / shadcn `Empty` primitive pattern: `EmptyMedia` (Lucide icon enclosed in a `bg-brand-100 text-brand-700` badge) + `EmptyTitle` + `EmptyDescription` + `EmptyContent` with a direct call-to-action button. Treated as an invitation to act, not a dead end:
-
-| Screen | Copy | CTA |
-|---|---|---|
-| Roster, no students | "No students yet. Add your first student to start creating activities and tracking handwriting progress." | **Add Student** (`Users` icon) |
-| Activities, none created | "No activities yet. Create one to start collecting handwriting samples." | **Create Activity** (`ClipboardList` icon) |
-| Submission history, none | "No submissions yet. Once a worksheet is uploaded, progress will show up here." | |
+Built using the Base UI / shadcn `Empty` primitive pattern: `EmptyMedia` (Lucide icon enclosed in a `bg-secondary text-secondary-foreground` badge) + `EmptyTitle` + `EmptyDescription` + `EmptyContent` with direct CTAs (e.g., Roster offers **Bulk Add** and **Add Student**). Treated as an invitation to act, not a dead end.
 
 ### 8.4 Self-Service Signup Flow
 
-A unified `/signup` view sharing the atmospheric handwriting background (`HandwritingGuidelineBackground`) and warm card layout of `/login`:
+A unified `/signup` view sharing the practice-paper background (`.hero-practice-paper`) and warm card layout of `/login`:
 
-- **Role Selection:** A high-contrast two-segment pill toggle (`Teacher | Parent`), defaulting to Teacher. Each state provides immediate context:
-  - *Teacher:* "Manage your class roster and assess cursive handwriting."
-  - *Parent:* "Your child's teacher will link your account to their student records."
+- **Role Selection:** Two-segment toggle (`Teacher | Parent`, defaulting to Teacher; supports `?role=parent` query param):
+  - *Teacher:* `"Manage your class roster, activities, and cursive assessments."`
+  - *Parent:* `"Your child's teacher will link your account to their student record."`
 - **Input Fields:**
   - *Full Name:* Required string input.
-  - *Email address:* Validated email with duplicate account obfuscation.
-  - *Password:* Minimum 10 characters with live validity indicator (`CheckIcon` + emerald token).
-  - *Confirm Password:* Real-time matching feedback ("Passwords match" / "Does not match").
+  - *School / Institution (Teacher only, optional):* Stored on `public.teacher.school_name`.
+  - *Email address:* Validated email.
+  - *Password:* Minimum 10 characters with live validity indicator (`text-band-4-text`). *(No separate Confirm Password input.)*
+  - *Bot Protection:* `ResponsiveTurnstile` (Cloudflare Turnstile, also active on resend confirmation, `/login`, and `/reset-password`).
+  - *Legal Links:* `"By signing up, you agree to our Privacy Policy and Terms of Service."` (each opening `/privacy` or `/terms` in a new tab).
 - **Verification & Confirmation State (In-Card):**
-  - Success message: "Check your email: We sent a confirmation link to [email]."
-  - Explanatory note: "Please click the link in your email to verify your account. Once verified, you can sign in to WriteWise."
-  - Resend CTA: Cooldown timer button (60s countdown) with rate-limit protection.
-  - Escape hatch: "Entered the wrong email? Use a different email."
-- **Navigation Links:** Card footer links directly to `/login` ("Already have an account? Sign in").
+  - `"We sent a verification link to [email]."` with spam-folder & already-registered notes, 60-second resend cooldown, `"Go to Sign in"` CTA, and `"Use a different email"` escape hatch.
 
 ---
 
 ### 8.5 Public Landing Page
 
-The public `/` route introduces cursive assessment to teachers and parents before account creation. Signed-in teachers continue to `/dashboard`; signed-in parents continue to `/progress`. The middleware permits the exact home path without making other routes public.
+The public `/` route introduces cursive assessment to teachers and parents before account creation. Signed-in teachers continue to `/dashboard`; signed-in parents continue to `/progress`.
 
-- **Hero ("The Interactive Assessment Studio"):** Two-column asymmetric split pairing the headline ("Classroom to home, stroke by stroke." in Poppins with a Learning Curve accent), concise product summary, primary Teacher/Parent CTAs, and capability highlights on the left with the live interactive `AssessmentPreview` studio card on the right. Visitors can immediately toggle assessment marks and guide lines or select any of the five criteria via keyboard-accessible radio pills (`RadioGroup`) to inspect geometric handwriting overlays and read two-part coaching feedback ("What we see" and "Practice next").
-- **Workflow ("How it works"):** Three structured cards with custom schematic illustrations (`UploadArt`, `AssessArt`, `ProgressArt`) walking through the classroom loop: photographing the paper worksheet with built-in quality checks, reviewing five-part coaching, and tracking longitudinal growth.
-- **Five Criteria & Developmental Bands:** A visible showcase section (`CriteriaDetails`) featuring the four-tier non-punitive developmental spectrum (`Needs Improvement`, `Developing`, `Satisfactory`, `Excellent`) followed by a five-row illustrated specimen ledger (`FormationSpecimen`, `SizeSpecimen`, `SpacingSpecimen`, `SlantSpecimen`, `BaselineSpecimen`) with plain-language descriptions and sample writing tips.
-- **Longitudinal Progress (`GrowthStrip`):** Interactive three-week comparison card (Week 1, Week 4, Week 8 of *"kites fly high"*) connected by a visual progress thread. Keyboard-operable tabs (arrow keys, Home/End) update the coaching note; mobile viewports provide side-by-side starting vs. selected week specimens.
-- **Role Signup & Privacy Trust Strip:** Closing pine-teal section with dedicated Teacher (`/signup`) and Parent (`/signup?role=parent`) cards, followed by a three-pillar privacy and safety strip (students stay on paper with no student logins, automatic GPS/device EXIF stripping on upload, and strict role-scoped access).
-- **Claims:** No testimonials, outcome statistics, accuracy figures, or institutional endorsements. The page describes automatic assessment and teachers reviewing results to guide practice (product owner confirmed the current mode on 2026-10-27). Copy describes measurement, developmental bands, quality checks, metadata removal, linked teacher/parent portal visibility, and authorized research-team access.
-- **Navigation:** Header links to How it works and See an assessment remain available at every size, wrapping below 1024px. Anchors account for the sticky header. Sign in and signup stay visible; mobile signup reads "Sign up" with a 44px minimum height. Parent signup uses `/signup?role=parent`; teacher signup uses `/signup`; returning users use `/login`. Native criteria and privacy disclosures retain keyboard access and themed focus outlines. Workflow copy establishes teacher-set words and paper-only student participation.
-- **Visual system:** Existing pine-teal tokens, Poppins/Inter/Learning Curve, and printed guide colours. Landing guides use dedicated tokens: slate `#727f7a`, dotted teal `#298d83`, and rust `#a96840`, each at least 3:1 against white, canvas, and pine wash. Annotation marks use band terracotta, teal, and forest green, never alarm red; criterion marks are visible without hover. Landing styles live in `frontend/app/landing.module.css`; the art lives in `frontend/components/landing/`.
-- **Motion and accessibility:** The hero accent "stroke by stroke." writes itself once on first observation using sequential centerline masks over the original Learning Curve letterforms, including crossbars and the final dot; it has no underline. Screen readers retain the real heading text, and reduced-motion/no-JavaScript views show the full static phrase. One orchestrated entrance: slips settle in, the growth thread inks from Week 1 to Week 8, and the nodes appear. The feedback note crossfades when the selection changes. Main entrance motion is gated behind `prefers-reduced-motion: no-preference`; CTA and Back to Top movement are also disabled when reduced motion is requested. Back to Top transfers focus to the hero heading and is inert and hidden from assistive technology while visually hidden. The page also has a skip link, themed focus outlines (white on teal), themed text selection, and decorative SVGs that are `aria-hidden`.
-- **Demo implementation:** The static example supplies its known 620×430 dimensions to the inspector and overlay so neither eagerly probes the worksheet before its lazy image loads. SVG annotation hit geometry maintains a 44 CSS-pixel minimum, with upward scale rounding. Text-bearing spacing pills use opaque backgrounds for contrast. The growth strip, assessment badges, and criteria legend share the global diagnostic-band colour tokens.
+- **Hero ("The Interactive Assessment Studio"):** Two-column asymmetric split pairing the headline ("Classroom to home, stroke by stroke." in Poppins with a Learning Curve accent), concise product summary, and primary Teacher/Parent CTAs on the left with the live interactive `AssessmentPreview` studio card on the right. Visitors toggle **`Assessment marks`** (a single `Switch` toggling both marks and guidelines) or select any of the five criteria via keyboard-accessible tabs (`role="tablist"` / `role="tab"` / `role="tabpanel"`, plus mobile accordion) to inspect geometric overlays (`620×340`, `aspect-[62/34]`) and two-part coaching feedback.
+- **Workflow ("How it works"):** Three structured cards with custom schematic illustrations (`UploadArt`, `AssessArt`, `ProgressArt`).
+- **Five Criteria & Developmental Bands:** Four-tier non-punitive developmental spectrum plus five-row illustrated specimen ledger (`FormationSpecimen`, `SizeSpecimen`, `SpacingSpecimen`, `SlantSpecimen`, `BaselineSpecimen`).
+- **Longitudinal Progress (`GrowthStrip`):** Interactive three-week comparison card (Week 1, Week 4, Week 8 of *"kites fly high"*) connected by a visual progress thread.
+- **Role Signup & Privacy Trust Strip:** Closing pine-teal section with Teacher (`/signup`) and Parent (`/signup?role=parent`) cards, three-pillar privacy strip, and underlined `"Read our Privacy Policy"` link.
+- **Navigation:** Desktop header (`>= 768px`) links to **`How it works`**, **`Five criteria`**, and **`Progress`** (hidden below `768px` to keep mobile headers uncluttered); Sign in and Sign up stay visible at every size.
 
 ### 8.6 Assistive-Tool Disclosure
 
-WriteWise discloses that it is an assistive diagnostic tool, not a replacement for teacher judgment, through a single shared component (`frontend/components/shared/assistive-notice.tsx`) and shared portal footer (`frontend/components/shared/portal-footer.tsx`), rather than persistent warning banners:
-
-- **Point of decision (`variant="inline"`):** Quiet muted caption (`text-xs text-muted-foreground leading-relaxed`, no alert box or decorative icon) directly below calibrated `Skill breakdown` cards in teacher submission review (`SubmissionDetailContent`), inside the gradebook assessment card (`WorkGradeSheet`), in the batch release confirmation (`BatchReleaseDialog`), and below parent feedback breakdowns (`LatestSubmissionCard`, `WorksheetViewDialog`). Links to `/terms#assessment` via `"How assessments work"`.
-- **Reference (`variant="rubric"`):** Concise explanatory footer inside the shared `RubricReferenceDialog` (role-adapted for teachers vs. parents) and inside the calibrated `ScoreSourceIndicator` tooltip.
-- **Ambient footers (`variant="footer"`):** Single muted line inside `PortalFooter` (shared by both Teacher and Parent portal layouts) and the public landing page footer baseline (`frontend/app/page.tsx`).
-- **Full scope anchor:** `/terms#assessment` remains the canonical clinical and academic scope statement.
+WriteWise discloses that it is an assistive diagnostic tool through `frontend/components/shared/assistive-notice.tsx` and `frontend/components/shared/portal-footer.tsx`:
+- **Point of decision (`variant="inline"`):** Muted caption below calibrated `Skill breakdown` cards in `SubmissionAssessmentPane`, `WorkGradeSheet`, `BatchReleaseDialog`, `LatestSubmissionCard`, and `WorksheetViewDialog`, linking to `/terms#assessment` via `"How assessments work"`.
+- **Reference (`variant="rubric"`):** Explanatory footer inside `RubricReferenceDialog`.
+- **Ambient footers (`variant="footer"`):** Single muted line inside `PortalFooter` and the public landing page footer.
 
 ---
 
@@ -383,24 +337,19 @@ WriteWise discloses that it is an assistive diagnostic tool, not a replacement f
 - **Semantic Landmark Hierarchy:** Enforce a single `<main>` landmark per view (outer `SidebarInset` serves as `<main>`, nested page wrappers inside use `<div>` or `<section>`). Navigation menus are wrapped in `<nav aria-label="...">` with dynamic `aria-current="page"` active bindings.
 - **Screen Reader Context for Row Actions:** Interactive table actions provide dynamic, student-specific labels (e.g. `aria-label="Actions for [Student Name]"` and `<span className="sr-only">Actions for [Student Name]</span>`) per WCAG 2.4.4.
 - **Visible Keyboard Focus:** Visible focus rings on all interactive elements (`focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`).
-- **Reduced Motion Respected:** Framer Motion sequences and Base UI / shadcn modal dialog overlays strictly enforce `motion-reduce:animate-none motion-reduce:transition-none`, honoring the system's `prefers-reduced-motion` setting.
+- **Reduced Motion Respected:** CSS animations (`globals.css`, `landing.module.css`), Base UI modal/drawer transitions (`motion-reduce:animate-none motion-reduce:transition-none`), SVG stroke animations (`CursiveStrokeCanvas`), and Web Animations API badge reveals (`BadgeCelebration`) all honor `prefers-reduced-motion`.
 
 ---
 
 ## 10. Branding
 
-**Wordmark:** simple icon + text lockup — a small custom SVG mark (a simple pen-stroke/flourish, not a full illustration) alongside "WriteWise" set in Poppins. Appears in the nav header and login screen. Modest effort (one reusable SVG asset), with value beyond the app itself — reusable on thesis defense slides, a poster, or the PRD/ARCHITECTURE docs.
+**Wordmark:** `BrandLogo` and `BrandIcon` (`frontend/components/brand-logo.tsx`) render WriteWise's PNG brand assets (`/images/app_icons/writewise-logo.png` and `/images/app_icons/writewise-app-icon-180.png`, pairing the calligraphic 'W' fountain-pen icon with Poppins typography) across the landing page, legal pages, auth screens, teacher sidebar, and parent navigation.
 
 ---
 
-## 11. Open Items / Revisit List
+## 11. Continuous Polish Notes
 
-Consistent with ARCHITECTURE.md §17 — things this document deliberately left as assumptions worth checking as the build progresses:
-
-- **Exact band hex values** (§2.1) are a starting point, not final — worth a quick visual check once real worksheet photos/overlays are on screen, to confirm the gradient stays legible and non-alarming in context, not just in isolation.
-- **Simulated loading timing** (§7.2) needs calibration against real per-stage logging data once Phase 1 is live — revisit the interval values once actual processing-time data exists.
-- **Diagnostic note templates** (§8.2) are a first draft — worth a quick read-through with a participating teacher before Phase 2 ships, since they're reading these professionally and may catch tone issues a non-teacher wouldn't.
-- **Dark mode** (§3) is structurally supported but not designed — revisit only if a real need surfaces post-pilot.
+All Phase 1–4 UX specifications are implemented and live. Ongoing visual and ergonomics refinements focus on responsive polish, accessibility hardening, and keeping `writing-tips.ts` / portal copy strictly aligned with §8.1 (no em dashes in user-facing UI strings).
 
 
 ## Phase 3 Slice 1 — Assignment and deadline flow

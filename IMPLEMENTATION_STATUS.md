@@ -1,20 +1,21 @@
 # IMPLEMENTATION_STATUS.md
 
-Live tracker of what's actually built, as opposed to what's planned. `PRD.md` §5 is the authoritative *plan* (phases, timeline, build order) — this doc is the reality check against it. Update this whenever an item's status changes; don't let it drift.
+Live tracker of what's actually built, as opposed to what's planned. `docs/PRD.md` §5 is the authoritative *plan* (phases, timeline, build order) — this doc is the reality check against it. Update this whenever an item's status changes; don't let it drift.
 
-**Last updated:** 2026-11-13 (merged-main CI and dev scheduler retirement verified; external timer configuration and email activation remain pending)
+**Last updated:** 2026-12-14 (Final defense completed and defended; system is production-ready with Phases 1–4 implemented and continuous UI/CV polishes ongoing. Optional hosted outbound email timer activation remains pending.)
 
 ## Summary
 
 | Phase | Done / Total |
 |---|---|
-| Phase 0 — Setup | 16 / 19 |
+| Phase 0 — Setup | 17 / 19 *(2 optional ops items open: key-holder audit & health-ping workflow)* |
 | Phase 1 — Teacher Tooling & Raw CV Pipeline | 26 / 26 |
 | Between Phases — Calibration | 9 / 9 |
-| Phase 2 — Calibrated Scoring & Full System | 13 / 14 |
-| Phase 3 — Classroom-Style Activities | 5 / 6 slices verified |
+| Phase 2 — Calibrated Scoring & Full System | 14 / 14 |
+| Phase 3 — Classroom-Style Activities | 5 / 6 slices verified *(Slice ④ code merged, dispatch OFF pending hosted timer activation)* |
+| Phase 4 — Student Avatars, Growth Badges & Production Polish | 10 / 10 |
 
-*Update this table whenever an item's status changes. Phase 0–2 counts reflect the existing detailed records, not a fresh verification of cloud provisioning, model artifacts, deployments, or research results. Some Done rows still have explicit verification caveats. Phase 3 uses the evidence and verification gates defined below.*
+*Update this table whenever an item's status changes. Final defense completed in December 2026. Phase 3 Slice ④ email code, retirement migration, and `ops/email-dispatch/` container are merged and CI-verified, but hosted timer provisioning and live email activation remain intentionally OFF until operational smoke completes.*
 
 ---
 
@@ -42,8 +43,8 @@ One-time, shared-project-state facts. Not a place to track individual teammates'
 - [x] Railway env vars filled, Railway URL obtained
 - [x] Vercel project created (frontend root), Preview/Production env vars set
 - [ ] Railway + Supabase-prod access restricted to the two named key-holders
-- [ ] Health-ping GitHub Action set up
-- [ ] First CNN model artifact uploaded to Storage *(depends on Between-Phases training completing first — expect this to stay unchecked until then)*
+- [ ] Health-ping GitHub Action set up *(not committed to `.github/workflows/`; optional keep-alive)*
+- [x] First CNN model artifact uploaded to Storage (`writewise-model.keras`, plus `simplehtr_iam.keras` for HTR)
 
 ---
 
@@ -80,7 +81,7 @@ One-time, shared-project-state facts. Not a place to track individual teammates'
 | Line segmentation | Done | | CV_PIPELINE §5.1 |
 | Word segmentation | Done | | CV_PIPELINE §5.2 |
 | Post-segmentation gate | Done | | CV_PIPELINE §5.3 |
-| Feature extraction — slant angle | Done | | CV_PIPELINE §6.1; `lsd_stems_v2` separates lean/within-word variation, records evidence coverage, and leaves unsupported angles null. Synthetic checks pass; real-worksheet validation and database integration verification remain pending. |
+| Feature extraction — slant uniformity | Done | | `docs/CV_PIPELINE.md` §6.1; upgraded to `lsd_stems_shear_v5` (two-tier paired LSD stems + vertical-projection shear fallback, 25%/≥2 words evidence floor, nullable when unsupported). |
 | Feature extraction — spacing | Done | | CV_PIPELINE §6.2 |
 | Feature extraction — baseline alignment | Done | | CV_PIPELINE §6.3 |
 | Feature extraction — size consistency | Done | | CV_PIPELINE §6.4 |
@@ -145,7 +146,7 @@ One-time, shared-project-state facts. Not a place to track individual teammates'
 | Item | Status | Blocked Reason | Doc Pointer |
 |---|---|---|---|
 | ScoreProvider abstraction (`ManualScoreProvider` & `CalibratedScoreProvider`) | Done | Built in `backend/app/scoring/`, integrated with `create_submission` | ARCHITECTURE §10, ML_PIPELINE §6.5 |
-| Activate calibrated scoring; verify manual-score entry UI gating | Deployed scoring verified / UI gate deployment pending | Stage 2 training and artifact export are recorded Done above. User reported local UI checks and a worksheet upload with persisted scores visible in teacher and parent views working on 2026-11-02. User also reported the deployed `writewise.tech` upload and teacher/parent score flow working on 2026-11-02, and confirmed its `environment=dev` configuration is deliberate. Screenshots of local and public `/api/health` show `scoring_engine=calibrated` and `model_stub=false`. The new teacher UI gate is implemented and locally checked; deployment of that specific change is not yet evidenced. Preserve historical manual scores for calibration/export. | PRD §5, DATABASE §9.1 |
+| Activate calibrated scoring; verify manual-score entry UI gating | Done | Stage 2 training (`writewise-model.keras`, 611 crops) and calibrated scoring are active in production (`writewise.tech`, `/api/health` shows `scoring_engine=calibrated`, `model_stub=false`). Teacher manual-score entry UI gating is deployed and historical manual scores are retained for calibration/export and gradebook fallback. | `docs/PRD.md` §5, `docs/DATABASE.md` §9.1 |
 
 ---
 
@@ -357,3 +358,28 @@ The proposal's Q-B–Q-F remain slice-specific decisions; carry them into the re
 - Phase 0–2 summary arithmetic was reconciled with existing rows. No historical Done claim was upgraded to fresh verification. Calibration activation and cloud/artifact checklist inconsistencies still need owner/runtime evidence.
 - At audit baseline `3377875`, Phase 3 features and their integration/RLS/portal QA did not exist. Slice 1 is verified by user sign-off; Slice 2 implementation and remaining verification are recorded above. Slices ③–⑥ remain unimplemented.
 - Documentation-change checks on 2026-11-01: Ruff, ESLint, and TypeScript type checking passed using `.venv/Scripts/ruff.exe check .` from `backend/` and `node node_modules/eslint/bin/eslint.js .` / `node node_modules/typescript/bin/tsc --noEmit --incremental false` from `frontend/`. These are equivalent installed-tool fallbacks: the `uv run` wrapper hit an inaccessible cache and PowerShell blocked `npx.ps1`. No execution-policy or global configuration changes were needed. These checks do not verify Phase 3 functionality.
+
+---
+
+## Phase 4 — Student Avatars, Growth Badges & Production Polish (Nov–Dec 2026)
+
+Implemented and merged to `main` ahead of and through the completed December 2026 final defense.
+
+| Item | Status | Notes / Evidence | Doc Pointer |
+|---|---|---|---|
+| Public legal pages (`/privacy`, `/terms`) | Done | Server-rendered RA 10173 Privacy Policy & Terms of Service linked from landing, signup, portal footers, teacher sidebar, and assistive notices. | `docs/LEGAL_PAGES.md` |
+| Auth hardening & Cloudflare Turnstile | Done | `ResponsiveTurnstile` active on `/login`, `/signup`, and `/reset-password`; self-service signup streamlined with School/Institution field and legal links. | `docs/SECURITY.md` §3, `docs/DESIGN.md` §8.4 |
+| Nullable spacing score & 3-core-criteria composite | Done | Migrations `20261125000000` & `20261125224040`; single-word submissions yield `spacing_score = null` (`N/A` in UI and overlay) and average remaining 3–5 non-null criteria. | `docs/DATABASE.md` §§8–9, `docs/CALIBRATION_SCORING_GUIDE.md` §5 |
+| Strict shadcn / Base UI & Base UI Toast migration | Done | Teacher & Parent portals standardized on `base-luma` / `@base-ui/react` primitives; app-wide toasts migrated from `sonner` to `@base-ui/react/toast`; full-width fluid canvas across routes. | `DESIGN.md`, `AGENTS.md` §4 |
+| Student avatars (`GET /api/avatars`, `PATCH /api/students/{id}/avatar`) | Done | Migration `20261128164739`; 16 stationery SVG avatars + `"auto"`, `update_linked_student_avatar` RPC, `AvatarPickerPopover`, API & RLS tests (`test_avatars.py`, `test_student_avatars.py`). | `docs/API_SPEC.md` §3.1, `docs/DATABASE.md` §5 |
+| Growth badges (10 badges, 5 avatar border tiers, `badge_earned` notice) | Done | Migrations `20261201105709`–`20261201160341`; `public.student_badge`, `badge_type` 10-value enum, `BadgeSection`/`BadgePopover`/`BadgeCelebration` accordion, RLS & rule tests (`test_growth_badge_*.py`). | `docs/DATABASE.md` §19, `docs/DESIGN.md` |
+| Dynamic measurement-aware Writing Tips engine | Done | Deterministic synthesis engine (`frontend/lib/utils/writing-tips.ts`, 13 unit tests) wired into teacher submission detail, student drill-down drawer, parent worksheet view, and take-home focus. | `docs/DESIGN.md` §8.2 |
+| CV segmentation, slant v5, & spurious-zero scoring hardening | Done | Faint blue ruling recovery & occluded row interpolation, bimodal log-space gap thresholding, target-aware bidirectional word reconciliation + optional HTR tie-breaker, CTC letter zoning, `lsd_stems_shear_v5` slant detector, ligature-preserving baseline, scale normalization, and C1 hyperbolic tail (`MIN_CV_CRITERION_SCORE = 5.0`). | `docs/CV_PIPELINE.md`, `docs/CALIBRATION_SCORING_GUIDE.md` |
+| Expert-validated 5×4 rubric descriptors & Slant Uniformity standardization | Done | Criterion 4 standardized to `Slant Uniformity`; letter formation diagnostic cutoffs aligned to `25/50/75`; 5×4 analytic descriptors surfaced in teacher `Scoring Rubric` dialog (`RUBRIC_DESCRIPTORS`). | `docs/DESIGN.md` §7.11, `DESIGN.md` |
+| Interactive Cursive Guide — custom Word Preview | Done | SVG `CursiveStrokeCanvas` alphabet tab (`Upper`/`Lower`, zone filters) + `Word Preview` tab (`CursiveTextPreview`, single-line 3-rule sheet, up to 120 chars). | `docs/DESIGN.md` §7.12 |
+
+### Final Defense Milestone (December 2026)
+
+- **Status:** Final capstone defense completed and defended.
+- **Verified research outputs:** Stage 1 CNN evaluation (`79.96%` untouched CCC test accuracy, Epoch 48 `86.11%` clean val accuracy), Stage 2 calibration (`611` crops, in-sample static crop $\rho = 0.8595$, $\text{MAE} = 12.90$), and end-to-end pilot correlation analysis (`N = 52`, Spacing $\rho = +0.4136, p = 0.0023$; Letter Formation $\rho = +0.2931, p = 0.0349$; `88.5%` / `84.6%` within-one-band agreement) are archived in `research/output/` and `docs/research/results-and-discussion-flow/`.
+- **Ongoing work:** Continuous UI/UX and CV polishes; optional hosted activation of Phase 3 Slice ④ outbound email timer (`ops/email-dispatch/`) when desired.

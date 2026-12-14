@@ -11,39 +11,43 @@ Full architectural and mathematical details are documented in [CALIBRATION_SCORI
 
 | Script | Purpose | Output |
 | :--- | :--- | :--- |
-| [`export_dataset.py`](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/export_dataset.py) | Exports and anonymizes paired Phase 1 data (raw CV measurements + teacher rubric scores + word crops). | `research/output/paired_measurements.csv`<br>`research/output/paired_crops.csv` |
-| [`analyze_correlations.py`](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/analyze_correlations.py) | Computes Spearman's Rho ($\rho$), evaluates rubric band distributions, derives constants for `backend/app/scoring/provider.py`, and generates thesis defense reports. | `research/output/correlation_analysis_report.md`<br>`research/output/correlation_analysis_results.json` |
-| [`backfill_scores.py`](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/backfill_scores.py) | Calculates and persists calibrated scores on existing Phase 1 measurements using calibrated thresholds. | Database updates to `measurement` rows |
-| [`reset_scores.py`](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/reset_scores.py) | Resets calibrated scores on `measurement` rows back to NULL for reverting to interactive Phase 1 manual rating mode. | Database updates to `measurement` rows |
-| [`seed_dev_accounts.py`](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/seed_dev_accounts.py) | Idempotently seeds login-ready dev teacher & parent accounts, one section, and two linked students in `writewise-dev`. | Auth users + `section`, `student`, `teacher_student`, `student_parent` rows |
+| [`export_dataset.py`](./export_dataset.py) | Exports and anonymizes paired Phase 1 data (raw CV measurements + teacher rubric scores + word crops) and optional `--scan-attempts` audits. | `research/output/paired_measurements.csv`<br>`research/output/paired_crops.csv`, `crops/`, `export_summary.txt`<br>(`scan_attempts.csv`, `scan_rates_by_word_count.csv` with `--scan-attempts`) |
+| [`calibration_filters.py`](./calibration_filters.py) | Shared invalid-return filtering (`INVALID_RETURN_REASONS`, `read_calibration_csv`) used by `analyze_correlations.py` and `training/stage2_calibrate.py`. | Library module |
+| [`analyze_correlations.py`](./analyze_correlations.py) | Computes tie-corrected Spearman's Rho ($\rho$), evaluates rubric band distributions, derives constants for `backend/app/scoring/provider.py`, and generates defense reports. | `research/output/correlation_analysis_report.md`<br>`research/output/calibration_constants.json` |
+| [`backfill_scores.py`](./backfill_scores.py) | Calculates and persists calibrated scores on existing Phase 1 measurements using calibrated thresholds. | Database updates to `measurement` rows |
+| [`reset_scores.py`](./reset_scores.py) | Resets calibrated scores on `measurement` rows back to NULL for reverting to interactive Phase 1 manual rating mode. | Database updates to `measurement` rows |
+| [`seed_dev_accounts.py`](./seed_dev_accounts.py) | Idempotently seeds login-ready dev teacher & parent accounts, one section, and two linked students in `writewise-dev`. | Auth users + `section`, `student`, `teacher_student`, `student_parent` rows |
 
 ---
 
 ## Workflow
 
+Run all research scripts from the repository root using the backend's `uv` environment so `supabase`, `cv2`, and `numpy` are available:
+
 ### 1. Export Paired Dataset
-After Phase 1 data collection, run the export script using the dev/service-role credentials:
 
 ```bash
-cd research
-python export_dataset.py --output-dir output
+uv run --project backend python research/export_dataset.py --output-dir research/output
 ```
 
 ### 2. Run Spearman's Rho & Threshold Derivation
-Exports include `slant_method`, evidence coverage, and within-word spread. Current records use `lsd_paired_stems_v3`, earlier edge-based records use `lsd_stems_v2`, and records without method metadata are labeled `legacy_hough_v1`. The analysis and calibration entry points require separate method cohorts. Unavailable worksheet slant values are exported as empty fields.
-
-Compute rank correlations against teacher rubric scores and derive calibration constants:
+Exports include `slant_method`, evidence coverage, and within-word spread. Current records use **`lsd_stems_shear_v5`**; historical cohorts include `lsd_paired_stems_v3`, `lsd_stems_v2`, and `legacy_hough_v1`. The analysis and calibration entry points enforce homogeneous method cohorts. Unavailable worksheet slant or single-word spacing values are exported as empty fields.
 
 ```bash
-python analyze_correlations.py \
-    --input output/paired_measurements.csv \
-    --output-dir output
+uv run --project backend python research/analyze_correlations.py \
+    --input research/output/paired_measurements.csv \
+    --output-dir research/output
 ```
 
-### 3. Update Scoring Engine
-1. Check that Spearman's $\rho \ge 0.70$ ($p < 0.05$) per criterion in `output/correlation_analysis_report.md`.
-2. Copy the recommended constants into `backend/app/scoring/provider.py`.
-3. Set `SCORING_ENGINE=calibrated` in the backend environment.
+### 3. Maintenance & Seeding Utilities
+
+```bash
+uv run --project backend python research/backfill_scores.py
+uv run --project backend python research/reset_scores.py
+uv run --project backend python research/seed_dev_accounts.py
+```
+
+Verified capstone defense outputs are archived in `research/output/` (`correlation_analysis_report.md`, `calibration_constants.json`, `model_verification/verification_report.md`, `section_3_figures/`, and `presentation_visuals/`).
 
 ### Returned attempts and calibration inputs (Phase 3 Slice 2)
 

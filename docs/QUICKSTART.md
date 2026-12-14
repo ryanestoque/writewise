@@ -17,8 +17,8 @@ Install these tools on your computer before cloning the repository:
   git --version
   ```
 
-### 1.2 Node.js (v24 or v20+ LTS)
-- **Download:** [nodejs.org](https://nodejs.org/) (Download LTS version)
+### 1.2 Node.js (v24 LTS)
+- **Download:** [nodejs.org](https://nodejs.org/) (Download Node 24 LTS)
 - Comes bundled with `npm`.
 - **Verify installation:**
   ```bash
@@ -77,24 +77,32 @@ Create a file named `.env.local` inside the `frontend/` folder:
 NEXT_PUBLIC_SUPABASE_URL=https://<your-dev-project>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-dev-anon-key>
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-# Optional: Cloudflare Turnstile site key for /signup bot protection.
+# Optional: Cloudflare Turnstile site key for /login, /signup, and /reset-password bot protection.
 # Leave unset locally unless Supabase CAPTCHA is enabled on your dev project.
 NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY=
 ```
 
 ### 3.2 Backend Environment (`backend/.env`)
-Create a file named `.env` inside the `backend/` folder:
+Create a file named `.env` inside the `backend/` folder (mirroring `backend/.env.example`):
 
 ```env
 SUPABASE_URL=https://<your-dev-project>.supabase.co
+SUPABASE_ANON_KEY=<your-dev-anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<your-dev-service-role-key>
 SUPABASE_JWT_SECRET=<your-dev-jwt-secret>
 SUPABASE_DB_URL=postgresql://postgres:<password>@<db-host>:5432/postgres
 MODEL_STORAGE_BUCKET=model-artifacts
 MODEL_ARTIFACT_PATH=
-SCORING_ENGINE=manual
+HTR_MODEL_ARTIFACT_PATH=
+SCORING_ENGINE=calibrated
 CORS_ALLOWED_ORIGINS=http://localhost:3000
 ENVIRONMENT=dev
+# Optional classroom email dispatch (keep false locally)
+EMAIL_DISPATCH_ENABLED=false
+EMAIL_DISPATCH_SECRET=
+RESEND_API_KEY=
+EMAIL_FROM=
+APP_BASE_URL=http://localhost:3000
 ```
 
 ---
@@ -143,32 +151,32 @@ uv run uvicorn app.main:app --reload
 ## 5. Verifying Your Setup
 
 1. Open your browser to [`http://localhost:3000`](http://localhost:3000).
-   - You should see the WriteWise sign-in page.
+   - You should see the public WriteWise landing page (sign-in is at [`http://localhost:3000/login`](http://localhost:3000/login), registration at `/signup`).
 2. Open [`http://localhost:8000/docs`](http://localhost:8000/docs).
-   - You should see FastAPI's Swagger UI documentation listing all active routes (`/api/activities`, `/api/students`, `/api/submissions`).
+   - You should see FastAPI's Swagger UI documentation listing all active route groups (`/api/students`, `/api/avatars`, `/api/sections`, `/api/activities`, `/api/submissions`, `/api/notifications`, gradebook, comments, student-work lifecycle, `/api/internal`, and `/api/health`).
 3. If both load without errors, your machine is 100% ready!
 
 ---
 
-## 6. Default Test Accounts
+## 6. Default Dev Test Accounts
 
-Use these pre-seeded accounts to test and explore the system:
+Depending on which dev seed script was run against `writewise-dev`:
 
-| Role | Email | Dev Password | Default Landing Page |
-|---|---|---|---|
-| **Teacher** | `teacher.santos@example.com` | `password123` | [`http://localhost:3000/dashboard`](http://localhost:3000/dashboard) |
-| **Parent** | `parent.seed@example.com` | `password123` | [`http://localhost:3000/progress`](http://localhost:3000/progress) |
-
-*Linked student record: **Juan Dela Cruz** (Sampaguita).*
+- **Legacy / `scripts/seed_dev_accounts.py` (`supabase/seed.sql`):**
+  - Teacher: `teacher.santos@example.com` / `password123` → [`http://localhost:3000/dashboard`](http://localhost:3000/dashboard)
+  - Parent: `parent.seed@example.com` / `password123` → [`http://localhost:3000/progress`](http://localhost:3000/progress)
+  - Linked student: **Juan Dela Cruz** (Sampaguita)
+- **Idempotent dev seeder (`research/seed_dev_accounts.py`):**
+  - Teacher: `seed.teacher@writewise.dev` / `WriteWiseDev2026!`
+  - Parent: `seed.parent@writewise.dev` / `WriteWiseDev2026!`
+  - Creates a section and two linked students (**Juan** & **Maria Dela Cruz**).
 
 ---
 
-## 7. Running the Manual E2E Tests
+## 7. Running Tests & QA
 
-If you are performing quality assurance or manual verification:
-1. Open the latest test guide in [`docs/manual_tests/9-25-2026.md`](./manual_tests/9-25-2026.md).
-2. Follow each test procedure starting from **Section 1: Authentication & Route Protection**.
-3. Record `[x] Pass` or `[x] Fail` and any observations in the test document.
+- **Automated checks:** See [`docs/TESTING.md`](./TESTING.md) (`uv run ruff check .`, `uv run pytest`, `npm run lint`, `npx tsc --noEmit`, `node --test frontend/lib/utils/*.test.mjs`, `node --test ops/email-dispatch/dispatch.test.mjs`).
+- **Manual QA checklist:** Follow [`docs/TESTING.md`](./TESTING.md) §7 for the full post-Phase-4 portal checklist (historical Phase 1/2 scripts remain archived in [`docs/manual_tests/`](./manual_tests/)).
 
 ---
 

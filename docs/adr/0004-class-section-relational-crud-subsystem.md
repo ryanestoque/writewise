@@ -107,3 +107,4 @@ Instead of cluttering navigation with an isolated `/sections` page, section mana
 - **API Tests:** 14/14 automated tests passing in `backend/tests/api/test_sections.py` and `backend/tests/api/test_students.py`.
 - **Linters & Types:** `ruff check` clean; TypeScript strict mode (`npx tsc --noEmit`) clean; ESLint clean.
 - **Specs & Tracking:** Documented in `docs/superpowers/specs/2026-10-10-class-section-crud-design.md`, `docs/superpowers/plans/2026-10-10-class-section-crud.md`, and `IMPLEMENTATION_STATUS.md`.
+- **Subsequent Extensions (Phase 3):** `public.activity_assignment` (`20261101132822`) references `public.section(id) on delete cascade` for section-level activity targeting, and `backend/app/api/gradebook.py` adds `GET /api/sections/{section_id}/gradebook` and `/gradebook.csv` under the `/api/sections/{section_id}` namespace.

@@ -2,9 +2,9 @@
 
 **OpenCV-Based Feature Extraction Pipeline — Build Guide**
 
-- **Document type:** Internal engineering build guide (companion to PRD.md, ARCHITECTURE.md, DESIGN.md ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
-- **Scope:** everything from a validated worksheet photo through to (a) raw per-criterion measurements and (b) word-crop images handed off for CNN classification. Does **not** cover CNN architecture, training, or inference (see `ML_PIPELINE.md`, not yet written) or score computation from raw measurements (see ARCHITECTURE.md §10, the `ScoreProvider` abstraction — already fully specified there).
-- **Status:** Draft v1
+- **Document type:** Internal engineering build guide (companion to `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `ML_PIPELINE.md`, `DATABASE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `TESTING.md`, `DEPLOYMENT.md`)
+- **Scope:** everything from a validated worksheet photo through to (a) raw per-criterion measurements, (b) word-crop images handed off for CNN & HTR inference, and (c) vector stroke paths & CTC-assisted letter zoning. CNN architecture/training/inference live in `docs/ML_PIPELINE.md`; score computation lives in `docs/CALIBRATION_SCORING_GUIDE.md` and `backend/app/scoring/provider.py`.
+- **Status:** Production (Post-Defense, December 2026)
 
 ---
 
@@ -18,40 +18,35 @@ Worksheet photo
    (magic-byte check, pixel-dimension cap, EXIF strip — SECURITY.md §4)
       │
       ▼
-1. Quality Gate ──────────────── reject (blur / brightness / contrast / resolution)
+1. Quality Gate ──────────────── reject (resolution / brightness / contrast / blur)
       │
       ▼
-2. Preprocessing (grayscale → median blur → Otsu threshold)
+2. Preprocessing (grayscale → median blur → background illumination norm → Otsu)
       │
       ▼
-3. Guide-Line Detection (Hough transform: baseline / midline / topline)
+3. Guide-Line Detection, Scale Normalization (100px unit) & Deskew
+   (+ faint blue/red prominence & occluded interior row interpolation)
       │
       ▼
-4. Deskew (rotate using guide-line angle)
+4. Guideline Presence Gate ───── reject (QUALITY_GATE_NO_GUIDELINES)
       │
       ▼
-5. Line Segmentation (row bands from deskewed guide lines)
+5. Line & Word Segmentation (bimodal log-space gap thresholding)
       │
       ▼
-6. Word Segmentation (column-gap projection per line)
+6. Target-Aware Bidirectional Reconciliation (§5.2c: Pass A/B + optional HTR Pass C)
       │
       ▼
-7. Post-Segmentation Gate ─────── reject (detected word count vs. target text)
+7. Off-Guideline Gate (§5.2b) & Post-Segmentation Count Gate (§5.3) & Cursive Gate (§5.4)
       │
       ▼
-7b. Target Text Verification ──── reject (HTR-detected text ≠ target text)
-    (HTR model, cursive-aware Levenshtein — see ADR 0003)
+8. Feature Extraction & Stroke Tracing (slant v5, spacing, baseline, size, SVG d-paths)
       │
       ▼
-8. Feature Extraction (slant, spacing, baseline, size — per word, on binarized image)
+9. HTR Annotation, Word Alignment & CTC Letter Zoning (in submissions.py, non-rejecting)
       │
       ▼
-9. Output Assembly ──┬── Raw measurement JSON (→ Measurement record)
-                     └── Grayscale word crops (→ CNN inference, ML_PIPELINE.md)
-      │
-      ▼
-10. Stroke Tracing ──┬── SVG vector stroke paths (→ letter tracing overlay)
-                     └── Letter zone segmentation (→ diagnostic feedback)
+10. CNN Letter-Formation Inference & ScoreProvider + Diagnostic Overlay
 ```
 
 **Step 0 is out of this document's scope, deliberately.** Magic-byte file-signature validation, the decompression-bomb pixel-dimension cap, and unconditional EXIF stripping are security/privacy controls, not data-quality checks — they're specified in full in SECURITY.md §4 and run in ARCHITECTURE.md §8's step 1, before this pipeline (and its own Quality Gate, §2) ever sees the file. Listed here only so the full upload-to-response path is visible in one diagram.
@@ -87,8 +82,9 @@ Rejected submissions are **not discarded** — per ARCHITECTURE.md, they're pers
 Runs on every image that clears the quality gate.
 
 1. **Grayscale** — `cv2.cvtColor(img, COLOR_BGR2GRAY)`.
-2. **Denoise** — median blur (`cv2.medianBlur`, small kernel, e.g. 3×3), not Gaussian. Median blur preserves edges, which matters because thresholding and line/contour detection downstream need sharp stroke edges — Gaussian blur would soften exactly the detail those steps rely on.
-3. **Threshold** — Otsu's method (`cv2.threshold(..., THRESH_OTSU)`). Auto-picks the binarization cutoff from each image's own histogram rather than a fixed value, since lighting/exposure will vary across different phones and classrooms.
+2. **Denoise** — median blur (`cv2.medianBlur`, 3×3) to preserve sharp stroke edges.
+3. **Background illumination normalization (`preprocessing.py`)** — estimates local paper illumination via morphological dilation (`k_size = max(31, odd(int(max(h, w) * 0.015)))`) and divides out lighting gradients via `cv2.divide(denoised, bg, scale=255)`.
+4. **Threshold** — inverted Otsu binarization (`cv2.threshold(norm, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)`), yielding ink = `255` and background = `0`.
 
 Deskew is **not** part of this stage — it depends on guide-line detection (§4) running first.
 
@@ -100,7 +96,7 @@ Deskew is **not** part of this stage — it depends on guide-line detection (§4
 2. **Global spacing filter & interior row interpolation (`_interpolate_missing_rulings`)** — after filtering detected triples for global spacing consistency (`0.6 <= sp / med_sp <= 1.5`), `_interpolate_missing_rulings()` recovers occluded interior 3-line rows on regular grids (`len(baseline_y) >= 2`). Using median `med_sp1` / `med_sp2` and nominal single-row `unit_pitch`, gaps at integer multiples (`2×` or `3×`, within `±15%`) are filled **only** when the candidate core band (`[cand_mid:cand_base, 0.05*w:0.95*w]`) contains sufficient stroke-only handwriting ink (`>= max(40, int(0.12 * med_sp2**2))`). Intentionally blank skipped rows are never interpolated.
 3. **Scale normalization (§3a)** — compute the median midline-to-baseline height (`unit_height`) across detected rulings and resize the source color image toward a canonical **100px** unit height (clamped to `0.33×–3.0×`, skipped within `±10%` of 100px, and capped at a **5200px** working long side so upscaling never blows up memory). If the first pass detects zero rulings (for example, `~1px` guidelines erased by the 3×3 median filter), the pipeline retries detection once on an upscaled copy (up to `2×`, within the 5200px cap) before falling through to `QUALITY_GATE_NO_GUIDELINES`. Downscaling uses `INTER_AREA`; upscaling uses `INTER_CUBIC`. Pass 2 re-runs preprocessing (`preprocess_array`) and guide-line detection/deskew on the resized image, falling back to pass 1 if guidelines are lost.
 4. **Storage consistency** — whenever the image is resized or deskewed (`>= 0.1°`), `CVPipelineResult.normalized_image_bytes` carries the EXIF-free re-encoded JPEG so stored submission images match bounding boxes and guide-line overlays 1:1.
-5. Post-deskew, the guide lines are horizontal and their y-positions become the reference geometry for everything downstream: line boundaries (§5.1), baseline deviation (§6.3), and size-consistency normalization (§6.4, §6.5). In §5.2 projection masking, horizontal ruling-remnant removal is restricted to thin horizontal structures (`>= max(120px, 0.22 × img_w)` wide and excluding tall stroke pixels `>= max(5px, 0.20 × unit_height)` tall) so thick letter stems are preserved at canonical scale.
+5. Post-deskew, the guide lines are horizontal and their y-positions become the reference geometry for everything downstream: line boundaries (§5.1), baseline deviation (§6.3), and size-consistency normalization (§6.4, §6.5). In §5.2 projection masking, horizontal ruling-remnant removal uses `h_len = max(80, int(img_w * 0.12))` and `max_ruling_h = max(5, int(unit_height * 0.20))` so thick letter stems are preserved at canonical scale.
 
 ---
 
@@ -117,9 +113,9 @@ Each text line's row band is defined directly from consecutive detected baseline
 
 ### 5.2 Word Segmentation
 Within each line's row band:
-1. **Color-aware + bridge-preserving ruling suppression** — when color is available, `_suppress_color_rulings` suppresses local chromatic red and blue ruling pixels (`prominence >= 12`) in `proj_mask` only where grayscale intensity is lighter than a dark-ink floor (`gray > 75`), preserving crossing pen strokes. `_erase_ruling_strip_preserving_bridges` then removes horizontal strips around `topline_y`, `midline_y`, and `baseline_y` while preserving columns that carry stroke ink both above and below the strip (or thick sloping ligatures), keeping baseline-riding cursive joins intact.
-2. **Connected-component core-zone x-span grouping + floating diacritic attachment** — `_extract_line_core_groups` runs `cv2.connectedComponentsWithStats` per line band, discards micro-specks, borders, and descenders connected across `prev_base_y` to row `i - 1`, and extracts each core component's x-span inside the core zone (`[midline_y - 0.15 × unit_height .. baseline_y + 0.15 × unit_height]`). Horizontally overlapping core x-spans are merged into `_CoreGroup`s, and small floating diacritics (`i`-dots, `t`-crossbars) are attached to the nearest compatible group within `0.30 × unit_height` horizontally (`max(10, int(0.30 * unit_height))`).
-3. **Worksheet-wide 1D bimodal gap thresholding** — `_compute_worksheet_split_threshold` pools all non-fissure inter-group core gaps (`gap_norm = gap_px / unit_height >= 0.08`) across all lines on the worksheet and runs 1D variance minimization (Otsu / 2-means) to separate intra-word pen-lift gaps from inter-word spaces. The threshold is bounded to `[0.42, 0.95] × unit_height` (`MIN_WORD_GAP_RATIO = 0.42`, `MAX_WORD_GAP_RATIO = 0.95`), falling back to `DEFAULT_WORD_GAP_RATIO = 0.60` when gaps are sparse or unimodal below `0.42` (or `0.42` when all pooled gaps are `>= 0.42`). Consecutive `_CoreGroup`s with `gap_norm < threshold` (or `gap_px < 12`) are grouped into `WordSegment` crops using full-word bounding boxes (retaining ascenders, descenders, and attached diacritics).
+1. **Color-aware + bridge-preserving ruling suppression** — when color is available, `_suppress_color_rulings` suppresses local chromatic red and blue ruling pixels (`prominence >= 12`) in `proj_mask` only where grayscale intensity is lighter than a dark-ink floor (`gray > 75`), preserving crossing pen strokes. `_erase_ruling_strip_preserving_bridges` tracks curved/bowed rulings across horizontal slices (`_track_local_ruling_y`) and removes strips around `topline_y`, `midline_y`, and `baseline_y` (plus bare nominal-row remnants when tracking shifts) while preserving columns that carry stroke ink both above and below the strip (or thick sloping ligatures).
+2. **Connected-component core-zone x-span grouping + floating diacritic attachment** — `_extract_line_core_groups` runs `cv2.connectedComponentsWithStats` per line band, discards micro-specks, borders, thin horizontal ruling slivers near guidelines (`h <= max_sliver_h` and `w/h >= 3.5`), descenders connected across `prev_base_y` to row `i - 1`, and ascender overhangs/bleed from row `i + 1` across `base_y` (`_is_ascender_bleed_from_below`). It extracts each core component's x-span inside `[midline_y - 0.15 × unit_height .. baseline_y + 0.15 × unit_height]`, merges overlapping x-spans into `_CoreGroup`s, and attaches floating diacritics (`i`-dots, `t`-crossbars) within `max(10, int(0.30 * unit_height))`.
+3. **Worksheet-wide 1D log-space bimodal gap thresholding** — `_compute_worksheet_split_threshold` pools non-fissure inter-group core gaps (`gap_norm = gap_px / unit_height >= 0.08`), caps wide gaps at `1.25×`, and runs 1D variance minimization in log-space (`np.log(np.minimum(vals, 1.25))`), requiring `high_mean >= 1.6 * max(low_mean, 0.12)` and `high_mean >= 0.35`. The threshold is bounded to **`[0.35, 0.95] × unit_height`** (`MIN_WORD_GAP_RATIO = 0.35`, `MAX_WORD_GAP_RATIO = 0.95`), falling back to **`DEFAULT_WORD_GAP_RATIO = 0.50`** when sparse or unimodal. Consecutive `_CoreGroup`s with `gap_norm < threshold` (or `gap_px < 12`) are grouped into `WordSegment` crops retaining ascenders, descenders, and diacritics.
 
 Tall, narrow word candidates are checked for straightness before being rejected as vertical margins: fit a line through their per-row ink centers and reject when the RMS deviation is below `max(2px, 0.04 × guideline unit height)`. This preserves curved single letters such as cursive `f` while retaining the core-zone ink requirement that prevents descender fragments from becoming words on neighboring rows.
 
@@ -129,23 +125,24 @@ If 3-line guidelines were detected on the page, but the student placed their wri
 - If $\ge 65\%$ of page handwriting ink is outside the guideline bands and 0 (or insufficient) words are detected inside the ruling core, reject with code `QUALITY_GATE_OFF_GUIDELINES` (`422 Unprocessable Entity`).
 
 ### 5.2c Target-Aware Bidirectional Reconciliation (`backend/app/cv/reconciliation.py`)
-When `target_words` or `expected_word_count` is provided, `segmentation.py` invokes `reconciliation.py` across single- and multi-line worksheets before post-segmentation gates run:
-1. **Pass A (`reconcile_over_split_words`, `N > M`)** — merges same-line over-split fragments (never across line breaks). Computes the worksheet median inter-word gap ratio `med_word_gap`, floored at `MIN_WORD_GAP_RATIO` (`0.42`, fallback `0.75`), and enforces a hard gap guardrail rejecting any pair with `g_norm > 0.85` OR `g_norm > 1.25 * med_word_gap`. When `target_words` is present, scores merges using `CHAR_WIDTH_PRIORS` alignment (`align_words_to_targets`) and a `1.65 × expected_px` merged-width ceiling (with a detached-fragment bonus for narrow pieces `< 1.10 × unit_height`); when only `expected_word_count` is present, merges narrow fragments with `g_norm <= 0.65`.
+*(Execution note: in `segmentation.py`, §5.2c reconciliation runs **before** the §5.2b Off-Guideline Placement Gate and §5.3/§5.4 gates.)*
+When `target_words` or `expected_word_count` is provided, `segmentation.py` invokes `reconciliation.py` across single- and multi-line worksheets:
+1. **Pass A (`reconcile_over_split_words`, `N > M`)** — merges same-line over-split fragments (never across line breaks). Computes the worksheet median inter-word gap ratio `med_word_gap`, floored at `MIN_WORD_GAP_RATIO` (**`0.35`**, fallback `0.75`), and enforces a hard gap guardrail rejecting any pair with `g_norm > 0.85` OR `g_norm > 1.25 * med_word_gap`. When `target_words` is present, scores merges using `CHAR_WIDTH_PRIORS` alignment (`align_words_to_targets`) and a `1.65 × expected_px` merged-width ceiling (with a detached-fragment bonus for narrow pieces `< 1.10 × unit_height`); when only `expected_word_count` is present, merges narrow fragments with `g_norm <= 0.65`.
 2. **Pass B (`reconcile_merged_words`, `0 < N < M`)** — uses width-prior alignment (`align_words_to_targets` plus oversized crops `>= 1.45 × expected_single`) to localize merged `(target[j], target[j+1])` slots, searches a `±22%` window around the expected prior split ratio `p_left / (p_left + p_right)` in the crop's **core-zone** vertical projection (`[midline_y - 0.15 × unit_height .. baseline_y + 0.15 × unit_height]`), and splits only where a physical clear gap or genuine low-ink valley exists (`<= 0.35 × med_core` and `<= max(ink_threshold + 2, int(0.08 * unit_height))`). Falls back to `_find_best_tight_split_x` when `target_words` is absent.
 3. **Pass C (`htr_tiebreak_reconciliation`, optional HTR tie-breaker)** — invoked only when `target_words` is non-empty, `0 < |N - M| <= 2`, and `transcribe_fn` is provided (wired from `submissions.py` only when the HTR model is active, never in stub mode). Loops up to 2 steps, evaluating up to 3 top relaxed geometric proposals (`g_norm <= 1.15` merges when `N > M`, or widest-crop core-zone valley splits when `N < M`). Accepts a proposal only if candidate HTR texts are non-empty, target similarity improves by `>= +0.10`, and affected pieces match with similarity `>= 0.35`. If `validate_segmentation` (§5.3) still rejects with `SEGMENTATION_COUNT_MISMATCH`, `PostSegmentationRejection.detected_text` is populated from the HTR transcriptions and returned in `rejection["details"]["detected_text"]`.
 
-### 5.3 Post-Segmentation Gate
-A technically-fine photo can still yield unusable segmentation output — a blank/unfinished worksheet, the wrong sheet photographed, or handwriting too faint to have survived the quality gate but too faint to segment. Since the expected word count is already known from the Activity's target text:
+### 5.3 Post-Segmentation Gate (`validate_segmentation`)
+Compares detected word count to `expected_word_count` (from `len(target_text.split())`):
+- `detected == 0` → reject (`SEGMENTATION_COUNT_MISMATCH`).
+- `expected == 1` → requires exact `1` word.
+- `expected == 2` → accepts `2..3` words.
+- `expected >= 3` → accepts `[max(2, expected - max(1, floor(0.20 * expected))), expected + max(1, ceil(0.25 * expected))]`.
 
-- Compare detected word count to expected word count.
-- If detected count is wildly off (e.g., less than half of expected, or zero), reject — reusing the same rejected-`Submission` pattern as the quality gate (§2), not a separate failure path.
-
-### 5.4 Script Validation Check (Cursive Connectivity Gate)
+### 5.4 Script Validation Check (Cursive Connectivity Gate — `validate_cursive_script`)
 WriteWise specifically evaluates cursive penmanship. To prevent printed (manuscript) handwriting from proceeding to scoring:
-- Measure horizontal stroke connectivity across qualifying multi-letter words (ruling lines masked out to prevent guide lines from acting as false ligatures).
-- In cursive handwriting, characters within a word are joined by continuous entry/exit ligatures across the core ruling zone, producing connected components that span the majority of the word bounding box ($\ge 60\%-100\%$).
-- In printed handwriting, each letter is an isolated glyph, resulting in disconnected components ($\le 35\%$).
-- If average connectivity ratio $< 0.40$ or $\ge 70\%$ of qualifying words fail the connectivity threshold, reject with code `QUALITY_GATE_SCRIPT_NOT_CURSIVE` (`422 Unprocessable Entity`), persisting a rejected `Submission` row.
+- Measure horizontal stroke connectivity across qualifying multi-letter words (ruling lines masked out so guide lines do not act as false ligatures).
+- **Single qualifying word (`len(word_ratios) == 1`):** reject with `QUALITY_GATE_SCRIPT_NOT_CURSIVE` if `mean_ratio < 0.35`.
+- **Two or more qualifying words (`len(word_ratios) >= 2`):** reject if `mean_ratio < 0.40` or `failing_fraction >= 0.70`.
 
 ---
 
@@ -166,23 +163,19 @@ The evidence cutoffs, angle target, and variation tolerances are provisional. Th
 
 *(Considered and rejected: a PCA/image-moments approach on ink-pixel spread. Cursive words are wide and horizontally dominant in overall shape, so the dominant PCA axis tends to track word direction rather than stroke lean — it would need extra correction the line-segment-filtering approach avoids by construction.)*
 
-### 6.2 Spacing
-Reuses the column-gap data already computed during word segmentation (§5.2) — no additional segmentation work needed:
-- **Word-to-word spacing** = mean/std over gaps classified as word boundaries.
-- **Letter-to-letter spacing** = mean/std over the narrower within-word gaps.
+### 6.2 Spacing (`backend/app/cv/features/spacing.py`)
+Reuses inter-word and intra-word gaps computed during word segmentation (§5.2):
+- **Word-to-word spacing** = mean/sample std (`ddof=1`) over word boundary gaps after **missing-word chasm filtering** (`_filter_missing_word_chasms`: excludes isolated outliers `>= 4.5×` unit height that are also `>= 2.5×` peer median).
+- **Letter-to-letter spacing** = mean/std over narrower within-word gaps (a rhythm/regularity proxy, not verified character boundaries).
+- **Single-word / empty-gap nullable semantics:** When no inter-word gaps exist (e.g., single-word worksheet), `word_spacing` returns `MetricSummary(mean=None, std=None)`, `CalibratedScoreProvider` returns `spacing_score = None` (`N/A`), and `SpacingOverlay` carries `not_applicable_reason = "Single-word sample: no word spacing to evaluate"`.
 
-**Caveat:** the within-word gaps are *candidate* inter-letter gaps, not verified letter boundaries — a messy loop or crossed "t" can create a spurious dip in the ink-density profile. This measures spacing **rhythm/regularity**, which is what the criterion actually needs (consistency of spacing pattern), but the letter-spacing number specifically should be documented as an approximation, not ground truth.
+### 6.3 Baseline Alignment (`backend/app/cv/features/baseline.py`)
+`measure_word_baseline()` strips bare printed topline/midline pixels (`_strip_upper_ruling_band`) and baseline fragments using outside-word context (`rule_span = max(20, round(1.25 * unit_height))`), adapts `effective_baseline_y` to local ruling bow within `±0.18 × unit_height`, preserves **8-connected diagonal/curved cursive ligatures** down to `effective_baseline_y`, caps body search below baseline at `0.35 × unit_height` (excluding descenders `q, f, g, y, p`), and computes the word's resting baseline `y_bottom` as the **60th percentile of per-column ink bottoms** (`np.percentile(col_bottoms, 60)`), returning `(round(abs(y_bottom - effective_baseline_y) / unit_height, 2), y_bottom)`.
 
-### 6.3 Baseline Alignment
-For each word: vertical pixel distance from the word's lower ink boundary to the detected baseline guide line (§4), converted to a normalized ratio (§6.5).
-
-### 6.4 Size Consistency
-Worksheets have a printed midline in addition to baseline (3-line guide ruling). For each word:
-1. Measure the "core" ink height — the ink mass between baseline and midline, excluding ascender/descender strokes that extend above midline or below baseline.
-2. Express as a ratio to the printed baseline-to-midline distance (§6.5).
-3. Size-consistency score = variance of this ratio across all words in the submission.
-
-This avoids the unfair comparison that raw word-bounding-box height would create (a word containing an ascender like "b" or "l" is naturally taller than one without, regardless of the student's actual size control).
+### 6.4 Size Consistency (`backend/app/cv/features/size.py`)
+1. Strips bare horizontal printed rulings with explicit foreground polarity (`_strip_bare_horizontal_rulings(..., ink_is_light=True)`).
+2. Measures ink height within an **asymmetric core band** `[midline_local - 0.45 × unit_height .. baseline_local + 0.25 × unit_height]`, taking the **median per-column vertical ink span** across body columns `>= max(4.0, 0.20 × unit_height)` (with a `1.70 × unit_height` cap fallback for drifted words), normalized against `unit_height` (§6.5).
+3. Aggregates across words as `{ mean, std }` (sample standard deviation `ddof=1`, not variance). `CalibratedScoreProvider` penalizes both `|size_mean - 1.0|` and `max(0.0, size_std - 0.06)`.
 
 ### 6.5 Normalization Reference
 All ratios above (baseline deviation, size consistency) — and, implicitly, spacing — are normalized against the **detected baseline-to-midline pixel distance** for that worksheet, not "average letter height in the image" (an earlier ARCHITECTURE.md decision, superseded here now that guide lines are confirmed present). Guide-line spacing is a fixed external reference printed on the page, independent of how the student actually writes — using it avoids the circularity of normalizing handwriting-quality measurements against a reference derived from that same handwriting. It remains fully scale-invariant (guide-line spacing in pixels scales with camera zoom/distance exactly like letter height would), so this doesn't reintroduce the physical-scale-marker problem ARCHITECTURE.md's original decision was avoiding.
@@ -197,46 +190,60 @@ This crop format is the full extent of this document's involvement with the CNN 
 
 ---
 
-### 7b. Target Text Verification (HTR)
+### 7b. Handwritten Text Recognition (HTR) & CTC Alignment
 
-Before passing word crops to CNN scoring, the pipeline verifies that the student actually wrote the target words specified in the activity — not different words or garbled scribbles. Full architectural rationale is in **ADR 0003** (`docs/adr/0003-htr-and-target-text-verification.md`); this section covers the pipeline integration only.
+In `backend/app/api/submissions.py` (running **after** `run_cv_pipeline()` and before CNN inference, with an optional `transcribe_fn` callback also passed into Pass C reconciliation §5.2c), SimpleHTR (`backend/app/ml/htr.py`) transcribes each word crop to annotate `raw_output` and guide per-letter zoning (see ADR 0003):
 
-**Step sequence** (runs after post-segmentation gate, before feature extraction):
+1. **Ruling line suppression & binarization** — HSV color filtering + morphological horizontal line removal, isolating foreground ink via `binary_mask` or background normalization + Otsu.
+2. **Preprocessing** — resize to 32px height (preserving aspect ratio), pad to 128×32 with white background, normalize to `[0, 1]`, and **transpose to width-first `(128, 32, 1)`** (recording `effective_width_ratio` for CTC alignment).
+3. **CTC inference & alignment** — `predict_word_with_probs()` runs greedy CTC decoding plus returns full timestep probabilities (`ctc_probs`) for `ctc_forced_align()` letter zoning (§10.3).
+4. **Non-rejecting annotation** — `verify_target_text()` computes cursive-aware Levenshtein similarity (`0.25` cost for `CURSIVE_CONFUSION_PAIRS`) and records `detected_text`, `transcription_similarity`, and `casing_mismatches` on `raw_output`. **`TARGET_TEXT_MISMATCH` rejection was removed** so legitimate student cursive is never blocked by HTR misreads (`bypass_text_check` stays in the form signature only for backwards compatibility).
 
-1. **Ruling line suppression** — HSV color filtering (blue/red notebook lines) + morphological horizontal line extraction, preserving vertical stroke intersections. Prevents guide lines from being read as text.
-2. **Preprocessing** — each word crop is resized to 32px height (aspect-ratio preserved), padded to 128×32 with white background, normalized to [0, 1]. Matches the fixed input shape of the CTC sequence model.
-3. **CTC inference** — a lightweight SimpleHTR model (separate `.keras` artifact from the scoring CNN, loaded at startup from Supabase Storage) transcribes each word crop independently via greedy best-path decoding.
-4. **Cursive-aware Levenshtein verification** — a custom similarity metric with reduced penalty (0.25 instead of 1.0) for known cursive confusion pairs (`a`↔`e`, `n`↔`u`, `l`↔`t`, etc.). Combined score = 50% global string similarity + 50% word-level average. Passes if ≥ 0.65 combined and no individual word < 0.60.
-
-**Rejection:** submissions failing verification are rejected with error code `TARGET_TEXT_MISMATCH` (422), following the same rejected-`Submission` persistence pattern as the quality gate (§2) and post-segmentation gate (§5.3).
-
-**Bypass:** the submission endpoint accepts an optional `bypass_text_check` flag (API_SPEC §3.3) allowing teachers to override HTR rejection when the handwriting is legitimate but the model misreads it.
-
-**Stub mode:** in `ENVIRONMENT=test` or dev without `HTR_MODEL_ARTIFACT_PATH` configured, the HTR model falls back to a deterministic stub that accepts all submissions — unblocking development and CI without requiring a real model artifact. Unlike the scoring CNN (AGENTS.md §6 Rule #13), this graceful fallback is intentional: target text verification is a quality gate enhancement, not core scoring.
+**Stub mode:** when `ENVIRONMENT=test`, `HTR_MODEL_ARTIFACT_PATH` is empty, or model loading fails, `app/ml/htr.py` falls back gracefully to deterministic stub mode without crashing startup.
 
 ---
 
 ## 8. Output Schema
 
-Stored as the `Measurement` record's raw JSON. Single unified structure — Phase 1's raw-measurement display, Phase 2's diagnostic overlay rendering, and the scoring engine (ARCHITECTURE.md §10) all read from this same shape, rather than each stage inventing its own partial output.
+Stored in `measurement.raw_output` (image coordinates have `y` increasing downward, so `topline_y < midline_y < baseline_y`):
 
 ```json
 {
   "guide_lines": {
-    "baseline_y": [412, 498, 584],
-    "midline_y": [438, 524, 610],
-    "topline_y": [386, 472, 558]
+    "topline_y": [386, 472, 558],
+    "midline_y": [412, 498, 584],
+    "baseline_y": [438, 524, 610],
+    "deskew_angle": 0.42
   },
+  "slant_analysis": {
+    "method": "lsd_stems_shear_v5",
+    "measured_words": 8,
+    "total_words": 9,
+    "within_word_std_deg": 4.2
+  },
+  "detected_text": "the quick brown fox",
+  "transcription_similarity": 0.89,
+  "casing_mismatches": [],
   "lines": [
     {
       "line_index": 0,
       "words": [
         {
           "word_index": 0,
-          "bbox": [x, y, w, h],
-          "slant_deg": 7.2,
+          "bbox": [120, 384, 96, 62],
+          "slant_deg": 12.4,
+          "slant_std_deg": 3.1,
+          "slant_segment_count": 4,
           "baseline_deviation_ratio": 0.04,
-          "size_ratio": 0.91
+          "measured_baseline_y": 439.0,
+          "size_ratio": 0.94,
+          "stroke_paths": ["M 122 435 L 130 412 ..."],
+          "letter_formation_score": 74.2,
+          "saliency_polygons": [],
+          "alignment_status": "matched",
+          "transcription": "the",
+          "casing_note": null,
+          "letter_zones": []
         }
       ],
       "word_gaps": [1.8, 2.1, 1.9],
@@ -244,16 +251,17 @@ Stored as the `Measurement` record's raw JSON. Single unified structure — Phas
     }
   ],
   "aggregate": {
-    "slant": { "mean": 6.8, "std": 1.4 },
+    "slant": { "mean": 12.4, "std": 3.1 },
     "word_spacing": { "mean": 1.93, "std": 0.15 },
     "letter_spacing": { "mean": 0.33, "std": 0.06 },
     "baseline_deviation": { "mean": 0.05, "std": 0.02 },
-    "size_consistency": { "mean": 0.89, "std": 0.08 }
+    "size_consistency": { "mean": 0.94, "std": 0.05 },
+    "letter_formation": { "mean": 74.2, "std": 9.6 }
   }
 }
 ```
 
-`word_gaps` / `intra_word_gaps` and all ratio fields are expressed relative to baseline-to-midline distance (§6.5).
+`slant_deg`, `slant_std_deg`, `aggregate.slant.{mean,std}`, `aggregate.word_spacing.{mean,std}`, and `aggregate.letter_spacing.{mean,std}` are nullable (`null` when unsupported or single-word).
 
 ---
 
@@ -261,37 +269,37 @@ Stored as the `Measurement` record's raw JSON. Single unified structure — Phas
 
 ```
 backend/app/cv/
+├── __init__.py
+├── models.py             # typed dataclasses for MeasurementData & pipeline outputs
 ├── quality_gate.py       # §2
-├── preprocessing.py       # §3
-├── guide_lines.py         # §4
-├── segmentation.py        # §5
+├── preprocessing.py      # §3
+├── guide_lines.py        # §4
+├── segmentation.py       # §5 (includes PostSegmentationRejection)
 ├── reconciliation.py     # §5.2c
-├── features/
-│   ├── slant.py           # §6.1
-│   ├── spacing.py         # §6.2
-│   ├── baseline.py        # §6.3
-│   └── size.py             # §6.4
-├── pipeline.py             # orchestrator — chains stages, assembles §8 output
-└── tracing.py              # §10 — stroke skeleton, SVG paths, letter zoning
+├── alignment.py          # word-to-target alignment & CHAR_WIDTH_PRIORS
+├── tracing.py            # §10 — stroke skeleton SVG d-paths & CTC-assisted letter zoning
+├── pipeline.py           # orchestrator — chains stages, assembles §8 output
+└── features/
+    ├── __init__.py       # extract_features(...) orchestrator
+    ├── utils.py          # get_ink_mask and shared helpers
+    ├── slant.py          # §6.1 — analyze_word_slant(...) / compute_word_slant(...)
+    ├── spacing.py        # §6.2 — compute_spacing_metrics(...)
+    ├── baseline.py       # §6.3 — measure_word_baseline(...)
+    └── size.py           # §6.4 — compute_size_ratio(...)
 ```
 
-- Each stage is a **plain function**, not a class — takes an image array (or the prior stage's structured output) in, returns structured data out. No shared mutable pipeline-object state between stages. This keeps every stage trivially unit-testable in isolation (see §12): `compute_slant(word_image)` can be tested standalone with a synthetic input and an expected angle, no pipeline scaffolding required.
-- Errors are specific exception types raised from the relevant stage — `QualityGateRejection`, `SegmentationFailure`, etc. — caught once at the API layer and converted into ARCHITECTURE.md's standardized JSON error envelope (`{ error: { code, message, details } }`). Both gates in this pipeline (§2, §5.3) plug directly into error handling that already exists elsewhere in the system.
+- Each stage is a pure function with zero shared mutable state, unit-tested in isolation (`backend/tests/cv/`).
+- Errors raise typed exceptions (`QualityGateRejection`, `PostSegmentationRejection`), caught at the API layer and mapped to the standard `{ error: { code, message, details } }` envelope.
 
 ---
 
-## 10. Stroke Tracing & Letter Zoning
+## 10. Stroke Tracing & Letter Zoning (`backend/app/cv/tracing.py`)
 
-Post-pipeline module (`backend/app/cv/tracing.py`) that generates explainable visual feedback artifacts from word crops, consumed by the diagnostic overlay engine (`backend/app/diagnostic/`).
+### 10.1 Morphological Skeleton & SVG Path Extraction
+`extract_stroke_svg_paths()` runs inside `extract_features()` (`features/__init__.py`). It first suppresses guidelines (`suppress_guidelines_preserving_strokes`), thins ink strokes into 1-pixel skeletons, traces ordered contours simplified with `cv2.approxPolyDP`, and exports SVG path `d` strings (`"M x y L x y ..."`, `list[str]`) rendered as `<path>` vectors in the interactive overlay.
 
-### 10.1 Morphological Skeleton
-Converts binary word crops into 1-pixel-wide stroke skeletons via iterative morphological thinning. The skeleton represents the pen's centerline path — used for SVG vector stroke rendering at arbitrary zoom levels without rasterization artifacts.
-
-### 10.2 SVG Path Extraction
-Traces the skeleton into ordered contour paths, simplified via `cv2.approxPolyDP`, and exported as canvas-space polyline coordinates. The frontend renders these as `<polyline>` SVG elements, enabling the letter tracing overlay to show the exact stroke path the student produced.
-
-### 10.3 Letter Zone Segmentation
-Segments a cursive word crop into approximate letter zones using vertical stroke-density projection. Each zone is a `LetterZone` with a character label (from the activity's target text), bounding box, and optional confidence. This provides spatially-anchored letter-level feedback without requiring the fragile full letter segmentation this pipeline deliberately avoids (§1, §5).
+### 10.2 CTC-Assisted Letter Zone Segmentation
+`segment_word_letter_zones()` runs in `submissions.py` (`_annotate_raw_output_words`) after HTR `ctc_probs` and `align_words_to_targets()` are computed. Primary letter positioning uses **CTC Viterbi forced alignment** (`ctc_forced_align` in `app/ml/htr.py` using `ctc_probs` + `effective_width_ratio`, producing `peak_t` and `confidence`), falling back to **`CHAR_WIDTH_PRIORS`** (`app/cv/alignment.py`) when HTR is unavailable, then snapping boundaries to Gaussian-smoothed vertical projection valleys (`_snap_split_to_valley`: ±15% snap radius for CTC, ±25% for priors).
 
 ---
 
@@ -311,6 +319,6 @@ See **TESTING.md §4.1** — the single source of truth for this pipeline's unit
 
 ## 13. Known Risks & Open Items
 
-- **Tunable constants** — the word-gap multiplier (§5.2, 2.5–3×) and all four quality-gate thresholds (§2) are starting defaults, not empirically validated. Flag for recalibration once real Phase 1 photos are flowing.
-- **Letter-spacing approximation** — §6.2's within-word gap measurement is a rhythm/regularity proxy, not verified letter boundaries. Document this limitation wherever letter-spacing numbers are surfaced to teachers/parents.
-- **Word-level CNN scope** — segmenting to word-level rather than letter-level (§1, §5) is a deliberate scope decision given cursive segmentation's difficulty, not an oversight. It does mean `ML_PIPELINE.md` needs to design around whole-word crops rather than isolated letters — flagged there, not resolved here.
+- **Field calibration of newer CV upgrades** — quality-gate thresholds (§2) and the `lsd_stems_shear_v5` slant estimator (§6.1) are backed by synthetic regression suites and post-pilot improvements; fresh multi-device cohort validation is recommended before re-tuning `v5` scoring weights.
+- **Letter-spacing approximation** — §6.2's within-word gap measurement is a rhythm/regularity proxy, not verified letter boundaries.
+- **Word-level CNN scope** — segmenting to word-level rather than letter-level (§1, §5) is an intentional design boundary paired with `ML_PIPELINE.md`'s two-stage architecture and §10's CTC-assisted letter zoning.

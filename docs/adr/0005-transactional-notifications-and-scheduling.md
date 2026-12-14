@@ -1,6 +1,6 @@
 # ADR 0005 — Transactional notifications and scheduled deadline checks
 
-**Date:** 2026-11-03. **Status:** Implemented on the Slice 3 feature branch; verification/deployment are recorded separately in `IMPLEMENTATION_STATUS.md`.
+**Date:** 2026-11-03 (updated 2026-12-14). **Status:** Accepted / Merged to `main` (Slices 3, 5, 6 & Phase 4 verified; Slice 4 email code merged with dispatch OFF pending hosted timer activation — see `IMPLEMENTATION_STATUS.md`).
 
 ## Context
 
@@ -45,3 +45,9 @@ exclusion, preserved Vault protections, caller privacy/bounds and real endpoint
 behavior using controlled dependencies, without platform-owner replay. Hosted
 service creation, configuration, timer execution and inbox evidence remain
 separate deployment gates.
+
+## Slices 5–6 & Phase 4 extensions (Nov–Dec 2026)
+
+- **Excused suppression (Slice 5, `20261108060220`):** Both `enqueue_time_based_notifications_at` and `email_eligibility` (`work_excused`) now skip excused student work; `score_released` allows null `submission_id` for points-only grade release.
+- **Private comment alerts (Slice 6, `20261109122558`–`20261110123214`):** Added `comment_posted` to `notification_type`, coalescing unread alerts per `(recipient_id, submission_id)` with version-checked single/all-read acknowledgments (`COMMENT_READ_CONFLICT`).
+- **Growth badge alerts (Phase 4, `20261201105709`–`20261201160341`):** Added `badge_earned` to `notification_type` and `badge_type` payload column on `notification` (7-argument internal helper), emitted in-app on release alongside badge awards.

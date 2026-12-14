@@ -1,6 +1,6 @@
 # ADR 0002: ML Pipeline Two-Stage CNN & Inference Architecture
 
-- **Status:** Accepted / Implemented (Stage 1 & Inference Subsystem)
+- **Status:** Accepted / Implemented (Stage 1, Stage 2 Calibration & Production Inference Complete)
 - **Date:** 2026-08-30
 - **Authors:** WriteWise Engineering Team
 - **Implements:** `ML_PIPELINE.md` §2–§11; `PRD.md` §5, §11; `ARCHITECTURE.md` §8; `IMPLEMENTATION_STATUS.md` Between Phases
@@ -84,3 +84,10 @@ However, developing the machine learning component presents unique challenges:
 ### Negative / Known Limitations
 - **Word-Level vs. Character-Level Inference in Production:** While Stage 1 is trained on individual CCC characters, Stage 2 infers on whole-word crops because cursive connecting strokes prevent reliable automated letter segmentation. The Stage 1 convolutional feature maps generalize to word-level stroke density and loop quality, but character-level bounding annotations are not output in inference.
 - **Memory Footprint:** MobileNetV2 occupies ~14MB disk and ~40MB RAM resident in the Uvicorn process. Single-worker execution is strictly required to prevent RAM duplication.
+
+---
+
+## 5. Implementation Update (December 2026)
+
+- **Stage 1 & Stage 2 Complete:** `training/stage2_calibrate.py` (with configurable `--dropout`, default `0.0`, and `--baseline` mode), `training/export_model.py`, and `training/upload_model.py` are fully implemented (no longer `NotImplementedError` skeletons). Stage 1 achieved `79.96%` untouched CCC test accuracy (`86.11%` clean val acc at Epoch 48 with `adaptive_bn` + `no_translation`); Stage 2 was calibrated on `611` real student word crops and exported to `writewise-model.keras`. See `docs/ML_PIPELINE.md` §§5–6.
+- **Backend loaders & cache:** `backend/app/ml/model.py` activates stub mode in **any** environment when `ENVIRONMENT=test` or `MODEL_ARTIFACT_PATH` is empty (crashing startup loudly only if a configured path fails to load). Downloaded artifacts are atomically cached on disk via `backend/app/ml/cache.py`. `inference.py` also computes `saliency_polygons` on `WordFormationScore` when score `< 75.0` (superseded in the UI by vector stroke tracing).

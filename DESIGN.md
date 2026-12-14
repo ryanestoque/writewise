@@ -68,7 +68,7 @@ components:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.neutral-surface}"
     rounded: "{rounded.lg}"
-    padding: "8px 16px"
+    padding: "8px 12px"
     height: "36px"
   button-primary-hover:
     backgroundColor: "{colors.primary-hover}"
@@ -76,7 +76,7 @@ components:
     backgroundColor: "{colors.secondary}"
     textColor: "{colors.secondary-foreground}"
     rounded: "{rounded.lg}"
-    padding: "8px 16px"
+    padding: "8px 12px"
     height: "36px"
   card:
     backgroundColor: "{colors.neutral-surface}"
@@ -98,7 +98,7 @@ components:
 
 # Design System: WriteWise
 
-> ℹ️ **Design Guides Separation:** This root document defines the design tokens, visual system, typography, colors, and component specifications utilized by agentic tooling (e.g. Impeccable). For user journeys, full screen catalog, navigation flows, and interactive state specifications, consult [docs/DESIGN.md](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/docs/DESIGN.md).
+> ℹ️ **Design Guides Separation:** This root document defines the design tokens, visual system, typography, colors, and component specifications utilized by agentic tooling (e.g. Impeccable). For user journeys, full screen catalog, navigation flows, and interactive state specifications, consult [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Overview
 
@@ -139,8 +139,10 @@ The palette pairs a grounded, deep pine-teal primary accent with a calm warm-gra
 - **Band 3 (Satisfactory - Muted Sage)** (`#7c9b6e`): Confirms on-track letter execution and steady baseline control.
 - **Band 4 (Excellent - Forest Green)** (`#4a8b5c`): Celebrates consistent slant, spacing, and master letter formation.
 
-### System Alerts
+### System Alerts & Semantic Extras
 - **Destructive Rust** (`#9c4a2f`): High-contrast (6:1+ ratio) critical system warnings, student removal actions, and upload rejection alerts.
+- **Input Border** (`--input-border: #8a9490`, dark `#828e8a`): Dedicated WCAG 1.4.11 non-text contrast border for form inputs and controls.
+- **Warning / Success** (`--warning`, `--success`) and **Chart / Brand Scale Tokens** (`--color-brand-50..950`, `--chart-1..5`, `--chart-composite`, `--chart-size`, `--chart-spacing`, `--chart-band-opacity`) are defined in `frontend/app/globals.css`, alongside a complete `.dark` variable palette and CSS View Transitions (`@view-transition`).
 
 ### Named Rules
 **The Never-Red-For-Students Rule.** Diagnostic score presentations, feedback notes, and handwriting annotations must never use standard alarm red (`#EF4444` / `#DC2626`). Student skill development is rendered exclusively through the 4-band warm terracotta-to-forest gradient. Standard destructive red is reserved strictly for system errors and irreversible administrative deletes.
@@ -160,7 +162,7 @@ The type system pairs a rounded, geometric heading face with a clean, tabular-ca
 ### Hierarchy
 - **Display** (Poppins SemiBold 600, `clamp(2rem, 5vw, 3rem)`, line-height `1.15`): Hero promotional headings, landing milestones, auth welcome headers.
 - **Headline** (Poppins SemiBold 600, `1.5rem` / 24px, line-height `1.25`): Major section titles, dashboard page headers, class roster titles.
-- **Title** (Poppins Medium 500, `1.125rem` / 18px, line-height `1.35`): Card titles, dialog headers, criterion breakdown group titles.
+- **Title** (Poppins Medium 500, `1.125rem` / 18px, line-height `1.35`; `CardTitle` defaults to `1rem` / 16px): Dialog headers, criterion breakdown group titles, card titles.
 - **Body** (Inter Regular 400, `0.875rem` / 14px, line-height `1.5`): Diagnostic text feedback, general paragraphs, student details, rubric criteria descriptions.
 - **Label / Data** (Inter Medium 500, `0.75rem` / 12px, line-height `1.4`, letter-spacing `0.02em`): Table column headers, badge text, chart ticks, measurement coordinate figures.
 
@@ -207,17 +209,17 @@ Form geometry communicates interaction depth and intent:
 
 ## Components
 
-**Shadcn-First Policy (`base-luma` / Base UI).** Every UI surface across Teacher and Parent portals must compose installed shadcn/ui primitives from `@/components/ui/*` (`Button`, `InputGroup`, `Field`/`FieldGroup`/`FieldSet`, `ToggleGroup`, `Checkbox`, `Alert`, `Badge`, `Collapsible`, `Progress`, `Spinner`, `Skeleton`, `Separator`, `Card`, `Empty`, etc.) before introducing raw HTML controls or bespoke styled wrappers. Exceptions are limited to native `<input type="file">` capture inputs, SVG diagnostic overlay layers, and custom stroke canvases.
+**Shadcn-First Policy (`base-luma` / Base UI).** Every UI surface across Teacher and Parent portals must compose installed shadcn/ui primitives from `@/components/ui/*` (`Accordion`, `Alert`, `Badge`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Dialog`, `Drawer`, `Empty`, `Field`/`FieldGroup`/`FieldSet`, `InputGroup`, `Popover`, `Progress`, `Select`, `Separator`, `Skeleton`, `Spinner`, `Switch`, `Tabs`, `Toast` via `@base-ui/react/toast`, `Toggle`, `ToggleGroup`, etc.) before introducing raw HTML controls or bespoke styled wrappers. Exceptions are limited to native `<input type="file">` capture inputs, SVG diagnostic overlay layers, and custom stroke canvases.
 
 ### Student avatars and Growth badges
 
 Student portraits use the stationery illustration set. Tier 1 uses a pine ring, and Tiers 2–5 use decorative SVG frames. The Mastery frame has a gentle shimmer and keeps its gold detail with reduced motion. The badge collection uses the same icons across popovers, progress cards, and worksheet reveals. Locked badges pair muted icons with a text label.
 
 ### Buttons
-- **Shape:** 8px radius (`rounded-lg`), height 36px (`h-9`) on desktop, 40px (`h-10`) on mobile.
-- **Primary Button:** Background `#1b6b63`, text `#ffffff`, hover `#145049`. Transition `all 150ms ease-out`.
-- **Secondary Button:** Background `#e4f1ef`, text `#145049`, hover `rgba(20, 80, 73, 0.1)`.
-- **Outline Button:** Border 1px `#e3e6e4`, background `#ffffff`, hover `#e4f1ef`.
+- **Shape:** 8px radius (`rounded-lg`), height 36px (`h-9`, `px-3`) on desktop (`lg`: `h-10`, `px-4`), 40px (`h-10`) on mobile touch viewports.
+- **Primary Button:** Background `#1b6b63`, text `#ffffff`, hover `#145049`. Transition `transition-[color,background-color,border-color,box-shadow,transform]`, focus ring `ring-ring/30`.
+- **Secondary Button:** Background `#e4f1ef`, text `#145049`, hover `color-mix(in oklch, var(--secondary), var(--foreground) 5%)`.
+- **Outline Button:** Border 1px `#e3e6e4`, background `var(--background)` (`#f7f8f7`), hover `var(--muted)`.
 - **Destructive Button:** Soft tinted default (`bg-destructive/10`, text `#9c4a2f`, hover `bg-destructive/20`); solid `--destructive` (`#9c4a2f`) with `--destructive-foreground` (`#ffffff`) is reserved for critical alert banners and high-emphasis irreversible confirmations.
 
 ### Chips & Badges
@@ -230,21 +232,21 @@ Student portraits use the stationery illustration set. Tier 1 uses a pine ring, 
 - **Internal Padding:** `24px` (`p-6`) on desktop, `16px` (`p-4`) on mobile.
 
 ### Inputs / Fields
-- **Style:** Background `#ffffff`, border 1px `#e3e6e4`, radius 8px (`rounded-lg`), height 36px (`h-9`).
-- **Focus:** Border `#1b6b63`, ring `3px rgba(27, 107, 99, 0.2)`.
-- **Invalid:** Border `#9c4a2f`, ring `3px rgba(156, 74, 47, 0.2)`.
+- **Style:** Background `#ffffff`, border 1px `--input-border` (`#8a9490`, WCAG 1.4.11 non-text contrast), radius 8px (`rounded-lg`), height 36px (`h-9`). On coarse touch pointers (`@media (pointer: coarse)`), `globals.css` enforces `font-size: max(1rem, 16px)` to prevent iOS WebKit auto-zoom.
+- **Focus:** Border `#1b6b63`, ring `ring-ring/30` (30% opacity pine teal).
+- **Invalid:** Border `#9c4a2f`, ring `ring-destructive/20`.
 - **Form Field Rhythm:**
   - **Label-to-Input Gap:** `6px` (`gap-1.5`) for tight Gestalt proximity between labels and input controls.
   - **Input-to-Hint/Error Gap:** `4px` (`mt-1`) directly anchored below the input box.
   - **Inter-Field Separation:** `20px` (`gap-5` in `FieldGroup`) for clear visual chunking between separate form questions.
 
 ### Navigation
-- **Desktop Sidebar:** 240px fixed width, background `#f7f8f7`, right border 1px `#e3e6e4`. Active nav links: background `#e4f1ef`, text `#145049`, font-medium with a 3px active indicator bar.
+- **Desktop Sidebar:** Floating collapsible sidebar (`variant="floating"`, collapses to `3rem` icon rail), background `#f7f8f7`. Active nav links: background `#e4f1ef`, text `#145049`, `font-semibold`.
 - **Mobile Header & Drawer:** 56px sticky top bar, slide-out drawer with auto-dismiss on link navigation.
 
 ### Diagnostic Overlay & Cursive Guidelines (Signature Components)
-- **Handwriting Overlay:** Low visual weight (1.5px stroke, 60% opacity) geometric bounding lines for slant, spacing, baseline drift, and letter formation. Tapping a criterion highlights its specific lines while dimming others.
-- **Cursive Guidelines Background:** Decorative 3-color penmanship guide with a slate gray headline, teal dotted midline, and orange/rust baseline to anchor cursive typography.
+- **Handwriting Overlay:** Low visual weight geometric annotations (`1.5px` standard stroke, `2.25px` attention stroke; `0.65` opacity all-guides, `0.92` spotlight, `0.25` dimmed) for letter formation, size consistency, spacing, slant uniformity, and baseline alignment. Tapping a criterion highlights its specific marks while dimming others.
+- **Cursive Guidelines Background:** Decorative 3-color penmanship guide (`.cursive-preview-rules` / `.hero-practice-paper`) with a slate gray topline, teal dashed midline, and rust/terracotta baseline to anchor cursive typography.
 
 ### Iconography & Visual Semantics
 
@@ -271,7 +273,10 @@ WriteWise enforces a one-concept, one-noun vocabulary across both Teacher and Pa
 | **Teacher note** | The one-way revision message a teacher attaches when returning a worksheet for another photo (`return_note`). | Return banner/callout inside `WorksheetViewDialog`, `PendingWorksheetDialog`, and `SubmissionReturnedAlert`. |
 | **Feedback** | The written diagnostic prose and practice tips inside an assessment ("what we see + what to practice next"). | Skill breakdown descriptions, coaching/home tips, and empty states (`No feedback yet`, `Example feedback`). |
 | **Rubric** | Phase 1 manual teacher scoring/editing and the 4-band scoring reference. | Teacher Phase 1 tab (`Rubric \| CV Metrics \| Comments`) and rubric entry form. |
-| **Status** | Review state of an ungraded, pending, returned, or rejected worksheet before scores exist. | `PendingWorksheetDialog` (`Status \| Comments`). |
+| **Status** | Review state of an ungraded, pending, returned, or rejected worksheet before scores exist. | `PendingWorksheetDialog` (`Status \| Comments`) and rejected teacher detail view. |
+| **Slant Uniformity** | Canonical label for the fourth handwriting criterion (replaces bare "Slant"). | Rubric dialogs, assessment breakdowns, charts, landing page (`Slant uniformity` in sentence case). |
+| **Writing marks** | Portal overlay toggle label for geometric handwriting annotations (`Assessment marks` on the public landing demo). | `CalmOverlayToolbar` in Teacher & Parent submission views. |
+| **Writing tip / Keep it up** | Deterministic audience-adapted coaching callout synthesized from CV measurements and letter zones. | Expanded criterion rows, teacher student drill-down drawer, and parent take-home focus. |
 
 ## Do's and Don'ts
 

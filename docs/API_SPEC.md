@@ -4,7 +4,7 @@
 
 - **Document type:** Internal engineering build guide (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
 - **Scope:** every HTTP endpoint FastAPI exposes to the frontend — request/response shapes, auth rules, error codes, and the conventions shared across all of them. Picks up from ARCHITECTURE.md §4's hybrid access-pattern decision and goes all the way to literal, implementable request/response contracts, the way DATABASE.md goes from ARCHITECTURE §6's entity summary to runnable DDL.
-- **Status:** Draft v1
+- **Status:** Production (Post-Defense, December 2026) — matches all 31 OpenAPI paths / 34 HTTP operations in `frontend/types/api.ts`.
 
 ---
 
@@ -29,7 +29,7 @@ Every endpoint is under `/api` — e.g. `/api/students`, `/api/submissions`. **N
 ### 2.2 Authentication & Authorization
 
 - The frontend sends the Supabase-issued session JWT as `Authorization: Bearer <token>` on every request.
-- A shared dependency, `get_current_user` (in `deps.py`, §6), verifies the JWT's signature locally against Supabase's JWT secret (no network round-trip to Supabase Auth) and extracts `sub` (→ `auth.users.id`, which per DATABASE §4 *is* `teacher.id`/`parent.id` directly) and the `role` claim (`teacher` | `parent`) set at account-creation time (DATABASE §4.1).
+- A shared dependency, `get_current_user` (`backend/app/api/deps.py`), verifies the bearer token via `supabase_client.auth.get_user(token)` (live Supabase Auth verification) and extracts `user.id` (`teacher.id`/`parent.id`), `user.email`, and `(user.user_metadata or {}).get("role", "authenticated")`. *(Note: Gradebook and comment endpoints verify actual database relationships rather than trusting role metadata alone.)*
 - Role-specific dependencies (`get_current_teacher`, `get_current_parent`) layer a role check on top. Individual endpoints below also perform **ownership checks** in Python (e.g. "is this student on this teacher's roster") — the same logic DATABASE §10.1's RLS helper functions express in SQL, re-expressed here because FastAPI's service-role key bypasses RLS by design (ARCHITECTURE §4).
 - **Status codes:** `401` — missing/invalid/expired token. `403` — valid token, wrong role for this route entirely (e.g. a parent hitting a teacher-only endpoint). `404` — valid token, correct role, but no relationship to the referenced resource (e.g. a teacher referencing a real `student_id` that isn't on their roster).
 
@@ -61,8 +61,8 @@ The frontend branches on `error.code`, never on parsing `message` text (ARCHITEC
 | `BAD_REQUEST` | 400 | Request violates business precondition (e.g. resend-invite on student without parent email) |
 | `INVALID_SUBMISSION_STATUS` | 400 | Action attempted on invalid submission status (e.g. grading rejected submission) |
 | `INVITE_FAILED` | 400 | Parent email invitation delivery failed via Supabase Auth admin API |
-| `UNSUPPORTED_FILE_TYPE` | 400 | Submission upload — file isn't `image/jpeg` or `image/png` (§3.3) |
-| `FILE_TOO_LARGE` | 400 | Submission upload — file exceeds 15 MB (§3.3) |
+| `UNSUPPORTED_FILE_TYPE` | 400 | Submission upload — file isn't `image/jpeg` or `image/png` (§3.4) |
+| `FILE_TOO_LARGE` | 400 | Submission upload — file exceeds 15 MB (§3.4) |
 | `ACTIVITY_NOT_ASSIGNED` | 404 | Authorized work relationship exists, but the activity does not target this student for an upload or new comment |
 | `SUBMISSIONS_CLOSED` | 409 | Assigned parent take-home upload after a closed due date |
 | `INVALID_ASSIGNMENT_TARGET` | 422 | Empty assignment replacement or section/student outside the teacher's ownership |
@@ -70,15 +70,15 @@ The frontend branches on `error.code`, never on parsing `message` text (ARCHITEC
 | `ACTIVITY_HAS_SUBMISSIONS` | 400 | `DELETE /api/activities/{id}` — refused because student submissions already exist |
 | `UNAUTHORIZED` | 401 | Missing, invalid, or expired JWT |
 | `FORBIDDEN` | 403 | Authenticated, but wrong role for this route |
-| `MANUAL_SCORING_DISABLED` | 403 | `PATCH /submissions/{id}/manual-score` called while `SCORING_ENGINE=calibrated` (§3.3) |
-| `NOT_ROSTER_TEACHER` | 403 | Action refused — caller is a teacher, but the student is not on their roster (§3.3) |
-| `NOT_SUBMISSION_UPLOADER` | 403 | Attempt deletion — caller is a parent, but was not the original uploader (§3.3) |
-| `NOT_CHILD_PARENT` | 403 | Action refused — caller is a parent, but has no linked relationship to the student (§3.3) |
+| `MANUAL_SCORING_DISABLED` | 403 | `PATCH /submissions/{id}/manual-score` called while `SCORING_ENGINE=calibrated` (§3.4) |
+| `NOT_ROSTER_TEACHER` | 403 | Action refused — caller is a teacher, but the student is not on their roster (§3.4) |
+| `NOT_SUBMISSION_UPLOADER` | 403 | Attempt deletion — caller is a parent, but was not the original uploader (§3.4) |
+| `NOT_CHILD_PARENT` | 403 | Action refused — caller is a parent, but has no linked relationship to the student (§3.4) |
 | `NOT_FOUND` | 404 | Referenced `student_id` / `activity_id` / `section_id` / `submission_id` doesn't exist or caller has no access |
 | `SECTION_NAME_EXISTS` | 409 | Section creation/rename — teacher already has a section with that case-insensitive name |
 | `SECTION_NOT_EMPTY` | 409 | Section deletion refused — students are currently assigned to the section |
 | `MANUAL_SCORE_ALREADY_EXISTS` | 409 | Reserved legacy conflict code; current authorized manual rubric writes upsert the rubric |
-| `SUBMISSION_ALREADY_GRADED` | 409 | Attempt deletion — parent attempted to delete an already graded submission (§3.3) |
+| `SUBMISSION_ALREADY_GRADED` | 409 | Attempt deletion — parent attempted to delete an already graded submission (§3.4) |
 | `SUBMISSION_NOT_RETURNABLE` | 409 | Return requested for a processing, rejected, or already returned attempt |
 | `SUBMISSION_NOT_RELEASABLE` | 409 | Release requested for an inactive, ungraded, rejected, or returned attempt |
 | `INVALID_WORK_SELECTION` | 422 | Pin does not reference a completed attempt for this student and activity |
@@ -97,7 +97,7 @@ The frontend branches on `error.code`, never on parsing `message` text (ARCHITEC
 | `QUALITY_GATE_OFF_GUIDELINES` | 422 | CV_PIPELINE §5.2b (handwriting detected outside ruled penmanship guideline bands) |
 | `QUALITY_GATE_SCRIPT_NOT_CURSIVE` | 422 | CV_PIPELINE §5.4 (post-segmentation cursive connectivity check: printed handwriting rejected) |
 | `SEGMENTATION_COUNT_MISMATCH` | 422 | CV_PIPELINE §5.3 (post-segmentation gate) |
-| `TARGET_TEXT_MISMATCH` | 422 | CV_PIPELINE §7b (HTR target text verification — detected text does not match activity target) |
+| `TARGET_TEXT_MISMATCH` | 422 | Reserved legacy HTR rejection code — current `submissions.py` records `detected_text` / `transcription_similarity` as non-rejecting annotations rather than raising `422` (`CV_PIPELINE.md` §7b) |
 | `RATE_LIMIT_EXCEEDED` | 429 | Upstream Supabase Auth email rate limit exceeded during parent invitation dispatch |
 | `MODEL_INFERENCE_ERROR` | 500 | ML_PIPELINE §9's `ModelInferenceError` |
 | `INTERNAL_ERROR` | 500 | Unhandled failures, or an incomplete submission deletion (Storage/database failure; retry the deletion) |
@@ -109,9 +109,8 @@ Any field describing *who did something* — `created_by` (activity), `uploader_
 
 ### 2.6 CORS
 
-- **Dev:** `https://*.vercel.app` (Vercel's per-branch/PR preview deployments, ARCHITECTURE §3) plus `http://localhost:3000`.
-- **Prod:** the single production frontend origin only — no wildcard.
-- Allowed methods: `GET, POST, PATCH, DELETE`. Allowed headers: `Authorization, Content-Type`. Credentials: off — the JWT travels in the `Authorization` header (§2.2), not a cookie, so `Access-Control-Allow-Credentials` is unnecessary.
+- Origins are configured via `CORS_ALLOWED_ORIGINS` (local `http://localhost:3000`, Vercel previews, and `https://writewise.tech` in prod).
+- Actual middleware configuration (`backend/app/main.py`): `allow_credentials=True`, `allow_methods=["*"]` (covers `GET, POST, PUT, PATCH, DELETE, OPTIONS`), and `allow_headers=["*"]` (covers `Authorization`, `Content-Type`, `X-Dispatch-Secret`).
 
 ---
 
@@ -154,7 +153,7 @@ Response (`200 OK`):
 
 If `parent_email` was supplied, it is saved directly to the `student` record. If the invite call failed (malformed email, Supabase Auth error), the student is still created: `parent_invited: false`, `parent_invite_error` holds a short human-readable reason.
 
-> **Invite mechanism (see §7 for the required DATABASE.md dependency):** this endpoint calls Supabase Auth's admin `inviteUserByEmail`, passing `{ role: "parent", full_name, student_id: <newly created student's id> }` in `raw_user_meta_data`. `handle_new_user()` (DATABASE §4.1) needs a small addition to also insert the matching `student_parent` row, atomically, when `role = "parent"` and `student_id` is present in the invite metadata — today it only creates the `parent` row, with no linking step.
+> **Invite & parent-linking mechanism (`0021_harden_auth_metadata.sql`):** For security hardening, migration `0021` strips `student_id` from `raw_user_meta_data` and removes metadata-driven `student_parent` inserts from `handle_new_user()`. Instead, `_invite_parent()` in `backend/app/api/students.py` invokes Supabase Auth's admin API (or finds an existing parent user) and explicitly upserts `public.parent`, `public.student_parent`, and `student.parent_status` in Python under service-role authorization.
 
 #### `PATCH /api/students/{id}`
 
@@ -304,7 +303,7 @@ Response (`200 OK`):
 
 #### `POST /api/activities`
 
-**Caller:** Teacher only. **Slice 1 contract:** implemented in the feature branch; integration verification and deployment are tracked separately in IMPLEMENTATION_STATUS.md.
+**Caller:** Teacher only.
 
 Request example:
 
@@ -316,15 +315,16 @@ Request example:
   "is_take_home": true,
   "assignments": [{ "section_id": "55555555-5555-5555-5555-555555555555" }],
   "due_at": "2026-11-02T17:00:00+08:00",
-  "close_after_due": false
+  "close_after_due": false,
+  "points_possible": "100.00"
 }
 ```
 
 Required fields: trimmed nonblank `title`, nonblank `target_text`, and a nonempty `assignments` array. Each target contains exactly one non-null UUID: `section_id` or `student_id`; unknown target keys and malformed UUIDs return `VALIDATION_ERROR` (422). Sections must belong to the caller; individual students must be on their roster. Empty/non-owned targets return `INVALID_ASSIGNMENT_TARGET` (422). Repeated exact targets are deduplicated; overlapping section/student targets are permitted.
 
-`instructions` and `due_at` default to null; `is_take_home` and `close_after_due` default to false. Due timestamps require an explicit offset. Closure with no due date returns `VALIDATION_ERROR` (422).
+`instructions`, `due_at`, and `points_possible` default to null; `is_take_home` and `close_after_due` default to false. Due timestamps require an explicit offset. Closure with no due date returns `VALIDATION_ERROR` (422). `points_possible` accepts a positive decimal up to `9999.99` (at most 2 decimal places; see §3.8 for `confirm_remove_points` on `PATCH`).
 
-Response (201) is `ActivityResponse`: `id`, `title`, `target_text`, `instructions`, `is_take_home`, `is_archived`, `assignments` (section/student UUID pairs), `due_at`, `close_after_due`, `created_by`, and `created_at`. Dates are ISO timestamps. `created_by` comes from the authenticated actor. Both fields and targets are saved in one database transaction through a service-only RPC, after Python ownership checks.
+Response (201) is `ActivityResponse`: `id`, `title`, `target_text`, `instructions`, `is_take_home`, `is_archived`, `assignments` (section/student UUID pairs), `due_at`, `close_after_due`, `points_possible` (two-place string or null), `created_by`, and `created_at`. Dates are ISO timestamps. `created_by` comes from the authenticated actor. Both fields and targets are saved in one database transaction through a service-only RPC, after Python ownership checks.
 
 Expected word count remains computed at processing time as `len(target_text.split())`.
 
@@ -416,16 +416,14 @@ bypass_text_check: false (optional)
 
 - **Accepted MIME types:** `image/jpeg`, `image/png` only. Anything else → `400 UNSUPPORTED_FILE_TYPE`, checked before the quality gate even runs (this is a format check, not a quality check — it doesn't share the quality-gate's error codes).
 - **Max file size:** 15 MB. Over this → `400 FILE_TOO_LARGE`. Chosen as generous headroom above a typical phone photo (2–8 MB) without inviting a pathological upload that stalls the synchronous request past CV_PIPELINE §10 / ML_PIPELINE §8's combined ~8s processing budget.
-- `bypass_text_check` (optional, boolean, default `false`): If `true`, skips HTR target text verification (CV_PIPELINE §7b) even if the HTR model detects a mismatch. Allows teachers to override false-positive HTR rejections when the handwriting is legitimate but the model misreads it. Ignored if the HTR model is in stub mode.
+- `bypass_text_check` (optional, boolean, default `false`): Retained in the multipart form signature for backwards compatibility; current `submissions.py` records HTR transcription (`detected_text`, `transcription_similarity`, casing notes, CTC letter zones) as non-rejecting annotations rather than raising `TARGET_TEXT_MISMATCH`.
 - `uploader_id` / `uploader_role` are derived from the caller's JWT (§2.5), never accepted from the request body.
 
-This request runs the full synchronous pipeline: upload hardening (magic-byte check, decompression-bomb cap, EXIF strip — SECURITY.md §4) → quality gate → preprocessing → segmentation → post-segmentation gate → target text verification (HTR, CV_PIPELINE §7b) → CV feature extraction → CNN inference → score computation (ARCHITECTURE §8).
+This request runs the full synchronous pipeline: upload hardening (magic-byte check, decompression-bomb cap, EXIF strip — `SECURITY.md` §4) → quality gate → preprocessing + scale normalization + deskew → target-aware segmentation (with optional HTR tie-breaker) + off-guideline/word-count/cursive gates → CV feature extraction + stroke tracing → SimpleHTR transcription + word alignment + CTC letter zoning → CNN inference → score computation → diagnostic overlay generation (`ARCHITECTURE.md` §8).
 
-**Rejection (quality gate, post-segmentation gate, or HTR target text mismatch failure) — `422 Unprocessable Entity`:**
+**Rejection (quality gate, post-segmentation gate, or cursive script failure) — `422 Unprocessable Entity`:**
 
-The request was well-formed, but the photo's *content* couldn't be processed. Per ARCHITECTURE §8, the submission is still persisted (`status = 'rejected'`) even though the HTTP call fails — `error.details.submission_id` gives the frontend a reference to that record.
-
-For `TARGET_TEXT_MISMATCH`, details include `detected_text` and `similarity_score`. The teacher can retry the submission with `bypass_text_check=true` to force processing if the rejection was a false positive.
+The request was well-formed, but the photo's *content* couldn't be processed. Per `ARCHITECTURE.md` §8, the submission is still persisted (`status = 'rejected'`) even though the HTTP call fails — `error.details.submission_id` gives the frontend a reference to that record.
 
 ```json
 {
@@ -434,50 +432,55 @@ For `TARGET_TEXT_MISMATCH`, details include `detected_text` and `similarity_scor
     "message": "This photo is too blurry to analyze. Hold the camera steady and try again.",
     "details": {
       "submission_id": "44444444-4444-4444-4444-444444444444",
-      "measured_value": 42.1,
-      "threshold": 100
+      "measured_value": 10.4,
+      "threshold": 15.0
     }
   }
 }
 ```
 
-**Success — `201 Created`.** Same shape regardless of which `ScoreProvider` (ARCHITECTURE §10) is active — only whether `scores` and `overlay` are populated differs:
+**Success — `201 Created`.** `SubmissionCreateResponse` returns `submission_id`, `status`, `released_at` (`null` for new draft uploads), and `measurement` (`null` for parent uploaders until teacher release; populated for teachers):
 
 ```json
 {
   "submission_id": "44444444-4444-4444-4444-444444444444",
   "status": "completed",
+  "released_at": null,
   "measurement": {
     "aggregate": {
-      "slant": { "mean": 6.8, "std": 1.4 },
-      "word_spacing": { "mean": 1.93, "std": 0.15 },
+      "slant": { "mean": 12.4, "std": 3.1 },
+      "word_spacing": { "mean": 1.72, "std": 0.15 },
       "letter_spacing": { "mean": 0.33, "std": 0.06 },
       "baseline_deviation": { "mean": 0.05, "std": 0.02 },
-      "size_consistency": { "mean": 0.89, "std": 0.08 },
+      "size_consistency": { "mean": 0.94, "std": 0.05 },
       "letter_formation": { "mean": 74.2, "std": 9.6 }
     },
     "scores": {
-      "letter_formation_score": null,
-      "size_consistency_score": null,
-      "spacing_score": null,
-      "slant_score": null,
-      "baseline_alignment_score": null,
-      "composite_score": null
+      "letter_formation_score": 74.2,
+      "size_consistency_score": 92.8,
+      "spacing_score": 96.4,
+      "slant_score": 94.1,
+      "baseline_alignment_score": 98.5,
+      "composite_score": 91.2
     },
     "raw_output": {
       "guide_lines": { "...": "full CV_PIPELINE §8 output" },
-      "lines": [ "...ML_PIPELINE §11's per-word extension, included" ]
+      "slant_analysis": { "method": "lsd_stems_shear_v5", "measured_words": 8, "total_words": 9, "within_word_std_deg": 4.2 },
+      "detected_text": "the quick brown fox ...",
+      "transcription_similarity": 0.89,
+      "casing_mismatches": [],
+      "lines": [ "...per-word CV, CNN, HTR, stroke_paths, letter_zones, saliency_polygons" ]
     },
-    "overlay": null
+    "overlay": { "...": "interactive diagnostic overlay JSON (generated in both manual and calibrated modes)" }
   }
 }
 ```
 
-In Phase 1 (`SCORING_ENGINE=manual`), `scores.*` and `overlay` are always `null`, as shown. Once `CalibratedScoreProvider` is active, the identical shape returns with those fields populated. This is a **deliberate duplication**: `measurement.aggregate` mirrors data also present inside `measurement.raw_output.aggregate`, so Phase 1's raw-measurement display (PRD §7.1) has a stable, shallow field to bind to without reaching into `raw_output`'s deeper structure. `scores` is always present with `null` values rather than the key being absent — keeping frontend code phase-agnostic (`score ?? "pending"` rather than an `if (scores)` branch).
+In Phase 1 (`SCORING_ENGINE=manual`), `scores.*` are `null`, while **`overlay` is still generated unconditionally** by `generate_diagnostic_overlay(raw_output)`. In production (`SCORING_ENGINE=calibrated`), `scores.*` are populated by `CalibratedScoreProvider`.
 
-`manual_score` never appears in this response — manual grading is a separate step, entered after the teacher reviews these raw measurements, via the endpoint below.
+`manual_score` never appears in this response — manual grading is a separate step via `PATCH /api/submissions/{id}/manual-score` when `SCORING_ENGINE=manual`.
 
-For `lsd_paired_stems_v3` measurements, `aggregate.slant.mean`, `aggregate.slant.std`, and `scores.slant_score` are null if fewer than half the words have supported stems or a multiword sample has only one measurable word. Unsupported words have `raw_output.lines[].words[].slant_deg: null` and omit the slant vector. The raw output records the method, word counts, and RMS within-word spread under `slant_analysis`. Each measured word records `slant_std_deg` and `slant_segment_count`, which now counts paired centerlines. See `CV_PIPELINE.md` §6.1 for the evidence thresholds.
+For `lsd_stems_shear_v5` slant measurements (`backend/app/cv/features/slant.py`), `aggregate.slant.mean`, `aggregate.slant.std`, and `scores.slant_score` are `null` if fewer than `max(min(2, total_words), ceil(total_words * 0.25))` words (**25% of words**, at least 2 on multi-word samples) yield a supported slant estimate (from Tier 1 paired LSD centerlines or Tier 2 vertical-projection shear fallback). Unsupported words have `slant_deg: null`. The raw output records method, word counts, and RMS within-word spread under `slant_analysis`, and per-word `slant_std_deg` and `slant_segment_count`. See `CV_PIPELINE.md` §6.1.
 
 Worksheets with no inter-word gaps can likewise have null spacing measurements and a null `scores.spacing_score`. The composite averages the available scores when the three required criteria (letter formation, size consistency, and baseline alignment) have scores. The existing measurement columns store these nullable values.
 
@@ -608,17 +611,17 @@ The transaction retains the image, measurements, rubric and existing release tim
 
 #### `POST /api/submissions/{submission_id}/release`
 
-Teacher only, owning the activity and roster relationship. No body. The active completed attempt must have a manual rubric or all five calibrated criterion scores. Ineligible attempts return `409 SUBMISSION_NOT_RELEASABLE`; a repeated release of the same eligible result preserves its timestamp. Success: `{ "submission_id": "<uuid>", "released_at": "<timestamp>" }`.
+Teacher only, owning the activity and roster relationship. No body. The active completed attempt must have either a `manual_score` row or a non-null `measurement.composite_score` (requiring the **three core criteria**: `letter_formation_score`, `size_consistency_score`, and `baseline_alignment_score`; optional `spacing_score` and `slant_score` may be `null`). Excused work returns `409 GRADE_NOT_RELEASABLE`; ineligible attempts return `409 SUBMISSION_NOT_RELEASABLE`; repeated release preserves the original timestamp. Release also evaluates Growth badges and emits in-app `score_released` / `badge_earned` notifications (no email). Success: `{ "submission_id": "<uuid>", "released_at": "<timestamp>" }`.
 
 #### `POST /api/activities/{activity_id}/release`
 
-Teacher owner only. No body. Atomically releases active graded drafts for eligible roster students, skipping inactive, ungraded, returned and already released attempts. Success: `{ "released_count": 1, "submission_ids": ["<uuid>"] }`. This does not create notifications or send email in Slice 2.
+Teacher owner only. No body. Atomically releases active graded drafts and eligible coursework grades for roster students, skipping inactive, ungraded, excused, returned, and already-released attempts, and emits in-app `score_released` / `badge_earned` notifications. Success: `{ "released_count": 1, "submission_ids": ["<uuid>"], "released_grade_count": 1, "grade_student_ids": ["<uuid>"] }` (see §3.8).
 
 #### `PUT /api/activities/{activity_id}/students/{student_id}/work`
 
-Teacher owner/roster only; the pair must be currently assigned or have submission history. Accepts a partial update containing `due_at_override` and/or `pinned_submission_id`. Omitted properties are preserved; null clears an override or pin. Empty requests, unknown properties, malformed UUIDs, and naive dates return `VALIDATION_ERROR`. A pin must reference a completed attempt for this exact activity/student (`422 INVALID_WORK_SELECTION`).
+Teacher owner/roster only; the pair must be currently assigned or have submission or `student_work_grade` history. Accepts a partial update containing `due_at_override`, `pinned_submission_id`, `points_override`, and/or `excused` (see §3.8). Omitted properties are preserved; null clears an override or pin. Empty requests, unknown properties, malformed UUIDs, and naive dates return `VALIDATION_ERROR`. A pin must reference a completed attempt for this exact activity/student (`422 INVALID_WORK_SELECTION`).
 
-Success contains `activity_id`, `student_id`, `due_at_override`, `pinned_submission_id`, `effective_due_at`, and `updated_at`. Effective due is the student override or the activity deadline. Parent close-after-due uses this same deadline; the exact due instant remains open. Teachers may upload after due.
+Success contains `activity_id`, `student_id`, `due_at_override`, `pinned_submission_id`, `effective_due_at`, `excused`, `grade`, and `updated_at`. Effective due is the student override or the activity deadline. Parent close-after-due uses this same deadline; the exact due instant remains open. Teachers may upload after due.
 
 Lifecycle operations recheck eligibility inside short transactions using activity-then-work locks. Manual rubric writes use the same lock protocol; changed bands clear `released_at`, while saving unchanged bands preserves it. Returned rubrics remain historical evidence. Score formulas and the manual/calibrated configuration gate are unchanged.
 
@@ -626,19 +629,25 @@ Lifecycle operations recheck eligibility inside short transactions using activit
 
 #### `GET /api/health`
 
-**Caller:** Unauthenticated — must be reachable by Railway's infrastructure prober, not just logged-in app users.
+**Caller:** Unauthenticated — reachable by Railway's infrastructure prober and the frontend at app load. Defined directly in `backend/app/main.py`.
 
 Response (`200 OK`):
 ```json
 {
   "status": "ok",
+  "environment": "prod",
   "model_loaded": true,
-  "scoring_engine": "manual"
+  "model_stub": false,
+  "htr_stub": false,
+  "htr_loaded": true,
+  "scoring_engine": "calibrated"
 }
 ```
 
-- `model_loaded` reflects whether ML_PIPELINE §8's CNN artifact loaded successfully at startup. Per ML_PIPELINE §8, the container fails startup entirely if the model fails to load — so `model_loaded: false` should never actually be observable in practice, but the field is cheap, honest, and doubles as a citable signal for the ISO/IEC 25010 "Reliability" writeup (ARCHITECTURE §15).
-- `scoring_engine` mirrors the `SCORING_ENGINE` config flag (ARCHITECTURE §10) directly — `"manual"` or `"calibrated"`, no new vocabulary invented. This is how the frontend knows, at app-load time, which phase is live: whether to show Phase 2-only nav items and screens (DESIGN §6, screens 11–15), and whether the manual-score-entry UI (DESIGN §7.9) should render at all. Reused from `/health` rather than a dedicated authenticated endpoint, since "which phase the pilot is in" isn't sensitive information and doesn't warrant an eighth endpoint for a single string.
+- `environment` reflects `settings.ENVIRONMENT` (`dev` | `prod` | `test`).
+- `model_loaded` is `true` once FastAPI startup succeeds (startup crashes loudly if a configured `MODEL_ARTIFACT_PATH` fails to load); `model_stub` reports whether CNN inference is running in stub mode (`true` when `ENVIRONMENT=test` or `MODEL_ARTIFACT_PATH` is empty).
+- `htr_loaded` / `htr_stub` report whether the optional SimpleHTR model loaded from `HTR_MODEL_ARTIFACT_PATH` or fell back to stub mode.
+- `scoring_engine` mirrors `SCORING_ENGINE` (`"manual"` or `"calibrated"`), controlling frontend manual-rubric gating.
 
 ---
 
@@ -648,15 +657,15 @@ Notifications are read directly from `public.notification` through the authentic
 
 #### `POST /api/notifications/{notification_id}/read`
 
-Both roles use a verified access-token identity; no recipient body/query parameter is accepted as authority. FastAPI checks `id` and `recipient_id` before invoking `mark_notification_read`, which repeats the ownership predicate transactionally. Success: `200 { "id": "<uuid>", "read_at": "<offset-aware timestamp>" }`. Preserve the first read timestamp on repeated calls. Foreign/missing/deleted rows all return `404 NOT_FOUND`; invalid UUIDs use `422 VALIDATION_ERROR`.
+Both roles use a verified access-token identity; no recipient body/query parameter is accepted as authority. FastAPI checks `id` and `recipient_id` before invoking `mark_notification_read`, which repeats the ownership predicate transactionally. For `comment_posted` notices, pass optional body `{ "expected_comment_version": <int> }` (see §3.9; returns `409 COMMENT_READ_CONFLICT` if a newer version arrived). Success: `200 { "id": "<uuid>", "read_at": "<offset-aware timestamp>" }`. Preserve the first read timestamp on repeated calls. Foreign/missing/deleted rows all return `404 NOT_FOUND`; invalid UUIDs use `422 VALIDATION_ERROR`.
 
 #### `POST /api/notifications/read-all`
 
 Success: `200 { "updated_count": 3, "read_at": "<offset-aware timestamp>" }`. Marks only the caller's unread rows visible to the statement with `created_at` no later than its database cutoff. Existing read timestamps are preserved; rows arriving during the operation stay unread. Empty/repeated calls return count zero. Body/query recipient IDs never select another account.
 
-Both endpoints use `401 UNAUTHORIZED` for missing/invalid authentication and generic `500 INTERNAL_ERROR` for unexpected database failures. Bearer authentication errors preserve the standard envelope and `WWW-Authenticate: Bearer` challenge. No new error code is introduced. Browser read mutations verify their exact submitted token against the expected account and abort on account changes.
+Both endpoints use `401 UNAUTHORIZED` for missing/invalid authentication and generic `500 INTERNAL_ERROR` for unexpected database failures. Bearer authentication errors preserve the standard envelope and `WWW-Authenticate: Bearer` challenge. Browser read mutations verify their exact submitted token against the expected account and abort on account changes.
 
-Event types: `activity_assigned`, `due_soon`, `submission_returned`, `submission_rejected`, `score_released`, `activity_missing`, `resubmitted_after_return`. Rejections go only to the parent uploader; successful parent retries resolving Return go to the activity owner. Other current events fan out to all linked parents. Release retries are silent; genuine redraft/re-release can notify again. Event inserts share the coursework RPC transaction. Module: `backend/app/api/notifications.py`; response contracts: `notification_contracts.py`.
+Event types (9 values in `public.notification_type`): `activity_assigned`, `due_soon`, `submission_returned`, `submission_rejected`, `score_released`, `activity_missing`, `resubmitted_after_return`, `comment_posted`, and `badge_earned`. Rejections go only to the parent uploader; successful parent retries resolving Return go to the activity owner; `comment_posted` coalesces per `(recipient_id, submission_id)`; `badge_earned` notifies linked parents (excluding the parent uploader on First Steps). Release retries are silent; genuine redraft/re-release can notify again. Event inserts share the coursework RPC transaction. Module: `backend/app/api/notifications.py`; response contracts: `notification_contracts.py`.
 
 ### 3.7 Internal classroom email dispatch
 
@@ -692,13 +701,13 @@ Teacher totals include eligible draft grades, while parent totals include only r
 
 CSV uses the same teacher snapshot and assembler as JSON, returns UTF-8 with BOM directly in memory, and is never written to Storage. Its columns are `student_name,student_id,activity_title,activity_id,points_possible,final_points,coursework_status,publication,included,overall_percentage`. User-controlled text with spreadsheet formula prefixes is neutralized; original names/titles otherwise use CSV quoting. The attachment filename contains the section UUID only. All gradebook responses use `Cache-Control: no-store`. Request bodies/query fields cannot supply a role, teacher or alternate source score. This class-record export remains separate from the offline research exporter.
 
-The Slice 5 execution record tracks schema/API verification and remaining write/UI work; this contract does not establish hosted deployment.
+Verified and merged on `main` (Phase 3 Slice 5).
 
 ---
 
 ### 3.9 Private submission comments
 
-**Implementation:** FastAPI writes, caller-RLS reads and both portal integrations are implemented on `feat/phase3-private-comments`. Automated/browser evidence and remaining acceptance gates are recorded in IMPLEMENTATION_STATUS.md; this contract does not establish hosted deployment.
+Verified and merged on `main` (Phase 3 Slice 6).
 
 | Method/path | Request | Success |
 |---|---|---|
@@ -728,71 +737,88 @@ Posting checks actual source participant first, then assignment, archive and loc
 
 ---
 
-## 4. Cross-Reference: Endpoints ↔ PRD §7 Modules
+## 4. Complete Endpoint Cross-Reference (31 OpenAPI Paths / 34 Operations)
 
-| Endpoint | PRD module |
+| Endpoint | Role / Domain |
 |---|---|
-| `POST /api/students` | §7.1 Teacher Portal — class roster management |
-| `PATCH /api/students/{id}` | §7.1 Teacher Portal — class roster management |
-| `POST /api/students/{id}/resend-invite` | §7.1 Teacher Portal — parent invitation management |
-| `DELETE /api/students/{id}/teacher-link` | §7.1 Teacher Portal — class roster management |
-| `GET /api/sections` | §7.1 Teacher Portal — section management |
-| `POST /api/sections` | §7.1 Teacher Portal — section management |
-| `PATCH /api/sections/{id}` | §7.1 Teacher Portal — section management |
-| `DELETE /api/sections/{id}` | §7.1 Teacher Portal — section management |
-| `POST /api/activities` | §7.1 Teacher Portal — activity creation |
-| `PATCH /api/activities/{id}` | §7.1 Teacher Portal — activity edit |
-| `PATCH /api/activities/{id}/archive` | §7.1 Teacher Portal — activity archive |
-| `POST /api/activities/bulk-archive` | §7.1 Teacher Portal — activity bulk archive |
-| `DELETE /api/activities/{id}` | §7.1 Teacher Portal — activity deletion |
-| `POST /api/submissions` | §7.1 submission upload; §7.2 Parent Portal — take-home upload |
-| `PATCH /api/submissions/{id}/manual-score` | §7.1 Teacher Portal — Phase 1 manual rubric entry |
-| `DELETE /api/submissions/{id}` | §7.1 Teacher Portal & §7.2 Parent Portal — attempt management & deletion |
-| `POST /api/submissions/batch-delete` | §7.1 Teacher Portal & §7.2 Parent Portal — bulk attempt deletion |
-| `GET /api/health` | Not a PRD feature — deploy/monitoring infrastructure (ARCHITECTURE §14/§15) |
+| `GET /api/avatars` | Authenticated — ordered 16-avatar stationery catalog (Phase 4) |
+| `POST /api/students` | Teacher — roster creation & optional parent invite |
+| `PATCH /api/students/{student_id}` | Teacher — roster/section/email/avatar update |
+| `PATCH /api/students/{student_id}/avatar` | Parent — linked child avatar selection (Phase 4) |
+| `POST /api/students/{student_id}/resend-invite` | Teacher — parent invitation resend |
+| `DELETE /api/students/{student_id}/teacher-link` | Teacher — roster unenrollment |
+| `GET /api/sections` | Teacher — list sections with student counts |
+| `POST /api/sections` | Teacher — create class section |
+| `PATCH /api/sections/{section_id}` | Teacher — rename section & sync denormalized `student.section` |
+| `DELETE /api/sections/{section_id}` | Teacher — delete empty section |
+| `POST /api/activities` | Teacher — create targeted activity (title, instructions, due date, points) |
+| `PATCH /api/activities/{activity_id}` | Teacher — edit activity metadata, targets, or points |
+| `PATCH /api/activities/{activity_id}/archive` | Teacher — toggle soft archive state |
+| `POST /api/activities/bulk-archive` | Teacher — bulk archive/unarchive |
+| `DELETE /api/activities/{activity_id}` | Teacher — hard-delete activity with zero submissions |
+| `POST /api/submissions` | Teacher & Parent — synchronous worksheet upload, CV/HTR/CNN & diagnostic overlay |
+| `PATCH /api/submissions/{submission_id}/manual-score` | Teacher — Phase 1 manual rubric entry (`403` when calibrated) |
+| `DELETE /api/submissions/{submission_id}` | Teacher & Parent (ungraded own take-home) — Storage-first attempt delete |
+| `POST /api/submissions/batch-delete` | Teacher & Parent — bulk attempt delete (up to 100) |
+| `POST /api/submissions/{submission_id}/return` | Teacher — return completed attempt with reason/note/resubmit deadline |
+| `POST /api/submissions/{submission_id}/release` | Teacher — release active graded submission & evaluate Growth badges |
+| `POST /api/activities/{activity_id}/release` | Teacher — bulk release active graded submissions & coursework grades |
+| `PUT /api/activities/{activity_id}/students/{student_id}/work` | Teacher — per-student due override, pinned attempt, points override, excused flag |
+| `POST /api/activities/{activity_id}/students/{student_id}/release-grade` | Teacher — revision-checked coursework grade release |
+| `POST /api/activities/{activity_id}/assign-zero-missing` | Teacher — assign draft `0.00` to missing work |
+| `POST /api/activities/{activity_id}/excuse-students` | Teacher — excuse/unexcuse students on an activity |
+| `GET /api/sections/{section_id}/gradebook` | Teacher — caller-JWT RLS section gradebook JSON |
+| `GET /api/sections/{section_id}/gradebook.csv` | Teacher — caller-JWT RLS formula-safe class-record CSV |
+| `GET /api/students/{student_id}/gradebook` | Parent — caller-JWT RLS released-only child gradebook JSON |
+| `POST /api/notifications/{notification_id}/read` | Teacher & Parent — mark single notification read (version-checked for comments) |
+| `POST /api/notifications/read-all` | Teacher & Parent — mark all visible notifications read |
+| `POST /api/submissions/{submission_id}/comments` | Teacher & Parent — post plain-text private submission comment |
+| `DELETE /api/comments/{comment_id}` | Teacher & Parent (author) — scrub own comment body |
+| `PUT /api/submissions/{submission_id}/comments/lock` | Teacher (owner) — lock/unlock submission comment thread |
+| `POST /api/internal/dispatch-emails` | Internal (`X-Dispatch-Secret`) — bounded email outbox dispatch for `ops/email-dispatch` |
+| `GET /api/health` | Unauthenticated — health, model/HTR stub status, and active scoring engine |
 
-Every endpoint here is organized by REST resource (§3), not by portal, since submission upload is shared by both roles (PRD §6) — this table gives the portal-oriented view without duplicating any endpoint's documentation under two headings.
+*(Two retired pair-only comment write URLs return safe `404 NOT_FOUND` and are excluded from OpenAPI.)*
 
 ---
 
 ## 5. Idempotency & Retry Behavior
 
-`POST /submissions` is called from a phone, often in a classroom or at home over unreliable mobile data (DESIGN §7.1). If a request is sent but the response never arrives, a teacher's natural next action is to hit **Submit** again. DATABASE §7 confirms this is schema-safe — no `unique` constraint on `(activity_id, student_id)`, "multiple submissions per activity per student is a reasonable thing to allow" — so a genuine double-submit produces a false-duplicate record, not corrupted data.
-
-**No server-side idempotency-key deduplication is built for this pilot.** At a small-cohort scale (size TBD; DATABASE §1), an occasional accidental double-submit is a minor annoyance — wasted processing time, one duplicate for a teacher to grade in Phase 1 — not a correctness threat to the Spearman's Rho dataset the way a mis-attributed or garbage-quality submission would be (which DESIGN §7.1's confirm-step and CV_PIPELINE §2's quality gate already specifically guard against). Idempotency-key infrastructure is real engineering surface not justified for a cosmetic problem on a 9-week runway.
-
-**Mitigation is a frontend responsibility, not a backend one:** the frontend must disable the **Submit** button immediately on tap, re-enabling it only once a response (success or error) returns. This is stated explicitly here so it isn't silently assumed by whoever builds the upload screen.
+`POST /api/submissions` is often invoked over mobile networks (`docs/DESIGN.md` §7.1). Because `DATABASE.md` §7 allows multiple attempts per `(activity_id, student_id)`, duplicate-tap prevention is enforced client-side by disabling the Submit button immediately on tap until a response arrives.
 
 ---
 
 ## 6. Module Structure
 
-Extends ARCHITECTURE §2's repo layout, which reserves `backend/app/api/` for "route handlers" without breaking it down further — filling that in here, matching the concrete module-structure sections CV_PIPELINE §9 and ML_PIPELINE §9 already establish for their own layers.
-
 ```
-backend/app/api/
-├── students.py       # POST /students, PATCH /students/{id}, POST /students/{id}/resend-invite, DELETE /students/{id}/teacher-link
-├── sections.py       # GET/POST /sections, PATCH/DELETE /sections/{id}
-├── activities.py     # POST /activities, PATCH/DELETE /activities/{id}, archive & bulk-archive
-├── submissions.py    # POST /submissions, PATCH /submissions/{id}/manual-score, DELETE /submissions/{id}, POST /submissions/batch-delete
-├── health.py         # GET /health
-└── deps.py           # get_current_user, get_current_teacher, get_current_parent (§2.2)
+backend/app/
+├── main.py                       # FastAPI app, CORS, global error handlers, GET /api/health, router mounts
+├── api/
+│   ├── deps.py                   # get_current_user, get_current_teacher, get_current_parent
+│   ├── students.py               # students CRUD, parent invite/resend, parent avatar update
+│   ├── avatars.py                # GET /api/avatars catalog & validation helpers
+│   ├── sections.py               # /api/sections CRUD
+│   ├── activities.py             # /api/activities CRUD, archive, bulk-archive
+│   ├── activity_contracts.py     # Pydantic request/response contracts for activities
+│   ├── assignment_access.py      # Assignment & deadline enforcement helpers
+│   ├── submissions.py            # upload pipeline, manual rubric, delete & batch-delete
+│   ├── submission_contracts.py   # Pydantic request/response contracts for submissions/lifecycle
+│   ├── submission_lifecycle.py   # return, single/bulk release, PUT .../work
+│   ├── notifications.py          # read & read-all endpoints
+│   ├── notification_contracts.py # notification read contracts
+│   ├── gradebook.py              # gradebook JSON, CSV, release-grade, assign-zero, excuse
+│   ├── comments.py               # post/delete/lock submission comments
+│   └── internal_emails.py        # POST /api/internal/dispatch-emails
+├── comments/                     # comment contracts, access checks, errors, repository
+├── email/                        # outbox queue, dispatcher, Resend provider, retry, templates
+└── gradebook/                    # gradebook contracts, repository, service, CSV export, errors
 ```
-
-One file per resource, matching §3's resource-based grouping. `deps.py` holds the shared auth/ownership-check dependencies in exactly one place — the same rationale DATABASE §10.1 gives for its shared RLS helper functions, just re-expressed in Python for the write path.
 
 ---
 
-## 7. Dependencies on Other Documents
+## 7. Notes & Resolved Items
 
-**Resolved:** `handle_new_user()` (DATABASE §4.1) now also inserts into `student_parent`, atomically, whenever the invite's `raw_user_meta_data` includes a `student_id` — which §3.1's `POST /students` / `PATCH /students/{id}` invite mechanism already passes at invite time. A parent who accepts an invite is now linked to their child's records in the same transaction that creates their account.
-
----
-
-## 8. Known Risks & Open Items
-
-- ~~The DATABASE.md `handle_new_user()` dependency (§7) is not yet implemented~~ — **Resolved**, see §7.
-- **File-size/type limits (§3.3 — 15 MB, JPEG/PNG only) are starting defaults, not validated values** — chosen with zero real worksheet photos to test against, same caveat CV_PIPELINE §12 gives its own tunable constants. Revisit once real Phase 1 uploads are flowing.
-- **No rate limiting anywhere in this spec** — reasonable at pilot scale (small cohort, ARCHITECTURE §15) but worth a deliberate note that it's an absence, not an oversight, in case this ever needs to scale beyond a single cohort or to multiple schools.
-- **`MANUAL_SCORING_DISABLED` (§3.3) has no automated end-to-end test yet** — since `SCORING_ENGINE` hasn't actually flipped from `manual` to `calibrated` in any real environment. Worth an explicit test once calibration ships (PRD §5's "Between Phases" step) and the flag flips for the first time, not just a code review of the conditional.
-- ~~`DELETE /students/{id}/teacher-link` is new scope beyond what PRD.md explicitly describes~~ — **Resolved**, PRD §7.1 now documents this capability.
+- **Parent linking (`0021_harden_auth_metadata.sql`):** Handled explicitly in Python (`backend/app/api/students.py`) rather than via untrusted `raw_user_meta_data` in `handle_new_user()`.
+- **`MANUAL_SCORING_DISABLED` & deletion/lifecycle/RLS coverage:** Fully covered by automated integration and RLS tests in CI (`TESTING.md` §§5–6, 13–16).
+- **Rate limiting:** Auth forms rely on Cloudflare Turnstile + Supabase Auth limits; FastAPI application-level rate limiting remains intentionally omitted (`AGENTS.md` §6 Rule 12).
+- **File limits (§3.4 — 15 MB, JPEG/PNG):** Enforced alongside magic-byte verification, pixel-dimension caps, and unconditional EXIF stripping (`backend/app/core/image_hardening.py`).

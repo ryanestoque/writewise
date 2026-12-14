@@ -8,41 +8,45 @@ See [ML_PIPELINE.md](../docs/ML_PIPELINE.md) for full architecture details.
 
 ## Prerequisites
 
-- Python 3.13+ with TensorFlow/Keras installed
+- Python 3.13+ with TensorFlow/Keras, `opencv-python-headless`, and `numpy` installed
 - CCC (Cursive Character Challenge) dataset downloaded to `data/raw/`
-- Google Colab account (for Stage 1 GPU training)
-- scikit-learn, matplotlib (for evaluation — `pip install scikit-learn matplotlib`)
+- Google Colab account (for Stage 1 / HTR GPU training)
+- `scikit-learn`, `matplotlib` (for evaluation — `pip install scikit-learn matplotlib`)
 
 ## Directory Structure
 
 ```
 training/
-├── convert_ccc.py           # Step 1: CCC format conversion
-├── stage1_finetune.ipynb    # Step 2: Fine-tune MobileNetV2 on CCC (Colab)
-├── stage1_finetune_v2.ipynb # Corrected retraining version; preserves original runs
-├── stage1_bn_comparison.ipynb # Matched Phase B comparison from run three's Phase A
-├── stage1_translation_comparison.ipynb # Matched translation ablation with adaptive BN
-├── evaluate_stage1.py       # Step 3: Stage 1 evaluation metrics
-├── stage2_calibrate.py      # Step 4: Regression head (needs paired data)
-├── export_model.py          # Step 5: Combine into deployable artifact
-├── train_htr.ipynb          # HTR: Fine-tune SimpleHTR on IAM Words (Colab)
-├── data/                    # Gitignored — dataset files
-│   ├── raw/                 # Raw CCC download (.chr files)
-│   └── processed/           # Output of convert_ccc.py (.npy files)
-└── results/                 # Gitignored — evaluation outputs
+├── convert_ccc.py                      # Step 1: CCC format conversion
+├── stage1_finetune.ipynb               # Step 2: Initial MobileNetV2 fine-tuning on CCC (Colab)
+├── stage1_finetune_v2.ipynb            # Corrected retraining v2 (full shuffle)
+├── stage1_bn_comparison.ipynb          # Exp 4: Matched Phase B BN ablation (frozen_bn vs adaptive_bn)
+├── stage1_translation_comparison.ipynb # Exp 5: Matched translation ablation (winning run: no_translation)
+├── evaluate_stage1.py                  # Step 3: Stage 1 evaluation metrics
+├── stage2_calibrate.py                 # Step 4: Regression head training on paired crops
+├── export_model.py                     # Step 5: Combine into deployable .keras artifact
+├── upload_model.py                     # Step 6: Upload .keras artifact to Supabase Storage + local cache
+├── train_htr.ipynb                     # HTR: Fine-tune SimpleHTR on IAM Words (Colab)
+├── tests/                              # 3 notebook regression suites (25 tests)
+├── checkpoints/                        # Gitignored — local Stage 1 & Stage 2 checkpoints
+├── artifacts/                          # Gitignored — exported writewise-model*.keras artifacts
+├── data/                               # Gitignored — dataset files (raw/ and processed/)
+└── results/                            # Gitignored — evaluation outputs (stage1_app_backbone_evaluation/)
 ```
 
 ## Workflow
 
-### Stage 1 (can start now)
+### Stage 1 *(Completed — 5 Controlled Runs)*
 
-1. **Download CCC** from [Idiap](https://www.idiap.ch/en/dataset/ccc) into `data/raw/`
-2. **Convert dataset:** `python convert_ccc.py` — produces `data/processed/`
+*(Run script commands from `training/` unless noted as repository root.)*
+
+1. **Download CCC** from [Idiap](https://www.idiap.ch/en/dataset/ccc) into `training/data/raw/`
+2. **Convert dataset:** `python convert_ccc.py` — produces `training/data/processed/` (`34,344` train / `3,816` val / `19,133` test)
 3. **Upload to Drive** — copy `data/processed/` to your Google Drive
-4. **Train in Colab** — open `stage1_finetune.ipynb`, connect to GPU runtime, run all cells
-5. **Download checkpoint** — save the `.keras` file from Drive to your local machine
-6. **Evaluate:** `python evaluate_stage1.py --checkpoint <path>` — check `results/stage1_evaluation/summary.json`
-7. **Target:** >=90% accuracy on CCC test set (PRD §11)
+4. **Train in Colab** — run `stage1_finetune.ipynb` (or the ablation notebooks below) on a GPU runtime
+5. **Download checkpoint** — save `stage1_best.keras` to `training/checkpoints/`
+6. **Evaluate:** `python evaluate_stage1.py --checkpoint checkpoints/stage1_best.keras` — outputs `results/stage1_app_backbone_evaluation/summary.json`
+7. **Target vs. Verified Result:** PRD benchmark was `>= 90%`; the winning Stage 1 model (`no_translation` + `adaptive_bn`, Epoch 48) achieved **`86.11%`** clean validation accuracy and **`79.96%`** untouched test accuracy (`70.34%` macro F1, `79.78%` weighted F1).
 
 ### Stage 1 corrected retraining (v2)
 
@@ -116,7 +120,7 @@ or `"adaptive_bn"` and `RUN_FINAL_TEST = True` in a new cell, then run Section 8
 Do not compare both test results to choose the policy. Retain the earlier runs and
 their test-evaluation history when reporting results.
 
-Run both notebook regression suites from the repository root:
+Run all three notebook regression suites (`test_stage1_notebook.py`, `test_bn_comparison_notebook.py`, `test_translation_comparison_notebook.py`) from the repository root:
 
 ```powershell
 & backend/.venv/Scripts/python.exe -m pytest training/tests -q --basetemp training/results/notebook_comparison_test_tmp
@@ -151,10 +155,7 @@ validation loss, then macro F1 and accuracy; exact ties keep the current transla
 Compare the winner with the saved adaptive-BN run on validation before testing it.
 The earlier 79.14% test score is historical and is not used for candidate selection.
 
-Keep `RUN_FINAL_TEST = False` and `FINAL_VARIANT = None` during comparison. After
-reviewing validation results, choose `"translation_5pct"` or `"no_translation"` in a
-new cell and enable final testing for that selected variant only. Do not rerun setup
-or training to change these variables. This experiment does not guarantee the 90% target.
+**Completed Result (Experiment 5):** `no_translation` + `adaptive_bn` won on clean validation (`val_loss 0.4623` vs `0.4992`, `val_acc 86.11%` vs `84.49%`, `macro F1 79.00%` vs `74.05%`, best checkpoint Epoch 48). Final evaluation on the untouched `19,133`-character CCC test set (`training/results/stage1_app_backbone_evaluation/summary.json`) achieved **`79.96%` overall accuracy** (`15,298 / 19,133`), **`71.87%` macro precision / `70.27%` macro recall / `70.34%` macro F1**, and **`80.65%` weighted precision / `79.96%` weighted recall / `79.78%` weighted F1**.
 
 ### HTR Model (Target Text Verification)
 
@@ -171,42 +172,42 @@ Separate from the scoring CNN pipeline above — this trains the SimpleHTR model
    *(Or drag & drop via Supabase Web Dashboard -> Storage -> `model-artifacts`)*
 5. **Set env var** — set `HTR_MODEL_ARTIFACT_PATH=simplehtr_iam.keras` in the backend `.env` / Railway dashboard
 
-### Stage 2 (Calibration & Production Export)
+### Stage 2 *(Completed — Calibrated & Deployed)*
 
-**Immediate Export (Baseline Mode — before paired data is collected):**
-8. **Export deployable baseline model:**
+Stage 2 has been trained on `611` exported pilot word crops (`52` worksheets), exported to `training/artifacts/writewise-model.keras` (`2.34M` params), uploaded to Supabase Storage, and verified (`research/output/model_verification/verification_report.md`):
+- **Static calibration crops (in-sample, `INTER_AREA`):** $\rho = 0.8595$, $\text{MAE} = 12.90$.
+- **End-to-end re-capture (`N = 52`):** $\rho = +0.2931$ ($p = 0.0349$), `88.5%` within one rubric band.
+- **Known caveats for future retraining:** `stage2_calibrate.py` currently uses crop-level 90/10 splitting (`seed=42`, so all `13` students appear in both train and val) and OpenCV default `INTER_LINEAR` resizing vs. production `backend/app/ml/inference.py` (`INTER_AREA`, ~`2.40` pt average shift); `--dropout` defaults to `0.0`.
+
+**Re-running Baseline Export (from `training/`):**
+```bash
+python export_model.py \
+    --stage1-checkpoint checkpoints/stage1_best.keras \
+    --baseline \
+    --output-path artifacts/writewise-model.keras
+```
+
+**Re-running Calibrated Export:**
+1. *(From repo root)* Export paired data and run correlation analysis:
    ```bash
-   python export_model.py \
+   uv run --project backend python research/export_dataset.py --output-dir research/output
+   uv run --project backend python research/analyze_correlations.py --input research/output/paired_measurements.csv --output-dir research/output
+   ```
+2. *(From `training/`)* Train regression head & export combined artifact:
+   ```bash
+   python stage2_calibrate.py \
+       --paired-data-path ../research/output/paired_crops.csv \
        --stage1-checkpoint checkpoints/stage1_best.keras \
-       --baseline \
+       --output-path checkpoints/stage2_calibrated.keras
+   python export_model.py \
+       --model-path checkpoints/stage2_calibrated.keras \
        --output-path artifacts/writewise-model.keras
    ```
-9. **Upload to Supabase Storage** — upload `writewise-model.keras` to the `model-artifacts` bucket:
+3. *(From repo root)* Upload artifact to Supabase Storage & sync local cache:
    ```bash
-   uv run --directory backend python ../training/upload_model.py artifacts/writewise-model.keras --dest-name writewise-model.keras
+   uv run --directory backend python ../training/upload_model.py training/artifacts/writewise-model.keras --dest-name writewise-model.keras
    ```
-
-**Calibrated Export (after Phase 1 collects teacher scores):**
-10. **Export paired data** — run `python research/export_dataset.py` to get teacher-score + word-crop pairs (`paired_measurements.csv` and `paired_crops.csv`).
-11. **Analyze correlations & derive thresholds** — run `python research/analyze_correlations.py` to compute Spearman's Rho ($\rho \ge 0.70$), evaluate rubric band distributions, and derive calibration constants for `backend/app/scoring/provider.py`.
-12. **Train regression head:**
-    ```bash
-    python stage2_calibrate.py \
-        --paired-data-path ../research/output/paired_crops.csv \
-        --stage1-checkpoint checkpoints/stage1_best.keras \
-        --output-path checkpoints/stage2_calibrated.keras
-    ```
-13. **Export final model:**
-    ```bash
-    python export_model.py \
-        --model-path checkpoints/stage2_calibrated.keras \
-        --output-path artifacts/writewise-model.keras
-    ```
-14. **Update Supabase Storage** — replace `writewise-model.keras` in the `model-artifacts` bucket:
-    ```bash
-    uv run --directory backend python ../training/upload_model.py artifacts/writewise-model.keras --dest-name writewise-model.keras
-    ```
-15. **Update env vars & reload** — ensure `MODEL_ARTIFACT_PATH=writewise-model.keras` in `backend/.env` (and Railway dashboard for prod) and restart the FastAPI service.
+4. Ensure `MODEL_ARTIFACT_PATH=writewise-model.keras` in `backend/.env` / Railway and restart the backend.
 
 ### Phase 3 returned samples
 

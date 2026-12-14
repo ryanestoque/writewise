@@ -9,9 +9,9 @@ This guide details how **Spearman's Rank Correlation Coefficient ($\rho$)** is a
 WriteWise assesses cursive handwriting across five core criteria:
 1. **Letter Formation** (CNN classification & regression)
 2. **Size Consistency** (OpenCV guideline height ratio)
-3. **Spacing** (OpenCV word & letter gap ratios)
-4. **Slant** (OpenCV stroke orientation angle)
-5. **Baseline Alignment** (OpenCV vertical deviation ratio)
+3. **Spacing** (OpenCV word & letter gap ratios; nullable `N/A` on single-word samples)
+4. **Slant Uniformity** (OpenCV two-tier LSD paired-stem + shear-projection detector; nullable when unsupported)
+5. **Baseline Alignment** (OpenCV ligature-preserving vertical deviation ratio)
 
 ### The Core Problem
 Computer vision feature extraction produces physical, geometric measurements (angles in degrees, ratios, pixel distances). However, educational grading requires standardized rubric scores on a 0–100 scale (or 4 qualitative performance bands: *Needs Improvement*, *Developing*, *Satisfactory*, *Excellent*).
@@ -22,7 +22,7 @@ Arbitrary mathematical formulas cannot be guessed up-front. They must be **empir
 Handwriting rubric scores are **ordinal** (discrete ranked bands: 1 to 4 or 12.5 to 87.5), not continuous intervals with normal distribution assumptions. Furthermore, human grading is monotonic rather than strictly linear. **Spearman's Rho ($\rho$)** evaluates whether rank order is preserved:
 > *As geometric deviation increases, does the teacher's rubric score monotonically decrease?*
 
-Per [PRD.md §11](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/docs/PRD.md#L213), the project target is **$\rho \ge 0.70$ ($p < 0.05$)**, indicating strong, statistically validated agreement with human teacher evaluations.
+Per [PRD.md §11](./PRD.md), the research benchmark target was **$\rho \ge 0.70$ ($p < 0.05$)**; verified pilot results ($N = 52$) are documented in §7 below.
 
 ---
 
@@ -49,139 +49,127 @@ flowchart TD
 
 ---
 
-## 3. Data Collection (Phase 1)
+## 3. Data Collection (Phase 1 — Completed)
 
-In Phase 1:
-- `SCORING_ENGINE=manual` ([ManualScoreProvider](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/backend/app/scoring/provider.py#L127)). Score columns in `public.measurement` default to `NULL` at upload time.
-- Teachers independently evaluate worksheets using a 4-band rubric:
-  - **Needs Improvement** (internal anchor: 12.5)
-  - **Developing** (internal anchor: 37.5)
-  - **Satisfactory** (internal anchor: 62.5)
-  - **Excellent** (internal anchor: 87.5)
-- Records are saved in `public.manual_score` and paired with raw CV aggregates in `public.measurement`.
-
-The export script [research/export_dataset.py](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/export_dataset.py) compiles these into an anonymized research dataset (`research/output/paired_measurements.csv`).
+In Phase 1 (`N = 52` paired worksheets across `13` students × `4` activities, `611` word crops):
+- `SCORING_ENGINE=manual` ([`ManualScoreProvider`](../backend/app/scoring/provider.py#L189)). Score columns in `public.measurement` default to `NULL` at upload time.
+- Teachers independently evaluate worksheets using the 4-band rubric (`Needs Improvement = 12.5`, `Developing = 37.5`, `Satisfactory = 62.5`, `Excellent = 87.5`; `spacing_band` is nullable for single-word worksheets via migration `20261125000000`).
+- [`research/export_dataset.py`](../research/export_dataset.py) compiles anonymized paired records (`research/output/paired_measurements.csv`, `paired_crops.csv`, and `crops/`), including `return_reason` and `is_active_attempt`. [`research/calibration_filters.py`](../research/calibration_filters.py) excludes invalid returns (`wrong_worksheet`, `blurry_or_cropped`, `wrong_target_text`) by default.
 
 ---
 
 ## 4. Correlation Analysis & Threshold Derivation
 
-The analysis script [research/analyze_correlations.py](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/research/analyze_correlations.py) processes the paired records through two key mathematical routines:
+[`research/analyze_correlations.py`](../research/analyze_correlations.py) processes paired records through two routines:
 
-### A. Spearman's Rank Correlation Formula
-For sample size $n$ and rank difference $d_i = \text{rank}(x_i) - \text{rank}(y_i)$:
-$$\rho = 1 - \frac{6 \sum_{i=1}^n d_i^2}{n(n^2 - 1)}$$
+### A. Exact Tie-Corrected Spearman's Rank Correlation
+Because 4-band rubric scores contain frequent ties, `analyze_correlations.py` computes the **exact tie-corrected Pearson correlation on fractional ranks** (`cov(rx, ry) / sqrt(var(rx) * var(ry))`) rather than the no-ties approximation, with two-tailed $p$-values from Student's $t$-distribution ($t = \rho\sqrt{(n-2)/(1-\rho^2)}$).
 
-Ties are resolved using fractional ranking (average of shared rank positions). The two-tailed $p$-value is evaluated via Student's $t$-distribution approximation using the regularized incomplete beta function:
-$$t = \rho \sqrt{\frac{n - 2}{1 - \rho^2}}$$
-
-### B. Empirical Band Distribution Analysis
-For each metric, summary statistics (mean, std, median, 25th percentile, 75th percentile) are computed across the four rubric bands.
-
-The calibration constants are derived as follows:
+### B. Empirical Band Distribution Analysis & Cohort Guards
+For each metric, summary statistics (mean, std, median, Q25, Q75) are computed per rubric band. `validate_slant_methods()` requires homogeneous slant-method cohorts before deriving slant constants.
 
 | Criterion | Metric Key | Empirical Target Derivation | Empirical Penalty Derivation |
 | :--- | :--- | :--- | :--- |
-| **Slant** | `slant_mean`, `slant_std` | `SLANT_TARGET_DEG` = Median of *Excellent* band; `SLANT_STD_TOLERANCE_DEG` = `2.0°` | Mean-angle penalty bounded to `[1.0, 3.5]` pts/deg + consistency penalty on `max(0, slant_std - tolerance)` |
-| **Word Spacing** | `word_spacing_mean`, `word_spacing_std` | Target plateau `[WORD_GAP_TARGET_RATIO, WORD_GAP_TARGET_MAX_RATIO]` (`1.5–2.0×`); `WORD_GAP_STD_TOLERANCE = 0.25` | Asymmetric tight (`120.0`) vs wide (`50.0`) mean penalty + consistency penalty (`100.0`) on `max(0, word_spacing_std - tolerance)` |
-| **Letter Spacing** | `letter_spacing_mean` | `LETTER_GAP_TARGET_RATIO` = Median of *Excellent* band | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ across rubric bands |
-| **Baseline Alignment**| `baseline_deviation_mean`, `baseline_deviation_std` | `BASELINE_DEV_TOLERANCE` (median of *Excellent* band, bounded `[0.03, 0.06]`); `BASELINE_DEV_STD_TOLERANCE = 0.05` | Bounded excess-mean penalty (`[150.0, 350.0]`) + consistency penalty (`[80.0, 250.0]`) on `max(0, dev_std - tolerance)` |
-| **Size Consistency** | `size_consistency_mean` | `SIZE_RATIO_TARGET` = Median of *Excellent* band (ideal $\approx 1.0$) | $\text{Penalty} = \frac{75.0}{\Delta \text{deviation}}$ from target ratio |
-
-*(Note: Score drop between Excellent [~87.5] and Needs Improvement [~12.5] is 75.0 points.)*
+| **Slant Uniformity** | `slant_mean`, `slant_std` | `SLANT_TARGET_DEG` = Median of *Excellent* band; `SLANT_STD_TOLERANCE_DEG = 2.0°` | `SLANT_PENALTY_FACTOR = clamp(35.0 / delta_dev, 1.0, 3.5)`; `SLANT_STD_PENALTY_FACTOR = clamp(40.0 / delta_std, 2.0, 6.0)` |
+| **Word Spacing** | `word_spacing_mean`, `word_spacing_std` | `WORD_GAP_TARGET_RATIO = max(1.5, exc_med)`; `WORD_GAP_TARGET_MAX_RATIO = min(2.5, max(2.0, max(target, exc_q75)))`; `WORD_GAP_STD_TOLERANCE = 0.25` | Tight penalty `clamp(55.0 / delta_tight, 60.0, 160.0)`; wide penalty fixed at `50.0`; std penalty `clamp(40.0 / delta_std, 50.0, 140.0)` |
+| **Letter Spacing** | `letter_spacing_mean` | `LETTER_GAP_TARGET_RATIO` = Median of *Excellent* band | `LETTER_GAP_PENALTY_FACTOR` fixed at `100.0` (not dynamically derived) |
+| **Baseline Alignment** | `baseline_deviation_mean`, `baseline_deviation_std` | `BASELINE_DEV_TOLERANCE = clamp(exc_med, 0.03, 0.06)`; `BASELINE_DEV_STD_TOLERANCE = clamp(exc_std, 0.03, 0.06)` | Mean penalty `clamp(45.0 / delta_base, 150.0, 350.0)`; std penalty `clamp(30.0 / delta_std, 80.0, 250.0)` |
+| **Size Consistency** | `size_consistency_mean`, `size_consistency_std` | `SIZE_RATIO_TARGET` = Median of *Excellent* band (ideal $\approx 1.0$); `SIZE_STD_TOLERANCE = 0.06` | `SIZE_DEV_PENALTY_FACTOR = clamp(75.0 / delta_dev, 20.0, 400.0)`; `SIZE_STD_PENALTY_FACTOR` fixed at `150.0` |
 
 ---
 
 ## 5. Live App Grading Integration (`CalibratedScoreProvider`)
 
-Once constants are derived from the research script, they are updated in [backend/app/scoring/provider.py](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/backend/app/scoring/provider.py):
+Constants and formulas in [`backend/app/scoring/provider.py`](../backend/app/scoring/provider.py):
 
 ```python
-# Calibration baseline targets and penalty constants derived from Spearman analysis
-SLANT_TARGET_DEG = 12.97  # Ideal forward cursive slant (~13°)
+SLANT_TARGET_DEG = 12.97
 SLANT_PENALTY_FACTOR = 2.5
-SLANT_STD_TOLERANCE_DEG = 2.0  # Natural word-to-word slant variation allowed
+SLANT_STD_TOLERANCE_DEG = 2.0
 SLANT_STD_PENALTY_FACTOR = 4.0
 
-WORD_GAP_TARGET_RATIO = 1.5  # Lower edge of ideal word spacing (~1.5–2.0× midline height)
-WORD_GAP_TARGET_MAX_RATIO = 2.0  # Upper edge of ideal finger-space plateau
+WORD_GAP_TARGET_RATIO = 1.5
+WORD_GAP_TARGET_MAX_RATIO = 2.0
 WORD_GAP_TIGHT_PENALTY_FACTOR = 120.0
 WORD_GAP_PENALTY_FACTOR = 50.0
-WORD_GAP_STD_TOLERANCE = 0.25  # Natural inter-word gap variation allowed
+WORD_GAP_STD_TOLERANCE = 0.25
 WORD_GAP_STD_PENALTY_FACTOR = 100.0
 WORD_SPACING_WEIGHT = 0.85
 
-LETTER_GAP_TARGET_RATIO = 0.12  # Ideal letter spacing relative to midline height
+LETTER_GAP_TARGET_RATIO = 0.12
 LETTER_GAP_PENALTY_FACTOR = 100.0
 
-BASELINE_DEV_TOLERANCE = 0.05  # Natural ink-thickness / discretization tolerance (~5% unit height)
-BASELINE_DEV_PENALTY_FACTOR = 300.0  # Excess deviation penalty relative to guideline height
-BASELINE_DEV_STD_TOLERANCE = 0.05  # Natural inter-word baseline variation allowed
+BASELINE_DEV_TOLERANCE = 0.05
+BASELINE_DEV_PENALTY_FACTOR = 300.0
+BASELINE_DEV_STD_TOLERANCE = 0.05
 BASELINE_DEV_STD_PENALTY_FACTOR = 150.0
 
-SIZE_RATIO_TARGET = 1.0  # Lowercase body height matches midline-to-baseline unit height
+SIZE_RATIO_TARGET = 1.0
 SIZE_DEV_PENALTY_FACTOR = 120.0
 SIZE_STD_TOLERANCE = 0.06
 SIZE_STD_PENALTY_FACTOR = 150.0
+
+# Spurious-zero guard: smooth C1 hyperbolic tail for severe penalties
+MIN_CV_CRITERION_SCORE = 5.0
+_CV_TAIL_START_SCORE = 15.0  # linear down to 15.0 (penalty <= 85.0), hyperbolic into [5.0, 15.0)
 ```
 
-### Criterion Scoring Formulas
-In `CalibratedScoreProvider.compute_scores(...)`:
+### Smooth Penalty-to-Score Mapping (`_score_from_penalty`)
+To prevent severe outliers from collapsing into identical `0.0` scores across criteria, all four CV criteria pass their total penalty $p \ge 0$ through `_score_from_penalty(p)`:
+$$s(p) = \begin{cases} 100.0 - p & p \le 85.0 \\ 5.0 + \dfrac{10.0}{1.0 + (p - 85.0)/10.0} & p > 85.0 \end{cases}$$
 
-1. **Slant Score (Forward Lean + Inter-Word Consistency):**
-   $$\text{mean\_penalty} = |\text{slant\_mean} - \text{SLANT\_TARGET\_DEG}| \times \text{SLANT\_PENALTY\_FACTOR}$$
-   $$\text{std\_penalty} = \max(0.0,\; \text{slant\_std} - \text{SLANT\_STD\_TOLERANCE\_DEG}) \times \text{SLANT\_STD\_PENALTY\_FACTOR}$$
-   $$\text{score} = \text{clamp}(100.0 - \text{mean\_penalty} - \text{std\_penalty})$$
+### Criterion Scoring Formulas (`CalibratedScoreProvider.compute_scores`)
 
-2. **Spacing Score (Asymmetric Word Plateau + Inter-Word Consistency + Secondary Letter Gap):**
-   $$\text{word\_mean\_penalty} = \begin{cases} (\text{WORD\_GAP\_TARGET\_RATIO} - \bar{w}) \times \text{WORD\_GAP\_TIGHT\_PENALTY\_FACTOR} & \bar{w} < 1.5 \\ (\bar{w} - \text{WORD\_GAP\_TARGET\_MAX\_RATIO}) \times \text{WORD\_GAP\_PENALTY\_FACTOR} & \bar{w} > 2.0 \\ 0 & 1.5 \le \bar{w} \le 2.0 \end{cases}$$
-   $$\text{word\_std\_penalty} = \max(0.0,\; s_w - \text{WORD\_GAP\_STD\_TOLERANCE}) \times \text{WORD\_GAP\_STD\_PENALTY\_FACTOR}$$
-   $$\text{word\_score} = \text{clamp}(100.0 - \text{word\_mean\_penalty} - \text{word\_std\_penalty})$$
-   $$\text{letter\_score} = \text{clamp}(100.0 - |\text{letter\_spacing} - \text{LETTER\_GAP\_TARGET}| \times \text{LETTER\_PENALTY})$$
-   $$\text{spacing\_score} = \text{clamp}(0.85 \times \text{word\_score} + 0.15 \times \text{letter\_score})$$
+1. **Slant Uniformity Score (Forward Lean + Inter-Word Consistency; Nullable):**
+   If `slant_mean` is `None`/non-finite (insufficient stem evidence), returns **`None` (`N/A`)**. Otherwise:
+   $$p = |\text{slant\_mean} - 12.97| \times 2.5 + \max(0.0,\; \text{slant\_std} - 2.0) \times 4.0,\quad \text{score} = s(p)$$
+
+2. **Spacing Score (Asymmetric Word Plateau + Consistency + Secondary Letter Gap; Nullable):**
+   If `word_spacing_mean` is `None`/non-finite (e.g., single-word worksheet), returns **`None` (`N/A`)**. Otherwise computes `word_score = s(word_mean_penalty + word_std_penalty)`. If `letter_spacing_mean` is `None`/non-finite, `spacing_score = word_score`; otherwise `spacing_score = 0.85 * word_score + 0.15 * s(|letter_spacing - 0.12| * 100.0)`.
 
 3. **Baseline Alignment Score (Tolerance Plateau + Inter-Word Consistency):**
-   $$\text{dev\_excess} = \max(0.0,\; |\text{baseline\_dev\_mean}| - \text{BASELINE\_DEV\_TOLERANCE})$$
-   $$\text{std\_excess} = \max(0.0,\; \text{baseline\_dev\_std} - \text{BASELINE\_DEV\_STD\_TOLERANCE})$$
-   $$\text{score} = \text{clamp}(100.0 - \text{dev\_excess} \times \text{BASELINE\_DEV\_PENALTY\_FACTOR} - \text{std\_excess} \times \text{BASELINE\_DEV\_STD\_PENALTY\_FACTOR})$$
+   $$p = \max(0.0,\; |\text{baseline\_dev\_mean}| - 0.05) \times 300.0 + \max(0.0,\; \text{baseline\_dev\_std} - 0.05) \times 150.0,\quad \text{score} = s(p)$$
 
-4. **Size Consistency Score:**
-   $$\text{dev} = |\text{size\_mean} - \text{SIZE\_RATIO\_TARGET}|$$
-   $$\text{score} = \text{clamp}(100.0 - \text{dev} \times \text{SIZE\_DEV\_PENALTY\_FACTOR})$$
+4. **Size Consistency Score (Mean Ratio + Inter-Word Spread):**
+   $$p = |\text{size\_mean} - 1.0| \times 120.0 + \max(0.0,\; \text{size\_std} - 0.06) \times 150.0,\quad \text{score} = s(p)$$
 
 5. **Letter Formation Score (CNN Passthrough):**
-   $$\text{formation\_score} = \text{clamp}(\text{raw\_formation})$$
-   *(The CNN Stage 2 regression head is trained directly against teacher scores, so output is already on the calibrated 0–100 scale; identity passthrough).*
+   Clamps `raw_formation` to `[0, 100]` (falling back to `65.0` if unavailable). Qualitative bands across all five criteria use the shared **`25 / 50 / 75`** cutoffs (`backend/app/diagnostic/rules.py`).
 
-6. **Composite Score:**
-   Stored as an unweighted arithmetic mean across all 5 criteria (mirrored in Postgres generated column `composite_score` on `public.measurement`):
-   $$\text{Composite Score} = \frac{\sum_{i=1}^5 \text{Criterion}_i}{5}$$
+6. **Dynamic Composite Score (3 Core Criteria Required):**
+   Mirrored in Postgres generated column `measurement.composite_score` (migration `20261125224040`): requires the **three core criteria** (`letter_formation_score`, `size_consistency_score`, `baseline_alignment_score`) to be non-null; optional `spacing_score` and `slant_score` are excluded when `NULL`, so the denominator is **3, 4, or 5** (arithmetic mean of present non-null scores).
 
 ---
 
 ## 6. Activation & Production Deployment
 
-1. **Verify Unit Tests**:
+1. **Verify Unit Tests:**
    ```bash
    cd backend
-   uv run pytest tests/test_analyze_correlations.py tests/test_scoring.py
+   uv run pytest tests/test_analyze_correlations.py tests/scoring/test_provider.py
    ```
-2. **Switch Backend Environment Variable**:
-   In `.env` / Railway deployment config:
-   ```env
-   SCORING_ENGINE=calibrated
-   ```
-3. **Outcome**:
-   - `create_submission` immediately calculates and writes calibrated 0–100 scores to `public.measurement` at upload time.
-   - Diagnostic Command Deck, spatial attention overlays, teacher analytics, and parent progress tracking become fully live with real-time automated scores.
-   - Manual rubric scoring fields are retired from the teacher portal.
+2. **Production Configuration (Active):**
+   `SCORING_ENGINE=calibrated` and `MODEL_ARTIFACT_PATH=writewise-model.keras`.
+3. **Manual Rubric Retention:**
+   Teacher manual-score UI editing is gated off when `SCORING_ENGINE=calibrated` (`403 MANUAL_SCORING_DISABLED`), while `ManualScoreProvider`, historical `manual_score` rows, `research/reset_scores.py`, and `backend/app/scoring/gradebook.py` (`resolve_recorded_score`) remain supported.
 
 ---
 
-## 7. Thesis Defense Deliverables
+## 7. Thesis Defense Deliverables & Verified Pilot Results
 
-Running `analyze_correlations.py` produces:
-* **`correlation_analysis_report.md`**: Formal Markdown report detailing sample size ($N$), Spearman's $\rho$, $p$-values, confidence intervals, and band distribution tables.
-* **`correlation_analysis_results.json`**: Machine-readable statistical summary.
+Running `research/analyze_correlations.py` produces:
+* **`research/output/correlation_analysis_report.md`**: Sample size ($N$), tie-corrected Spearman's $\rho$, two-tailed $p$-values, and rubric band distributions (note: does not output confidence intervals).
+* **`research/output/calibration_constants.json`**: Machine-readable derived constants and statistics.
 
-These artifacts provide the formal quantitative backing required for the BSIT Technical Defense (October 2026), proving that WriteWise's automated assessment engine satisfies the research success criteria outlined in [PRD.md §11](file:///c:/Users/Admin/Documents/CODING%20PROJECTS/writewise/docs/PRD.md#L213).
+### Verified End-to-End Pilot Results (`N = 52`, `13` students × `4` activities — `section-3.md`, `verification_report.md`)
+
+| Criterion | Spearman $\rho$ | $p$-value | Sample | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Spacing** | **+0.4136** | **0.0023** | $N = 52$ | Statistically significant; `84.6%` within one rubric band |
+| **Letter Formation** | **+0.2931** | **0.0349** | $N = 52$ | Statistically significant; `88.5%` within one band (static crops in-sample: $\rho = 0.8595$, $\text{MAE} = 12.90$) |
+| **Composite Score** | +0.1665 | 0.2382 | $N = 52$ | `84.6%` within one rubric band |
+| **Size Consistency** | +0.1660 | 0.2394 | $N = 52$ | Positive monotonic trend |
+| **Baseline Alignment** | +0.0353 | 0.8037 | $N = 52$ | `57.7%` ceiling effect at `100.00` (motivated post-pilot ligature/scale refinements) |
+| **Slant Uniformity** | -0.0938 | 0.5700 | $n = 39$ | `13` unmeasured on earlier slant cohort (motivated `lsd_stems_shear_v5` upgrade) |
+
+These verified outputs supported the completed BSIT final defense (December 2026) and document both validated strengths and honest calibration limitations against [PRD.md §11](./PRD.md).

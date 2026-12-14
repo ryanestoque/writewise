@@ -1,25 +1,10 @@
 # WriteWise — Database Schema
 
-## Phase 3 Slice 6 - private submission comments
-
-The original five comment migrations remain historical. Forward migrations 20261110122835 (store/cutover), 20261110123032 (reads) and 20261110123214 (writes/notices) replace the pair anchor; each uses an explicit transaction. Cutover locks the old tables and aborts with SQLSTATE 55000 if any legacy comment or comment_posted notice exists, including tombstones/read notices. It never maps or deletes old text. Academic data and ordinary notification/email facts are preserved.
-
-submission_comment_thread.submission_id is its primary key and cascading FK to the actual submission. It holds independent comments_locked (false) and comment_version (zero), created lazily by a mutation. private_comment.submission_id references that thread with cascade, replaces the old pair columns and has unique (submission_id,comment_version) plus source/time/ID feed indexes. Auth author deletion retains role/history with null author ID. Author deletion scrubs body and stamps deleted_at without changing version/order. Authorized submission deletion removes its thread and public notices atomically; peer sources remain. Obsolete work comment columns and pair-only RPCs are removed.
-
-Authenticated callers have SELECT only for the actual activity owner or current parent link. The private SECURITY DEFINER submission_comment_context(uuid) uses auth.uid() and an empty search path, exposing only safe source/pair/ownership/assignment/archive metadata. The candidates helper enumerates safe uploads for an authorized pair; cursor validation is strict. Neither helper exposes images, scores, measurements, hidden Return details or profiles. Existing student/submission/score/profile policies are not broadened. Helpers explicitly revoke PUBLIC/anon defaults; only narrow read helpers and the three SECURITY INVOKER read RPCs are granted to authenticated callers. All write helpers/RPCs are service-only.
-
-Read snapshots never create rows. Feed cursor: (event_at,kind,id), with microseconds; Return projects only the selected source under existing caller RLS. Attempt cursor: (submitted_at,submission_id). History cursor: (last_comment_at,submission_id), grouped per source including tombstones; invisible profiles use Student. No upload means no thread.
-
-Mutations lock activity -> work -> source and recheck identity, actual participants, assignment/archive/lock and sorted recipients after lock waits. Membership rows are held through the mutation. Post increments only that source and inserts plain text plus body-free fanout atomically. Comment locking never reconciles grades or release. Authorized authors may delete while posting is disabled. Revocation before the authorization gate is observed. Source deletion preserves existing permissions and Storage-first flow; database failure rolls back source/comment cascade.
-
-comment_posted requires non-null source and positive version, with one unread row per (recipient_id,submission_id). Coalescing retains the public original dedupe key. Each post creates a distinct body-free private receipt comment:{source}:{recipient}:{comment}; private receipts survive source deletion with opaque IDs only. Single-read checks exact owned ID/version; all-read materializes ID/version pairs so a coalesced successor remains unread. Opening A never clears B. Bodies are absent from notifications, email, logs and research exports. See [approved design](superpowers/specs/2026-11-10-submission-private-comments-design.md) and [execution record](superpowers/plans/2026-11-10-submission-private-comments.md).
-
-
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 
-- **Document type:** Internal engineering build guide (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
-- **Scope:** the full Postgres schema — tables, enums, constraints, RLS policies, Storage policies, and indexes — that everything else in this system reads from and writes to. Picks up from ARCHITECTURE.md §6's entity summary and goes all the way to literal, runnable DDL.
-- **Status:** Draft v1
+- **Document type:** Internal engineering build guide (companion to `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `CV_PIPELINE.md`, `ML_PIPELINE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `TESTING.md`, `DEPLOYMENT.md`)
+- **Scope:** the full Postgres schema across 56 versioned migrations (`supabase/migrations/*.sql`) — 18 public tables (+ `writewise_internal.notification_delivery`), 2 security-invoker views (`active_submission`, `activity_work_state`), 6 enums, 30 public RPC functions, RLS policies, Storage policies, and indexes.
+- **Status:** Production (Post-Defense, December 2026)
 
 ---
 
@@ -27,18 +12,17 @@ comment_posted requires non-null source and positive version, with one unread ro
 
 Established once here so individual table sections below don't repeat them.
 
-- **Primary keys:** `uuid`, `default gen_random_uuid()`, on every table — no `bigint`/`identity` PKs anywhere. Chosen for consistency with `auth.users.id` (also `uuid`), avoiding any FK type mismatch across the schema.
-- **Identity tables:** `teacher.id` and `parent.id` **are** `auth.users.id` directly (`primary key references auth.users(id)`) — not a separately generated PK plus a link column. One identity, one ID, everywhere it's referenced.
-- **Naming:** `snake_case`, singular table names (`teacher`, not `teachers`), matching ARCHITECTURE.md §6's entity table.
-- **Timestamps:** `timestamptz`, never bare `timestamp`. `created_at default now()` on every table. `updated_at` **only** on tables with an actual described mutation path post-creation — that's `student` (roster edits, PRD §7.1) and `submission` (status transitions) — via one shared trigger function, not bespoke triggers per table.
-- **Enums:** native Postgres `enum` types for every genuinely fixed, closed set (`submission_status`, `user_role`, `score_band`). This isn't just style — `supabase gen types typescript` (ARCHITECTURE §6) maps Postgres enums straight to TypeScript string-literal unions, which is exactly the "frontend and backend never drift on shape" guarantee that tool exists for. A `text` + `check` column would just generate as `string`, losing that.
+- **Primary keys:** `uuid`, `default gen_random_uuid()`, on every entity table (composite keys on join/work/grade tables).
+- **Identity tables:** `teacher.id` and `parent.id` **are** `auth.users.id` directly (`primary key references auth.users(id)`).
+- **Naming:** `snake_case`, singular table names (`teacher`, not `teachers`).
+- **Timestamps:** `timestamptz`, never bare `timestamp`. `created_at default now()` on entity tables. `updated_at` with shared `public.set_updated_at()` trigger on `student`, `submission`, `section` (`0020`), and `student_work` (`20261102112156`).
+- **Enums:** native Postgres `enum` types for closed sets (`user_role`, `submission_status`, `score_band`, `return_reason`, `notification_type`, `badge_type`), generated straight into TypeScript literal unions by `supabase gen types typescript` (`frontend/types/database.ts`).
 - **`ON DELETE` behavior:**
-  - **Identity/roster cleanup** (`auth.users` → `teacher`/`parent`; `teacher`/`student`/`parent` → their join-table rows): `CASCADE`. If the identity or roster entry is gone, its own link rows should disappear with it — no orphans.
-  - **Account deletion vs. research data** (`teacher`/`student` → `activity`/`submission`): `RESTRICT`. Deleting a teacher or student account must be *blocked* while calibration data still references them — this is a thesis's actual dataset, and an account cleanup action should never be able to silently take part of it out.
-  - **Submission attempt deletion** (`submission` → `measurement`/`manual_score`): `CASCADE` (updated via migration `0019_submission_cascade_delete.sql`). When an authorized user (teacher, or parent on an un-graded take-home attempt) deletes a submission attempt, its dependent `measurement` and `manual_score` records cascade delete cleanly, in lockstep with Storage object cleanup in FastAPI.
-- **Indexing philosophy:** minimal. Primary key and `unique` constraints (which Postgres indexes automatically) are all this schema gets up front — no proactive indexes for dashboard/trend query patterns. At pilot scale (small cohort, size TBD), a full scan of any table here is scanning a few hundred rows at absolute worst. Add indexes reactively if Railway's structured logs (ARCHITECTURE §15) ever show a real slowdown — see §11.
-- **Access pattern reminder (from ARCHITECTURE §4):** RLS policies below are effectively **read policies**. Writes (roster changes, activity creation, submission upload) go through FastAPI using the service-role key, which bypasses RLS by design — FastAPI does its own authorization in Python. Don't go looking for `insert`/`update`/`delete` policies on most tables; they're intentionally not here.
-- **Migrations:** SQL-first via Supabase CLI (`supabase/migrations/*.sql`, timestamp-prefixed), per ARCHITECTURE §2/§6 — this document's SQL is written in the grouping it would actually ship as migration files (see §12), not as one monolithic script.
+  - **Identity/roster cleanup** (`auth.users` → `teacher`/`parent`; `teacher`/`student`/`parent` → join-table rows): `CASCADE`.
+  - **Account deletion vs. research data** (`teacher`/`student` → `activity`/`submission`): `RESTRICT`.
+  - **Submission attempt deletion** (`submission` → `measurement`/`manual_score`/comment thread/public notices): `CASCADE` (`0019_submission_cascade_delete.sql` and Phase 3 migrations).
+- **Access pattern (`ARCHITECTURE.md` §4):** Most browser RLS policies are `SELECT`-only; writes flow through FastAPI service-role RPCs. Three narrow browser `UPDATE` policies exist for self-profile settings (`teacher` `0016`, `parent` `0017`) and `activity.is_archived` (`0012`).
+- **Migrations:** SQL-first via Supabase CLI (`supabase/migrations/*.sql`), verified in CI with 8 legacy upgrade proofs and generated-type drift checks.
 
 ---
 
@@ -46,24 +30,25 @@ Established once here so individual table sections below don't repeat them.
 
 ```
 auth.users ──1:1──► teacher ──┐
-                                ├──M:N──► teacher_student ◄──M:N──┐
+                               ├──M:N──► teacher_student ◄──M:N──┐
 auth.users ──1:1──► parent ────┼──M:N──► student_parent ◄────────┤
-                                │                                 │
-                                │                              student
-                                │                                 │
-                          activity (created_by: teacher)          │
-                                │                                 │
-                                └───────────► submission ◄────────┘
-                                              (activity_id, student_id, uploader)
-                                                    │
-                                        ┌───────────┴───────────┐
-                                        ▼                       ▼
-                                  measurement            manual_score
-                              (always, once           (Phase 1 only —
-                               processing completes)    renamed away post-calibration)
+                               │                                 │
+                               ├──1:N──► section ──1:N──────► student ──1:N──► student_badge
+                               │                                 │
+                         activity ──1:N──► activity_assignment   │
+                               │                                 │
+                               ├──1:N──► student_work ◄──────────┤
+                               │             └──1:1──► student_work_grade
+                               │                                 │
+                               └───────────► submission ◄────────┘
+                                               ├──1:1──► measurement
+                                               ├──1:1──► manual_score (retained history)
+                                               └──1:1──► submission_comment_thread ──1:N──► private_comment
+
+notification ──1:0..1──► email_outbox   (backed by writewise_internal.notification_delivery)
 ```
 
-The original core has nine tables: `teacher`, `parent`, `student`, `teacher_student`, `student_parent`, `activity`, `submission`, `measurement`, `manual_score`. Current migrations also add `section`, `activity_assignment`, and `student_work` (Slice 2, §15).
+**Public tables (18):** `teacher`, `parent`, `section`, `student`, `teacher_student`, `student_parent`, `activity`, `activity_assignment`, `submission`, `measurement`, `manual_score`, `student_work`, `student_work_grade`, `notification`, `email_outbox`, `submission_comment_thread`, `private_comment`, `student_badge` (+ internal `writewise_internal.notification_delivery`). **Public views (2):** `active_submission`, `activity_work_state`.
 
 ---
 
@@ -71,77 +56,67 @@ The original core has nine tables: `teacher`, `parent`, `student`, `teacher_stud
 
 ```sql
 -- migration: 0001_enums.sql
-
 create type public.user_role as enum ('teacher', 'parent');
-
-create type public.submission_status as enum ('processing', 'completed', 'rejected');
-
+create type public.submission_status as enum ('processing', 'completed', 'rejected'); -- + 'returned' in 20261102112153
 create type public.score_band as enum ('needs_improvement', 'developing', 'satisfactory', 'excellent');
+
+-- Phase 3 & Phase 4 enums:
+-- 20261102112156_phase3_return_release.sql
+create type public.return_reason as enum (
+  'wrong_worksheet', 'blurry_or_cropped', 'wrong_target_text', 'incomplete', 'other'
+);
+
+-- 20261103010000 (+ 'comment_posted' in 20261109122558, + 'badge_earned' in 20261201105709)
+create type public.notification_type as enum (
+  'activity_assigned', 'due_soon', 'submission_returned', 'submission_rejected',
+  'score_released', 'activity_missing', 'resubmitted_after_return',
+  'comment_posted', 'badge_earned'
+);
+
+-- 20261201105711_phase4_badge_store.sql
+create type public.badge_type as enum (
+  'first_steps', 'first_improvement', 'on_a_roll', 'well_rounded', 'clean_sweep',
+  'reached_developing', 'reached_satisfactory', 'reached_excellent',
+  'steady_hand', 'master_penman'
+);
 ```
 
-Migration `20261102112153_phase3_returned_status.sql` subsequently adds `returned`; its separate transaction allows the following migration to use the enum value.
-
-`score_band` encodes exactly the four qualitative bands ML_PIPELINE.md §6.4 defines for both the Phase 1 manual rubric entry and Phase 2's diagnostic feedback — one enum, reused for both purposes rather than inventing two.
+`score_band` encodes the four qualitative bands (`Needs Improvement`, `Developing`, `Satisfactory`, `Excellent`) used across manual rubrics and diagnostic feedback.
 
 ---
 
 ## 4. Identity — `teacher`, `parent`
 
 ```sql
--- migration: 0002_identity.sql
-
+-- migrations: 0002_identity.sql, 0016_teacher_settings.sql, 20261103120102_phase3_email_store.sql
 create table public.teacher (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null,
   email text not null,
+  school_name text,                                  -- 0016_teacher_settings.sql
+  email_notifications boolean not null default true, -- 20261103120102
   created_at timestamptz not null default now()
 );
 
+-- migrations: 0002_identity.sql, 20261103120102_phase3_email_store.sql
 create table public.parent (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null,
   email text not null,
+  email_notifications boolean not null default true, -- 20261103120102
   created_at timestamptz not null default now()
 );
 ```
 
-`full_name` and `email` are denormalized off `auth.users` (which isn't safely queryable from `supabase-js` direct reads — it's a protected schema, not meant for client-side joins). Any screen that needs to show "uploaded by Ms. Santos" reads it straight off these rows instead.
+`full_name` and `email` are denormalized off `auth.users` for safe client-side RLS queries.
 
-### 4.1 Auto-provisioning trigger
+### 4.1 Hardened Auto-Provisioning & Role-Lock Triggers (`0014`, `0015`, `0016`, `0021`)
 
-Resolves ARCHITECTURE §17's open item ("Teacher account creation: not yet fully specified") with a single mechanism that covers *both* provisioning flows — a teacher provisioned via Supabase CLI/dashboard with `role: teacher` set in `raw_user_meta_data`, and a parent who completes ARCHITECTURE §5's invite-email flow with `role: parent` set at invite time.
+Migration `0021_harden_auth_metadata.sql` hardened auth provisioning against metadata spoofing:
 
-**Also resolves API_SPEC.md §3.1's dependency:** the parent branch below inserts into `student_parent` too, atomically in the same trigger, whenever the invite's `raw_user_meta_data` includes a `student_id` — which API_SPEC.md's `POST /students` / `PATCH /students/{id}` invite mechanism already passes at invite time. Previously this trigger only created the `parent` row and never linked it to a child; a parent who accepted an invite got a working account that was never actually connected to their student's records.
-
-```sql
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  if new.raw_user_meta_data ->> 'role' = 'teacher' then
-    insert into public.teacher (id, full_name, email)
-    values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), new.email);
-  elsif new.raw_user_meta_data ->> 'role' = 'parent' then
-    insert into public.parent (id, full_name, email)
-    values (new.id, coalesce(new.raw_user_meta_data ->> 'full_name', ''), new.email);
-    if new.raw_user_meta_data ->> 'student_id' is not null then
-      insert into public.student_parent (student_id, parent_id)
-      values ((new.raw_user_meta_data ->> 'student_id')::uuid, new.id);
-    end if;
-  end if;
-  return new;
-end;
-$$;
-
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute function public.handle_new_user();
-```
-
-Whoever sets up the pilot's first teacher accounts just needs to set `role: teacher` in metadata at creation time (Supabase dashboard supports this directly) — no separate manual `insert` step to remember or get wrong. Same for parents: the invite call (API_SPEC §3.1) sets `role: parent` plus `student_id`, and this trigger handles both the account creation and the roster link in one atomic step — no window where a parent account exists but isn't linked yet.
+- **`before_auth_user_created` (`ensure_user_role_metadata()`):** Whitelists `raw_user_meta_data ->> 'role'` to `('teacher', 'parent')` (defaulting to `'teacher'`) and **strips `student_id`** from metadata.
+- **`before_auth_user_updated` (`lock_user_role_metadata()`):** Locks `role` against client modification and **strips `student_id`**.
+- **`on_auth_user_created_or_updated` (`handle_new_user()` on `after insert or update of raw_user_meta_data, email, confirmed_at, email_confirmed_at`):** Upserts `public.teacher` (including `school_name`) or `public.parent`, marks `student.parent_status = 'active'` once confirmed, and **never** creates `student_parent` links from untrusted metadata. Parent-to-student linking is performed explicitly in FastAPI (`backend/app/api/students.py`) under teacher roster authorization.
 
 ---
 
@@ -162,14 +137,15 @@ create trigger set_section_updated_at
   before update on public.section
   for each row execute function public.set_updated_at();
 
--- migrations: 0003_roster.sql, 0011_add_parent_email_to_student.sql, 0020_class_sections.sql
+-- migrations: 0003_roster.sql, 0011_add_parent_email_to_student.sql, 0015_parent_invite_status.sql, 0020_class_sections.sql, 20261128164739_phase4_student_avatars.sql
 create table public.student (
   id uuid primary key default gen_random_uuid(),
   full_name text not null,
   section text not null, -- denormalized string kept in sync with section.name (ADR 0004)
   section_id uuid references public.section(id) on delete restrict, -- relational FK
   parent_email text, -- optional parent contact/invite email
-  avatar_id text not null default 'auto',
+  parent_status text check (parent_status in ('pending', 'active')), -- 0015_parent_invite_status.sql
+  avatar_id text not null default 'auto', -- 20261128164739_phase4_student_avatars.sql
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -220,12 +196,19 @@ For parent changes, FastAPI checks `student_parent` using the verified caller ID
 ## 6. `activity`
 
 ```sql
--- migration: 0004_activity.sql
+-- migrations: 0004_activity.sql, 0012_activity_archive.sql, 20261101132822_phase3_assignments.sql, 20261108045526_phase3_gradebook_store.sql
 
 create table public.activity (
   id uuid primary key default gen_random_uuid(),
+  title text not null,
   target_text text not null,
+  instructions text,
   is_take_home boolean not null default false,
+  is_archived boolean not null default false,       -- 0012_activity_archive.sql
+  due_at timestamptz,                               -- 20261101132822
+  close_after_due boolean not null default false,   -- 20261101132822
+  points_possible numeric,                          -- 20261108045526 (Phase 3 Slice 5)
+  points_revision bigint not null default 0,        -- 20261108045526 (Phase 3 Slice 5)
   created_by uuid not null references public.teacher(id) on delete restrict,
   created_at timestamptz not null default now()
 );
@@ -269,7 +252,7 @@ create trigger set_submission_updated_at
 
 **`uploader_id` + `uploader_role`, not two nullable FKs.** A teacher or a parent can both upload (PRD §6's take-home flow). `uploader_id` FKs to `auth.users` directly — since §4.1's identity convention means `teacher.id`/`parent.id` *are* `auth.users.id`, this one column correctly points at "whichever profile row has this ID" without needing a polymorphic-FK workaround. This does mean the DB alone doesn't guarantee `uploader_role` matches a real row in that role's table (app/RLS write-checks cover that gap) — an acceptable trade given every other RLS policy in this schema is already doing exactly this kind of role-aware access-control work, per ARCHITECTURE §4's whole hybrid-access rationale.
 
-**`rejection_code` + `rejection_details`, mirroring ARCHITECTURE §12's API error envelope** (`{ error: { code, message, details } }`) rather than inventing a separate shape — `rejection_code` holds the same string as `error.code` (e.g. `QUALITY_GATE_BLUR`, `SEGMENTATION_COUNT_MISMATCH` from CV_PIPELINE §5.3), `rejection_details` the same structured data (e.g. measured blur variance vs. threshold). This is deliberately `text`, not an enum — CV_PIPELINE §12 flags the quality-gate checks themselves as still-tunable, so new codes can appear on the Python side without a schema migration. It's also exactly the data ARCHITECTURE §6 wants for the citable usability stat ("X% of Phase 1 uploads rejected for blur").
+**`rejection_code` + `rejection_details`:** `rejection_code` holds the error code string (e.g., `QUALITY_GATE_BLUR`, `SEGMENTATION_COUNT_MISMATCH`). `rejection_details` is `jsonb` (in current `backend/app/api/submissions.py`, stores the rejection message string as JSON). Later migrations add `returned_at`, `returned_by`, `return_reason`, `return_note`, `released_at` (§15), and `first_rubric_released_at` (§20).
 
 **`image_path`** follows the convention `{student_id}/{submission_id}.jpg` — see §9 for why.
 
@@ -342,9 +325,8 @@ create table public.measurement (
   -- e.g. the diagnostic overlay renderer's per-word bbox data.
   raw_output jsonb not null,
 
-  -- Diagnostic Engine output (PRD §7.4): baseline drift line, spacing/size highlight
-  -- box coordinates. NULL until Phase 2's Diagnostic Engine runs — a different
-  -- producer, on a different (later) timeline, than raw_output.
+  -- Diagnostic Engine output (PRD §7.4): interactive SVG overlay geometry & notes,
+  -- populated unconditionally on every completed submission (both manual and calibrated modes).
   overlay jsonb,
 
   created_at timestamptz not null default now()
@@ -474,94 +456,26 @@ as $$
 $$;
 ```
 
-### 10.2 Policies
+### 10.2 Core Policies (Effective Across Migrations `0009`–`20261201`)
 
-```sql
--- migration: 0009_rls_policies.sql
+Key RLS rules enforced in the live schema (see exact SQL in `supabase/migrations/*.sql`):
 
--- teacher / parent: each role can read their own profile row.
-alter table public.teacher enable row level security;
-create policy "teacher can view own profile"
-  on public.teacher for select
-  using (id = auth.uid());
-
-alter table public.parent enable row level security;
-create policy "parent can view own profile"
-  on public.parent for select
-  using (id = auth.uid());
-
--- student: visible to a linked teacher or a linked parent.
-alter table public.student enable row level security;
-create policy "teacher can view own roster students"
-  on public.student for select
-  using (public.is_teacher_of_student(id));
-create policy "parent can view own child"
-  on public.student for select
-  using (public.is_parent_of_student(id));
-
--- teacher_student / student_parent: each role sees its own links.
-alter table public.teacher_student enable row level security;
-create policy "teacher can view own roster links"
-  on public.teacher_student for select
-  using (teacher_id = auth.uid());
-
-alter table public.student_parent enable row level security;
-create policy "parent can view own links"
-  on public.student_parent for select
-  using (parent_id = auth.uid());
-
--- section: teacher can view own created sections (migration 0020_class_sections.sql).
-alter table public.section enable row level security;
-create policy "teacher can view own sections"
-  on public.section for select
-  using (teacher_id = auth.uid());
-
--- activity (Slice 1): teacher ownership policy is retained.
--- The previous teacher-wide parent policy is replaced by assigned-child access:
-create policy "parent can view assigned child activities"
-  on public.activity for select to authenticated using (
-    exists (select 1 from public.student_parent sp
-            where sp.parent_id = (select auth.uid())
-              and public.is_assigned(activity.id, sp.student_id))
-  );
-
--- submission: visible to the student's teacher or parent.
-alter table public.submission enable row level security;
-create policy "teacher can view submissions for own roster"
-  on public.submission for select
-  using (public.is_teacher_of_student(student_id));
-create policy "parent can view own child's submissions"
-  on public.submission for select
-  using (public.is_parent_of_student(student_id));
-
--- measurement: same visibility as its parent submission.
-alter table public.measurement enable row level security;
-create policy "teacher can view measurements for own roster"
-  on public.measurement for select
-  using (
-    exists (
-      select 1 from public.submission s
-      where s.id = measurement.submission_id
-        and public.is_teacher_of_student(s.student_id)
-    )
-  );
-create policy "parent can view own child's measurements"
-  on public.measurement for select
-  using (
-    exists (
-      select 1 from public.submission s
-      where s.id = measurement.submission_id
-        and public.is_parent_of_student(s.student_id)
-    )
-  );
-
--- manual_score: Phase 1 only has a teacher portal, so only the grading
--- teacher can see what they entered — no parent policy exists for this table.
-alter table public.manual_score enable row level security;
-create policy "teacher can view own submitted manual scores"
-  on public.manual_score for select
-  using (graded_by = auth.uid());
-```
+- **`teacher` / `parent`:** `SELECT` own profile (`id = auth.uid()`) plus `UPDATE` own profile (`0016_teacher_settings.sql`, `0017_parent_settings.sql`, covering name/school/email preference).
+- **`student`:** `SELECT` for roster teachers (`is_teacher_of_student(id)`) and linked parents (`is_parent_of_student(id)`).
+- **`teacher_student`:** Teachers `SELECT` own roster links (`teacher_id = auth.uid()`); parents `SELECT` teacher links for own child (`0018_parent_access_policies.sql`).
+- **`student_parent`:** Parents `SELECT` own links (`parent_id = auth.uid()`).
+- **`section`:** Teachers `SELECT` own sections (`teacher_id = auth.uid()`, `0020`).
+- **`activity`:** Teachers `SELECT` own activities + `UPDATE` own archive flag (`0012`); parents `"parent reads assigned or historical child activities"` (`20261102112156`, `20261108045526`, `20261110122835` — covers `is_assigned(...)`, submission history, or `writewise_internal.has_grade_activity_history(activity.id)`).
+- **`activity_assignment`:** `SELECT`-only for owning teacher and linked parents for matching child targets (`20261101132822`).
+- **`submission`:** `SELECT` for roster teacher or linked parent (`0009`).
+- **`measurement`:** Teachers `SELECT` for own roster; parents `"parent reads released child measurements"` requiring `s.released_at is not null` (`20261102112156`).
+- **`manual_score`:** Three `SELECT` policies (`0009`, `0018`, `20261102112156`): `"teacher can view own submitted manual scores"`, `"activity owner reads retained rubric"`, and `"parent reads released child rubric"` (requiring `s.released_at is not null`).
+- **`student_work`:** `SELECT` for owning roster teacher or linked parent (`20261102112156`).
+- **`student_work_grade`:** `grade_owner_select` and `grade_parent_select` (released only), with column-level `SELECT` grants omitting `source_signature` (§18, `20261108045526`).
+- **`notification`:** Recipient-only `SELECT` (`recipient_id = (select auth.uid())`, §16).
+- **`email_outbox` & `writewise_internal.notification_delivery`:** Service-only; zero browser policies or grants (§16–§17).
+- **`submission_comment_thread` & `private_comment`:** `SELECT`-only for activity owner or currently linked parent via `SECURITY INVOKER` read RPCs (§19).
+- **`student_badge`:** `SELECT`-only for roster teacher or linked parent; service-only inserts (§20).
 
 ---
 
@@ -606,16 +520,13 @@ No signed URLs, no public bucket — ARCHITECTURE §7's explicit RA 10173 call: 
 
 ## 12. Indexing
 
-Per §1's stated philosophy: nothing beyond what `primary key` and `unique` constraints already provide automatically. That covers every join this schema actually needs today —
+In addition to automatic primary-key and `unique` indexes, migrations define targeted indexes for active query paths:
 
-- `measurement.submission_id` and `manual_score.submission_id` are both `unique`, so the 1:1 join back to `submission` is already indexed.
-- `teacher_student` and `student_parent`'s composite primary keys cover roster lookups in their leading-column direction (`teacher_id` / `student_id` first).
-
-**Reactive candidates, if the pilot's Railway logs ever show a real slowdown** (none of these are added now):
-- `submission(student_id)`, `submission(activity_id)` — for the class-wide roster and per-student drill-down dashboard queries (§7.5 of the PRD).
-- A reverse-direction index on `teacher_student(student_id)` / `student_parent(student_id)` if "who teaches/parents this student" lookups (rather than "this teacher/parent's roster") turn out to be common.
-
-At pilot scale (small cohort), none of this is expected to matter during the pilot.
+- **Activities & targeting:** `activity_teacher_active_idx` (`0012`); partial unique + target-first indexes on `activity_assignment` (`20261101132822`).
+- **Submissions & student work:** `student_work_student_lookup`, `student_work_pin_lookup`, and `submission_work_order` on `submission(activity_id, student_id, created_at desc, id desc)` (`20261102112156`).
+- **Notifications & email outbox:** feed, unread, and FK indexes on `notification` (`20261103010000`); pending-ready and processing-expired partial indexes on `email_outbox` (`20261103120102`).
+- **Gradebook & private comments:** `student_work_grade_student` and `student_work_grade_source` (`20261108045526`); `private_comment` source/time/ID feed indexes (`20261110122835`).
+- **Growth badges:** `student_badge_triggering_submission` (`20261201105711`) and partial `submission_student_badge_history` on `submission(student_id, activity_id, created_at desc, id desc) where status = 'completed'` (`20261201160341`).
 
 ---
 
@@ -671,46 +582,48 @@ The backend captures `accepted_at` before image processing and passes it only th
 
 ## 16. Phase 3 Slice 3 — Notification records and scheduling
 
-Migrations `20261103010000`–`20261103010004` add the seven-value `notification_type` enum, public notification table, private delivery receipts, transactional emitters, deadline sweep, and service-only read RPCs. This migration creates no historical notifications and does not rewrite submissions, scores, visibility, assignments, or active-attempt selection.
+Migrations `20261103010000`–`20261103010004` introduced `notification_type` (originally 7 values; extended to **9 values** with `comment_posted` in `20261109122558` and `badge_earned` in `20261201105709`), `public.notification`, `writewise_internal.notification_delivery`, transactional emitters, the 15-minute `writewise-deadline-notifications` pg_cron sweep, and service-only read RPCs.
 
-`notification` has UUID `id`, required `recipient_id`/`activity_id`/`student_id`, event `type`, nullable `submission_id`, unique `dedupe_key`, nullable `read_at`, and database `created_at`. Submission events require the submission reference; assignment/deadline events require it to be absent. The helper validates that a supplied submission belongs to the same activity/student. Foreign keys cascade with referenced rows. Feed, unread, and FK lookup paths are indexed.
+`notification` has UUID `id`, required `recipient_id`/`activity_id`/`student_id`, event `type`, nullable `submission_id`, nullable `comment_version`, nullable `badge_type`, unique `dedupe_key`, nullable `read_at`, and `created_at`. Event reference rules:
+- `submission_returned`, `submission_rejected`, `resubmitted_after_return`: require non-null `submission_id`.
+- `score_released`: allows non-null `submission_id` (rubric release) or null `submission_id` (points-only grade release without a worksheet, `20261108060218`).
+- `comment_posted`: requires non-null `submission_id` and positive `comment_version` (`20261110123214`).
+- `badge_earned`: requires `submission_id is null` and non-null `badge_type` (`20261201105711`).
+- `activity_assigned`, `due_soon`, `activity_missing`: require `submission_id is null`.
 
-Authenticated clients receive SELECT only, with `recipient_id = (SELECT auth.uid())`. Browser INSERT/UPDATE/DELETE and emitter/read-RPC EXECUTE are revoked. Labels are fetched separately under current child/activity RLS. Historical notification ownership does not transfer when a parent is unlinked; related content can become unavailable.
-
-`writewise_internal.notification_delivery` contains the unique key, recipient/activity/student IDs, and creation time. Its private-schema grants and RLS allow service-only use. It survives submission deletion, preventing another resubmission alert for the same Return cycle; deleting its recipient/activity/student cascades the receipt. Claim and public notice insert share one transaction.
-
-Assignment RPCs compare explicit target changes against one frozen roster ID/section snapshot; metadata/roster/link edits emit no assignment alert. Return/rejection/release/completion emit within their existing transactions. Repeated release is silent; redraft/re-release uses a new exact release timestamp. Successful parent completion must become active and resolve an outstanding Return before notifying the owning teacher. Rejected and teacher-uploaded retries do not emit that teacher alert.
-
-Private `assigned_activity_students(uuid, jsonb DEFAULT NULL)` supports the frozen assignment snapshot and live JWT-free cron lookup. Private deadline functions capture one sweep time, lock activities in ascending ID order, and use current assignments, effective due overrides, and `active_submission`. Archived/null-deadline/unassigned work and any active attempt are excluded; processing/rejected work remains eligible. Due-soon includes the exact due instant through 24 hours ahead; missing is strictly past due. Keys use epoch microseconds. A distinct deadline re-arms delivery; restoring a previously notified instant does not repeat it.
-
-One migration-owned pg_cron job, `writewise-deadline-notifications`, runs `*/15 * * * *`. The first sweep evaluates current overdue work. No student-work rows are created just for reminders. `mark_notification_read(uuid,uuid)` and `mark_all_notifications_read(uuid)` preserve first read times and restrict updates to the verified recipient supplied by FastAPI. All-read uses a statement cutoff and counts changed rows. No email, excused, points, or comments schema is added. See [ADR 0005](adr/0005-transactional-notifications-and-scheduling.md).
+Authenticated clients receive `SELECT` only (`recipient_id = (SELECT auth.uid())`). Private deadline sweeps (`enqueue_time_based_notifications`) exclude archived, null-deadline, unassigned, **excused** (`20261108060220`), and active-attempt work. See [ADR 0005](adr/0005-transactional-notifications-and-scheduling.md).
 
 ## 17. Phase 3 Slice 4 — Optional email delivery
 
-The `phase3_email_store`, `phase3_email_context` and `phase3_email_queue` migrations add teacher/parent `email_notifications` (non-null boolean, default true) and service-only `email_outbox`. Existing owner profile RLS governs preferences. In-app notifications always remain on. Migrations create no historical emails and do not rewrite coursework, scores, receipts or read states.
+The `phase3_email_store`, `phase3_email_context` and `phase3_email_queue` migrations add teacher/parent `email_notifications` (non-null boolean, default true) and service-only `email_outbox`. Existing owner profile RLS governs preferences. In-app notifications always remain on.
 
-The unique `notification_id` cascades with its notification. The existing `put_notification` transaction enqueues only `submission_returned` and `due_soon`; an off preference inserts a terminal skipped row. Due-soon retains the exact effective deadline used in its event identity. Outbox data is identifiers, timestamps, state, attempt count, lease/token, per-claim attempt snapshot, SHA-256 fingerprint, provider message ID and finite error code. It stores no address/body. Pending-ready and processing-expired partial indexes support bounded claims. RLS has no browser policies/grants; service CRUD is explicit.
+The unique `notification_id` cascades with its notification. `put_notification` enqueues only `submission_returned` and `due_soon`; an off preference inserts a terminal skipped row. Outbox rows store identifiers, state (`pending`, `processing`, `sent`, `failed`, `skipped`), attempt count, lease/token, SHA-256 fingerprint, provider message ID, and finite error code — never email addresses or message bodies.
 
-States are pending, processing, sent, failed and skipped. Constraints pair processing with a token/lease and `claim_attempts`, reservations with first-attempt time/fingerprint, accepted sends with provider ID/time, and terminal failures/skips with finite codes. Claims use SKIP LOCKED, a two-minute lease and bounded recovery scans. The attempt snapshot distinguishes an unused retry lease from a new reservation. Reservation rotates the token once; only its current token can finalize the newly reserved send. Unused claims consume no attempt.
+Service-only public RPCs: `claim_email_delivery()`, `prepare_email_delivery(uuid,uuid)`, `authorize_email_delivery(uuid,uuid,text,text)`, `finish_email_delivery(uuid,uuid,text,text,text,timestamptz)`. Eligibility rechecks current link/roster, archive state, **`work_excused`** (`20261108060220`), parent preference, confirmed/non-deleted/non-banned canonical Auth address, and event relevance.
 
-Service-only public RPCs: `claim_email_delivery()`, `prepare_email_delivery(uuid,uuid)`, `authorize_email_delivery(uuid,uuid,text,text)`, `finish_email_delivery(uuid,uuid,text,text,text,timestamptz)`. Private fixed-time variants are for deterministic tests and are outside the Data API. Preparation/reservation lock activity before outbox and recheck current link/roster, archive state, parent preference, confirmed/non-deleted/non-banned canonical Auth address and event relevance. Only the narrow Auth-address lookup uses SECURITY DEFINER, with an empty search path. Due-soon requires the exact current deadline within 0–24 hours, current assignment and no active attempt. Return requires the latest outstanding Return and no newer completed attempt; historical Return can remain eligible after assignment removal while link/roster access remains valid.
+Migration `20261112094548_retire_database_email_dispatch.sql` unschedules `writewise-email-dispatch` and drops `writewise_internal.request_email_dispatch()` without `CASCADE`, leaving `writewise-deadline-notifications` and all outbox/preference data intact; dispatch now triggers from the external Node 24 timer (`ops/email-dispatch/`).
 
-Reservation records the first body digest and increments attempts immediately before external I/O. A changed address/body is terminal `payload_changed`. Known transient failures retry after five then fifteen minutes; provider hints only postpone. At most three sends may be reserved, strictly within one hour of the first. Uncertain expired leases terminate when exhausted/old. No row lock spans external I/O. Sent means provider acceptance, not inbox delivery or exactly-once sending. Terminal skipped/failed rows never replay after preference changes.
+## 18. Phase 3 Slice 5 — Points & gradebook storage
 
-The original `phase3_email_dispatch` migration installed a pg_net/Vault HTTP helper and five-minute email cron job. That migration remains historical source. `20261112094548_retire_database_email_dispatch.sql` unschedules only jobs named `writewise-email-dispatch` and drops only `writewise_internal.request_email_dispatch()` without CASCADE. Unexpected dependencies fail instead of being removed implicitly. The 15-minute deadline job, unrelated jobs, extensions, managed grants, Vault entries and all business/outbox data remain unchanged. Hosted rollout is recorded separately from repository implementation.
+Migrations `20261108045526`–`20261108062937` add optional activity points (`activity.points_possible`, `activity.points_revision`), `student_work.excused`, and `public.student_work_grade` (keyed on `(activity_id, student_id)` with `points_override`, `released_at`, `released_points`, `source_submission_id`, `grade_revision`, and private `source_signature`).
 
-Supabase-managed pg_net grants cannot be customized per hosted project; owner replay is not the activation procedure. The obsolete guard is retired together with its entire secret-bearing HTTP path. A dependency-free external Node 24 timer calls FastAPI using a secret held outside the database network queue. Browser Data API schema profiles cannot reach net/Vault; browser roles are NOLOGIN, and existing Vault protections and service-only queue RPCs remain. This does not assert direct net object privilege denial where platform-default grants exist. `20261103131659_phase3_email_outcome_validation.sql` still rejects SQL-null outcomes. Public queue signatures and generated API/database contracts are unchanged by timer retirement.
+- **RLS & grants:** `grade_owner_select` (owning teacher) and `grade_parent_select` (linked parent, released grades only), with explicit column-level `SELECT` grants omitting `source_signature`.
+- **Caller-RLS read RPCs:** `read_section_gradebook` and `read_child_gradebook` (invoked by FastAPI using a request-scoped `httpx` client with the caller's verified JWT and `SUPABASE_ANON_KEY`).
+- **Service-only mutation RPCs:** `release_student_work_grade`, `assign_zero_missing`, `excuse_activity_students`, and `delete_student_submissions`, coordinated with internal `writewise_internal.publish_work_grade` / `sync_work_grade` helpers and activity-first locking.
 
-## 18. Phase 4 — Growth badge storage
+## 19. Phase 3 Slice 6 — Private submission comments
 
-`student_badge` records the badge type, student, award time, and triggering worksheet. The unique `(student_id, badge_type)` key enforces one award of each type per student and supports student lookups. Deleting a triggering worksheet clears its reference and preserves the award. Deleting a student removes their awards.
+Forward migrations `20261110122835` (store/cutover), `20261110123032` (reads), and `20261110123214` (writes/notices) anchor threads directly to individual uploads (replacing the earlier pair-level schema with a fail-closed empty-legacy cutover check):
 
-Authenticated teachers read awards for students on their roster. Authenticated parents read awards for their linked children. The service role can read and insert awards. The foreign keys handle cleanup.
+- **`submission_comment_thread`:** Primary key `submission_id` (cascading FK to `submission`), holding `comments_locked` (default `false`) and `comment_version` (default `0`), created lazily on first mutation.
+- **`private_comment`:** References `submission_comment_thread(submission_id)` on delete cascade, unique `(submission_id, comment_version)`, with source/time/ID feed indexes. Author deletion scrubs `body` to `null` and stamps `deleted_at` without altering version/order.
+- **Caller-RLS read RPCs (`SECURITY INVOKER`):** `read_submission_comment_thread`, `list_submission_comment_threads`, and `list_submission_comment_attempts` (backed by private empty-search-path `submission_comment_context`).
+- **Service-only mutations & notices:** Mutations lock `activity -> work -> source`, recheck participants/assignment/archive/lock, increment `comment_version`, and emit coalesced `comment_posted` alerts per `(recipient_id, submission_id)` with version-checked single/all-read acknowledgments.
 
-The `badge_earned` bell event carries a `badge_type`, an activity ID, and a student ID. Its submission ID is null. Other event types have a null `badge_type`. The private notification helper records the typed payload and its dedupe receipt in one transaction. The six-argument form still serves existing producers. Badge notices stay in-app, and the due-soon and returned-work events retain their email behavior.
+## 20. Phase 4 — Growth badge storage
 
-`submission.first_rubric_released_at` records the first known worksheet publication. The migration seeds it from existing release timestamps. A score correction can clear the current release timestamp while keeping the first-publication marker. First publication preserves the activity and work lock order and takes a transaction-scoped lock for the student.
+Migrations `20261201105709`, `20261201105711`, `20261201111020`, and `20261201160341` add `public.student_badge`, `badge_type` (10 values: `first_steps`, `first_improvement`, `on_a_roll`, `well_rounded`, `clean_sweep`, `reached_developing`, `reached_satisfactory`, `reached_excellent`, `steady_hand`, `master_penman`), `submission.first_rubric_released_at`, `student_badge_triggering_submission`, and the partial `submission_student_badge_history` index.
 
-First Steps requires the release of the counted worksheet with a usable recorded rubric. The rubric lookup prefers complete calibrated measurements, falls back to a complete manual rubric, and preserves optional null scores. The first-publication update, award insert, and bell events share the release transaction. The award goes to the student once. Each linked parent gets a bell event unless they uploaded the triggering worksheet.
+`student_badge` enforces unique `(student_id, badge_type)`. Deleting a triggering submission clears its reference (`ON DELETE SET NULL`) while preserving the award; deleting a student cascades their awards. Authenticated teachers (roster) and parents (linked children) have `SELECT`-only RLS; service-role release transactions insert awards and emit `badge_earned` in-app notifications atomically.
 
-The full catalog uses the latest four eligible worksheets through the triggering worksheet in `(created_at, id)` order. Eligibility requires a released result, a usable rubric, and the current counted attempt in each activity. Streak and consistency rules end at the triggering worksheet. A band jump earns the destination badge only, and a criterion increase requires two recorded values. Existing results can supply comparisons for a new release. Activating the catalog creates no historical awards or bell events.
+The full catalog evaluates the latest four eligible released counted worksheets through the triggering submission in `(created_at, id)` order, preferring complete calibrated measurements (`composite_score` non-null) and falling back to complete manual rubrics while preserving optional null spacing/slant scores.

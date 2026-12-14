@@ -4,7 +4,7 @@
 
 - **Document type:** Internal engineering build guide (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
 - **Scope:** the CNN itself — architecture, training (both stages), evaluation, export, and deployed inference for letter-formation scoring. Picks up exactly where CV_PIPELINE.md §7 leaves off (a deskewed grayscale word crop) and ends at a per-word letter-formation score fed into the same `Measurement` output CV_PIPELINE.md defined (§8 there).
-- **Status:** Draft v1
+- **Status:** Production (Post-Defense, December 2026) — Stage 1, Stage 2 calibration, and SimpleHTR training/export completed.
 
 ---
 
@@ -29,12 +29,13 @@ Considered and rejected: a sliding-window approach using known target-text lette
 Switched from the originally-scoped Kaggle cursive alphabet dataset to CCC (Idiap): 57,293 individual cursive characters, manually extracted from cursive words, including both upper- and lowercase letters, each with baseline/upperline/extreme-point metadata.
 
 ### 2.1 Split
-CCC ships its own predefined split — **use it as-is**, rather than inventing a different ratio:
-- **Training pool: 38,160 characters** → carve ~10% out as validation (~34,300 train / ~3,800 val).
-- **Test: 19,133 characters** — kept completely untouched, used only for the final Stage 1 evaluation in §5. Using the benchmark's own split keeps results comparable to anything else published against CCC.
+CCC ships its own predefined split — used as-is (`training/convert_ccc.py`, seed `42`, 10% validation carve-out, `52` case-sensitive classes `A–Z, a–z`):
+- **Train: 34,344 characters**
+- **Validation: 3,816 characters**
+- **Test: 19,133 characters** — kept completely untouched for the final Stage 1 evaluation in §5.
 
 ### 2.2 Format Conversion
-CCC data is **not images** — it's a custom `.chr` bitmap format (width, height, baseline/upperline metadata, then a 0/1 pixel matrix per character). A one-time conversion script parses each `.chr` file into a grayscale numpy array (0/1 → 0/255).
+CCC data is stored in a custom `.chr` bitmap format. `training/convert_ccc.py` parses each `.chr` file into an inverted grayscale numpy array (`0` background → `255` white, `1` ink → `0` black via `(1 - bitmap) * 255`).
 
 CCC also ships a `.vec` format with 34-dimensional pre-extracted feature vectors per character. **These are not used** — feeding pre-extracted vectors instead of raw pixels would bypass the CNN entirely, defeating Stage 1's actual purpose (teaching the backbone stroke features from raw pixels).
 
@@ -60,21 +61,27 @@ Chosen over heavier options (ResNet50, VGG, etc.) for two reasons:
 **Goal:** teach the backbone cursive-specific stroke features via character classification. This model is never deployed as-is — only its (later frozen) convolutional layers carry forward into Stage 2.
 
 ### 4.1 Two-Phase Fine-Tuning
-- **Phase A** — freeze the entire MobileNetV2 base. Train only a new classification head (dense layer → softmax over CCC's character classes) for a handful of epochs, letting the new head adapt without disturbing pretrained ImageNet weights.
-- **Phase B** — unfreeze the top portion of the base (not the earliest layers — those capture generic edges/textures that don't need to change). Continue training the whole thing at a much lower learning rate.
+- **Phase A** — freeze the entire MobileNetV2 base. Train only the 52-class classification head (Adam `1e-3`).
+- **Phase B** — unfreeze the upper ~30% of the MobileNetV2 base with **`adaptive_bn`** (allowing BatchNormalization layers in the unfrozen top block to adapt) at Adam `1e-5`. Controlled ablation (`stage1_bn_comparison.ipynb`) showed `adaptive_bn` beat `frozen_bn` on clean validation (`val_loss 0.4967` vs `0.5683`, `val_acc 84.72%` vs `83.36%`, `macro F1 74.55%` vs `73.97%`).
 
 ### 4.2 Augmentation
-Small rotation (±10–15°, capped deliberately), slight scaling/translation, mild elastic distortion. The rotation ceiling matters specifically for cursive: some lowercase cursive letters are structurally similar to others under enough rotation, and confusing letter *identity* during Stage 1 would poison the feature-learning goal the whole stage exists for.
+Keras `RandomRotation(±15°)` and `RandomZoom(±10%)` (**no elastic distortion** is used). `RandomTranslation(±5%)` was **removed** (`no_translation`) in the winning Experiment 5 run (`stage1_translation_comparison.ipynb`) after an input audit of `1,000` CCC training images found all touched a canvas edge and `21.6%` lost `>5%` ink under worst-case shift; removing translation improved clean validation from `val_loss 0.4992` / `val_acc 84.49%` / `macro F1 74.05%` to **`val_loss 0.4623` / `val_acc 86.11%` / `macro F1 79.00%`**.
 
 ### 4.3 Training Schedule
-- **Optimizer:** Adam. Learning rate ~1e-3 for the head-only phase (4.1 Phase A), dropping to ~1e-5 once the base unfreezes (Phase B).
-- **Stopping criterion:** early stopping on validation loss (using the validation split carved out in §2.1), not a fixed epoch count.
+- **Optimizer:** Adam (`1e-3` in Phase A, `1e-5` in Phase B) with full dataset shuffle and early stopping on validation loss. Best checkpoint selected at **Epoch 48** (`2,324,596` parameters).
 
 ---
 
-## 5. Stage 1 Evaluation
+## 5. Stage 1 Evaluation *(Completed — Verified Defense Results)*
 
-Run once, after fine-tuning completes, against CCC's **untouched 19,133-character test set** (§2.1). This is the evaluation PRD §11 asks for directly: Accuracy, Precision, Recall, F1-Score. Lives in `training/` (§9) as a script run after training, not as a CI test that reruns on every push — results feed the thesis documentation, not a pass/fail gate.
+Evaluated once on CCC's **untouched 19,133-character test set** (`training/results/stage1_app_backbone_evaluation/summary.json`, `docs/research/results-and-discussion-flow/section-4.md`):
+
+| Metric | Result (52 case-sensitive classes) |
+|---|---|
+| **Overall Accuracy** | **79.96%** (`15,298 / 19,133`) *(below the 90.0% aspirational PRD target)* |
+| **Macro Avg** | Precision **71.87%**, Recall **70.27%**, F1 **70.34%** |
+| **Weighted Avg** | Precision **80.65%**, Recall **79.96%**, F1 **79.78%** |
+| **Best Clean Validation (Epoch 48)** | Accuracy **86.11%**, Loss **0.4623**, Macro F1 **79.00%** |
 
 ---
 
@@ -88,34 +95,35 @@ Chosen over pooling embeddings first and scoring once, for two reasons: simpler 
 ### 6.2 Training Labels — A Known Limitation
 The teacher's per-submission score is inherited as the training target by **every word crop from that submission** (weak labeling) — there's no finer-grained ground truth, since asking teachers to score individual words during Phase 1 would be a heavier ask on top of what they're already doing manually.
 
-**This means:** the model learns "how good is formation on a typical word from a submission this teacher rated this way," not "how good is this specific word." The **submission-level average** is what's actually calibrated against real teacher judgment; individual per-word scores are a reasonable-but-unverified interpolation. Document this limitation wherever per-word scores are surfaced (§12).
+**This means:** the model learns "how good is formation on a typical word from a submission this teacher rated this way," not "how good is this specific word." The **submission-level average** is what's actually calibrated against real teacher judgment; individual per-word scores are a reasonable-but-unverified interpolation. Document this limitation wherever per-word scores are surfaced (§13).
 
-### 6.3 Architecture
-- **Backbone: frozen.** Stage 1 already fine-tuned MobileNetV2 on 57K+ CCC characters; Stage 2's calibration data is whatever Phase 1 produces — a small fraction of that in submission count. Continuing to fine-tune the full backbone on that little data risks bad overfitting.
-- **Head:** `GlobalAveragePooling2D` → `Dense(64, relu)` → `Dense(1)` on top of the frozen embeddings.
+### 6.3 Architecture & Completed Stage 2 Calibration
+- **Backbone: frozen** Stage 1 MobileNetV2 (`2.34M` total params in exported `writewise-model.keras`).
+- **Head:** `GlobalAveragePooling2D` → `Dense(64, relu)` → optional `Dropout` (`--dropout`, default `0.0`) → `Dense(1, activation='linear')`. (`stage2_calibrate.py` also supports `--baseline` initialization with output bias `72.5`.)
+- **Completed calibration run (`verification_report.md`, `section-3.md`):** Trained on **`611` real student word crops** from **`52` Phase 1 pilot worksheets** (`13` students × `4` activities), 90/10 crop split (`550` train / `61` val), MSE loss, Adam `1e-3`, early stopping patience `7` (best weights restored at Epoch 24):
+  - **Static calibration crops (in-sample, `INTER_AREA`):** predictions `25.66–81.54`, **$\rho = 0.8595$**, **$\text{MAE} = 12.90$** (vs. uncalibrated baseline head `72.37–72.47`, $\rho = 0.0631$, $\text{MAE} = 25.35$); band group means monotonic (`29.32 → 47.35 → 56.61 → 66.73`).
+  - **End-to-end worksheet re-capture (`N = 52`):** **$\rho = +0.2931$ ($p = 0.0349$)**; **`88.5%`** within one rubric band of teacher ratings.
+- **Verified methodological caveats:**
+  1. **Crop-level split overlap:** `stage2_calibrate.py` shuffles at crop level (`seed=42`), so all `13` students and `38` validation submissions also appear in training (static crop $\rho = 0.8595$ is an in-sample check, not held-out student generalization).
+  2. **Resize interpolation difference:** `stage2_calibrate.py` resizes via OpenCV default `INTER_LINEAR` ($\rho = 0.9001$, $\text{MAE} = 12.41$), whereas production `backend/app/ml/inference.py` uses `INTER_AREA` ($\rho = 0.8595$, $\text{MAE} = 12.90$, ~`2.40` pt average shift).
 
 ### 6.4 Output — Already a Calibrated Score
-Unlike the four OpenCV criteria, this head's output is **not** a raw pre-calibration measurement. CV_PIPELINE.md's criteria follow a two-step pattern: raw physical measurement → separately, PRD §5's "Between Phases" step derives threshold ranges mapping raw values to rubric bands. Stage 2's head is trained *directly* against teacher scores, so its output already lives in the same space as a calibrated score — the calibration is baked into training, not a downstream step.
+Unlike the four OpenCV criteria, this head's output is **not** a raw pre-calibration measurement. Stage 2's head is trained directly against teacher rubric anchors (**12.5 / 37.5 / 62.5 / 87.5**) with MSE loss so its output already lives on the calibrated 0–100 scale.
 
-**Target scale:** Phase 1's manual rubric entry is a segmented-button-group selection (a small discrete set, not a continuous slider), using the same 4-level qualitative bands already defined for diagnostic output — Needs Improvement / Developing / Satisfactory / Excellent. These map to representative points on the shared 0–100 scale the other criteria's calibrated scores live on: **12.5 / 37.5 / 62.5 / 87.5**, evenly split. The head trains against these numeric targets with MSE loss.
-
-**Output clamping:** raw head output is clamped to [0, 100] as a cheap sanity guard (§10).
+**Output clamping:** raw head output is clamped to `[0, 100]` (`§8`).
 
 ### 6.5 Integration with `ScoreProvider`
-CV_PIPELINE.md's schema shape stays uniform — `letter_formation_score` added per word alongside the existing per-word fields, and `letter_formation: { mean, std }` added to `aggregate` alongside the other four criteria (full schema in §11). Nothing downstream (frontend, overlay renderer) needs special-case logic for a structurally different field.
-
-What *does* differ is the `ScoreProvider`'s internal logic per criterion: for the four OpenCV criteria, it applies the threshold-mapping function derived from calibration analysis. For letter formation, it's an **identity passthrough** — the "raw" value already is the score. Same schema shape, different logic per criterion — consistent with `ScoreProvider` already being described in ARCHITECTURE §10 as a per-criterion abstraction, not a new pattern.
+`CV_PIPELINE.md`'s schema adds `letter_formation_score` per word and `letter_formation: { mean, std }` to `aggregate` (full schema in `§12`). For letter formation, `CalibratedScoreProvider` applies an **identity passthrough** (falling back to `65.0` only if unavailable).
 
 ### 6.6 Explainable AI (XAI) via Grad-CAM Defect Saliency *(Superseded)*
 
 > ⚠️ **Status: Superseded by Stroke Tracing (`CV_PIPELINE.md` §10)**  
-> Grad-CAM heatmap/polygon extraction was originally prototyped to explain letter formation defects. In production, this approach has been superseded by the vector stroke skeleton tracing and letter zoning pipeline documented in `CV_PIPELINE.md` §10 (`app/cv/tracing.py`). Stroke tracing delivers exact pen trajectories, ascender/descender guidelines, and ligature-level letter zoning directly on the SVG canvas without neural activation blur. While backend inference retains `_compute_gradcam_saliency` as an optional calculation, the frontend diagnostic overlay renders stroke tracing exclusively.
+> Grad-CAM heatmap/polygon extraction was originally prototyped to explain letter formation defects. In production, the frontend diagnostic overlay renders vector stroke skeleton tracing and CTC-assisted letter zoning (`app/cv/tracing.py`) exclusively. Backend `_run_real_inference` still computes `_compute_gradcam_saliency` automatically whenever a word's clamped score is `< 75.0` (stub mode `< 65.0`) and attaches `saliency_polygons` on `WordFormationScore`.
 
 1. **Target Feature Map:** The final convolutional layer of MobileNetV2 (`Conv_1` / `out_relu`, shape $3 \times 3 \times 1280$).
-2. **Defect Gradient:** Gradients of the negative score $-y$ are extracted and pooled spatially into neuron weights $\alpha_k$.
-3. **Activation Mask:** $L_{\text{defect}} = \text{ReLU}\left(-\sum_k \alpha_k A^k\right)$, isolating the specific stroke anomalies that penalized the prediction.
-4. **Vector Polygon Approximation:** The activation mask is upsampled, smoothed, thresholded, and simplified via `cv2.approxPolyDP` into canvas-space polygon coordinates (`saliency_polygons`).
-5. **Zero Raster Overhead:** Delivering vector polygon points in the diagnostic overlay JSON avoids heavy image uploads/downloads, providing instant, responsive SVG rendering at 200% zoom.
+2. **Defect Gradient:** Gradients of the negative score `loss = -score` are extracted and spatially pooled into neuron weights $\alpha_k = \text{GAP}(\partial(-y)/\partial A^k)$.
+3. **Activation Mask:** $L_{\text{defect}} = \text{ReLU}\left(\sum_k \alpha_k A^k\right)$, isolating the stroke regions driving the score downward.
+4. **Vector Polygon Approximation:** Upsampled, smoothed, thresholded, and simplified via `cv2.approxPolyDP` into canvas-space `saliency_polygons`.
 
 ---
 
@@ -134,108 +142,73 @@ What *does* differ is the `ScoreProvider`'s internal logic per criterion: for th
 
 ## 8. Deployed Inference
 
-Per ARCHITECTURE, the exported artifact is downloaded from Supabase Storage and kept resident in memory on the Railway container via a FastAPI lifespan event (loaded once at startup, not per-request).
-
-**Performance budget:** under **3 seconds total** CNN inference per submission (5–10 word crops through the frozen backbone + Stage 2 head on CPU). Combined with CV_PIPELINE.md's <5s CV-portion budget, that's **~8s total worst-case** — comfortably inside typical platform timeout windows (30–60s) and consistent with DESIGN.md's synchronous "Analyzing..." loading state. Like CV_PIPELINE.md's tunable constants, this is a target to validate against real hardware once the model is actually running on Railway, not a benchmarked number yet.
+Exported `.keras` artifacts are downloaded from private Supabase Storage (`MODEL_STORAGE_BUCKET`) at FastAPI startup, cached atomically on disk via `backend/app/ml/cache.py` (`backend/.cache/models/`), and kept resident in memory for the single Uvicorn worker.
 
 **Failure handling & Stub mode:**
-- **Stub fallback (pre-calibration):** When `MODEL_ARTIFACT_PATH` is empty or unset, the backend activates stub mode (`app.ml.model._stub_mode = True`), returning deterministic plausible scores per word crop without requiring a trained `.keras` file.
-- **Configured artifact load failure:** Once `MODEL_ARTIFACT_PATH` is configured in production, a failed download or load crashes container startup loudly (AGENTS.md §6 Rule #13) rather than degrading silently.
-- **Bad/edge-case word crop:** No separate confidence-estimation system needed (post-segmentation gate in CV_PIPELINE.md §5.3 filters non-words). Scores are clamped to [0, 100].
+- **Stub fallback:** When `ENVIRONMENT=test` or `MODEL_ARTIFACT_PATH` is empty/unset, `app.ml.model` activates deterministic stub mode across environments.
+- **Configured artifact load failure:** When `MODEL_ARTIFACT_PATH` is configured, a failed download or load crashes startup loudly (`AGENTS.md` §6 Rule 13).
+- **Runtime inference guards:** `_run_real_inference` raises `ModelInferenceError` on non-finite (`NaN`/`Inf`) predictions and clamps valid outputs to `[0, 100]`; `CalibratedScoreProvider` falls back to `65.0` if letter formation is unavailable.
 
 ---
 
----
+## 9. HTR Model — Transcription & CTC Letter Zoning
 
-## 9. HTR Model — Target Text Verification
-
-A second, separate model artifact alongside the scoring CNN — a lightweight CTC-based Handwritten Text Recognition (HTR) model used to verify that uploaded handwriting matches the activity's target prompt. Full design rationale in **ADR 0003**.
+A second model artifact alongside the scoring CNN (`simplehtr_iam.keras`, trained via `training/train_htr.ipynb`) provides word transcription, casing annotations, optional Pass C reconciliation tie-breaking, and **CTC Viterbi forced-alignment letter zoning** (`ctc_forced_align`). Full rationale in **ADR 0003**.
 
 ### 9.1 Architecture
-SimpleHTR — a CTC sequence model trained on the IAM Words dataset. Input: 128×32 grayscale image (width-first, single channel). Output: character probability sequence decoded via CTC greedy best-path. Vocabulary: 79 characters (78 printable + `[UNK]`).
+SimpleHTR CTC sequence model trained on IAM Words. Input: `(128, 32, 1)` width-first grayscale tensor (recording `effective_width_ratio`). Output: character probability sequence (`predict_word_with_probs`) over 79 classes (78 printable + `[UNK]`) supporting greedy decoding and `ctc_forced_align()`.
 
 ### 9.2 Deployment
-Same pattern as the scoring CNN (§8): `.keras` artifact downloaded from Supabase Storage at container startup, kept resident in memory as a module-level singleton (`backend/app/ml/htr.py`).
-
-**Key difference from the scoring CNN:** a failed HTR model load **does not** crash the container. It falls back to stub mode (all submissions pass verification). This is intentional — target text verification is a quality gate enhancement, not core scoring functionality. The scoring CNN, by contrast, *must* crash on failed load (AGENTS.md §6 Rule #13) because it is core functionality.
+Downloaded from Supabase Storage with atomic local disk caching (`backend/app/ml/cache.py`) and loaded with `compile=False` as a module-level singleton (`backend/app/ml/htr.py`). If `HTR_MODEL_ARTIFACT_PATH` is empty or fails to load, it falls back gracefully to stub mode without crashing the container.
 
 ### 9.3 Integration Point
-Called by `cv/pipeline.py` after the post-segmentation gate (CV_PIPELINE.md §7b), before feature extraction. See CV_PIPELINE.md §7b for the full step sequence.
-
-### 9.4 Training
-Fine-tuned from a pretrained SimpleHTR checkpoint on cursive word samples. Training notebook: `training/train_htr.ipynb`. Artifact: `simplehtr_iam.keras`, uploaded to the `model-artifacts` Supabase Storage bucket alongside the scoring CNN artifact.
+`cv/pipeline.py` never imports `app.ml.htr` directly. Instead, `backend/app/api/submissions.py` passes an optional `transcribe_fn` callback into Pass C word reconciliation (`CV_PIPELINE.md` §5.2c) and invokes `predict_word_with_probs()` + `verify_target_text()` + `ctc_forced_align()` **after** `run_cv_pipeline()`. Production `submissions.py` runs HTR in **non-rejecting annotation mode** (recording `detected_text`, `transcription_similarity`, `casing_note`, and `letter_zones` without raising `TARGET_TEXT_MISMATCH`).
 
 ---
 
 ## 10. Module Structure
 
-Training code and deployed inference code are **not the same thing, deployed to the same place** — training never touches the Railway container (§7).
-
 ```
 backend/app/ml/
-├── __init__.py      # model loading orchestration at startup
-├── model.py         # loads the scoring .keras artifact once at startup
-├── inference.py      # run_letter_formation_inference(word_crops) → per-word scores + aggregate
-├── htr.py            # HTR model: load, preprocess, CTC inference, target text verification
-├── models.py         # Pydantic response models for ML outputs
+├── __init__.py       # model loading exports
+├── cache.py          # atomic local disk cache (backend/.cache/models/)
+├── model.py          # loads the scoring .keras artifact once at startup
+├── inference.py      # run_letter_formation_inference(word_crops) → scores + saliency_polygons
+├── htr.py            # SimpleHTR loader, preprocessing, CTC decode, ctc_forced_align, verify_target_text
+├── models.py         # WordFormationScore & LetterFormationResult dataclasses
 └── exceptions.py     # ModelInferenceError
 
-training/                # repo root, NOT under backend/app — never deployed
-├── stage1_finetune.ipynb   # Colab notebook, CCC fine-tuning + §5 evaluation
-├── stage2_calibrate.py     # regression head training on Phase 1 paired data
-├── export_model.py          # combines both into the single deployable artifact
-└── train_htr.ipynb          # HTR: Fine-tune SimpleHTR on IAM Words (Colab)
+training/             # repo root, NOT under backend/app — never deployed
+├── convert_ccc.py                      # CCC .chr -> .npy conversion
+├── stage1_finetune.ipynb               # Initial Stage 1 Colab notebook
+├── stage1_finetune_v2.ipynb            # Corrected Stage 1 v2 (full shuffle)
+├── stage1_bn_comparison.ipynb          # Exp 4: frozen_bn vs adaptive_bn
+├── stage1_translation_comparison.ipynb # Exp 5: translation_5pct vs no_translation (winning run)
+├── evaluate_stage1.py                  # Stage 1 test metrics & confusion matrix
+├── stage2_calibrate.py                 # Stage 2 regression head training (--baseline / --paired-data-path)
+├── export_model.py                     # Combines backbone + head into writewise-model.keras
+├── upload_model.py                     # Uploads .keras artifacts to Supabase Storage + local cache
+├── train_htr.ipynb                     # SimpleHTR training on IAM Words
+└── tests/                              # 3 notebook regression suites (25 tests)
 ```
-
-`inference.py` exposes a plain function (not a class), same convention as CV_PIPELINE.md's stages — takes the word crops CV_PIPELINE.md's pipeline already produced, returns data in the shape §12 defines. A specific exception type, `ModelInferenceError`, is raised on failure and caught at the same API layer into the existing standardized error envelope — no new error-handling pattern introduced here.
 
 ---
 
 ## 11. Testing Strategy
 
-See **TESTING.md §4.2** — the single source of truth for Stage 2's shape/plumbing test approach and how it fits into the full CI suite, including how CI mocks CNN inference entirely (TESTING.md §3.2) so tests don't block on a trained model existing. Stage 1's real evaluation (CCC held-out test set, §5 above) stays offline and unchanged. (Superseded here; this section previously held the CI-testing content directly.)
+See **`TESTING.md` §4.2** — Stage 2 plumbing tests and `ENVIRONMENT=test` stubbing (`backend/tests/ml/`), plus `training/tests/` for notebook regression checks.
 
 ---
 
-## 12. Output Schema (extends CV_PIPELINE.md §8)
+## 12. Output Schema (extends `CV_PIPELINE.md` §8)
 
-Adds to the existing `Measurement` JSON — same structure, new fields:
-
-```json
-{
-  "lines": [
-    {
-      "line_index": 0,
-      "words": [
-        {
-          "word_index": 0,
-          "bbox": [x, y, w, h],
-          "slant_deg": 7.2,
-          "baseline_deviation_ratio": 0.04,
-          "size_ratio": 0.91,
-          "letter_formation_score": 71.4
-        }
-      ]
-    }
-  ],
-  "aggregate": {
-    "slant": { "mean": 6.8, "std": 1.4 },
-    "word_spacing": { "mean": 1.93, "std": 0.15 },
-    "letter_spacing": { "mean": 0.33, "std": 0.06 },
-    "baseline_deviation": { "mean": 0.05, "std": 0.02 },
-    "size_consistency": { "mean": 0.89, "std": 0.08 },
-    "letter_formation": { "mean": 74.2, "std": 9.6 }
-  }
-}
-```
-
-`letter_formation_score` and `letter_formation.mean/std` are the only new fields — everything else is exactly CV_PIPELINE.md §8's schema, unchanged.
+`ml/inference.py` adds per-word `letter_formation_score` and `saliency_polygons` plus `aggregate.letter_formation: { mean, std }` onto `measurement.raw_output` (alongside HTR's `detected_text`, `transcription_similarity`, `casing_mismatches`, `transcription`, `alignment_status`, `casing_note`, and `letter_zones` — see `CV_PIPELINE.md` §8).
 
 ---
 
 ## 13. Known Risks & Open Items
 
-- **Weak-labeling limitation (§6.2)** — per-word letter-formation scores are an unverified interpolation from a submission-level teacher score, not individually verified ground truth. State this plainly wherever per-word scores reach a teacher or parent.
-- **MobileNetV2 vs. EfficientNet-B0 (§3)** — a close call decided in favor of team familiarity and documentation availability over a possible small accuracy edge. Worth revisiting only if Stage 1's held-out evaluation (§5) comes in well under the 90% target PRD §11 sets.
-- **Performance budget (§8)** — the <3s / ~8s total figures are targets, not benchmarks. Validate against real Railway hardware once the exported model is actually deployed; TFLite conversion (§7) is the fallback if these prove too optimistic.
-- **Stage 2 has no automated accuracy gate (§10)** — by design, since none is possible without real teacher-scored data. This makes the offline Spearman's Rho step from PRD §5 not just a nice-to-have validation, but the *only* signal that Stage 2 actually works. Don't let it slip on the timeline.
+- **Weak-labeling limitation (§6.2):** Per-word letter-formation scores inherit submission-level teacher labels during Stage 2 training; submission-level averages are the calibrated quantity.
+- **Stage 1 accuracy vs. PRD benchmark (§5):** MobileNetV2 achieved `79.96%` untouched 52-class CCC test accuracy (`86.11%` clean val acc), below the aspirational `90%` PRD target; documented transparently in defense results (`section-4.md`).
+- **Stage 2 crop-level split & resize parity (§6.3):** Future retraining runs should adopt student-grouped splits and align `stage2_calibrate.py` resizing to `cv2.INTER_AREA` to match `backend/app/ml/inference.py`.
+- **Stage 2 accuracy gate (§11):** Offline Spearman's Rho validation against pilot teacher ratings is complete (`CALIBRATION_SCORING_GUIDE.md` §7); future model updates should repeat offline correlation verification before promoting a new `.keras` artifact.

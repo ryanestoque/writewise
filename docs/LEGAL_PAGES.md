@@ -1,8 +1,8 @@
 # Public legal pages
 
-Implemented November 15, 2026. `/privacy` and `/terms` are public reading pages, reachable without signing in. The landing footer links to both; signup opens each in a clearly labeled new tab so the form stays available. These additions do not collect consent or change registration behavior. Contact: `info@writewise.tech`.
+Implemented November 15, 2026. `/privacy` and `/terms` are public reading pages, reachable without signing in. Links appear in the landing footer, landing privacy strip, `/signup` (opening in clearly labeled new tabs alongside `"By signing up, you agree to our Privacy Policy and Terms of Service."`), `PortalFooter` (shared across Teacher & Parent layouts), the Teacher sidebar account menu (`teacher-sidebar.tsx`), and `AssistiveNotice` (`"How assessments work"` → `/terms#assessment`). No separate consent checkbox or backend consent table was added. Contact: `info@writewise.tech`.
 
-The pages extend [DESIGN.md](../DESIGN.md) and [PRODUCT.md](../PRODUCT.md). They preserve the incumbent teal identity, shared logo, and Poppins heading / Inter body pairing. Root design tokens and `.impeccable/design.json` remain unchanged. Page direction is **Read**: legible prose, restrained hierarchy, and direct navigation.
+The pages extend [DESIGN.md](../DESIGN.md) and [PRODUCT.md](../PRODUCT.md). They preserve the incumbent teal identity, shared logo, and Poppins heading / Inter body pairing. Page direction is **Read**: legible prose, restrained hierarchy, and direct navigation.
 
 The landing page retains its three-column privacy and safety strip with shortened descriptions of paper-only student participation, photo metadata removal, and authorized access. A minimum-44px, underlined “Read our Privacy Policy” link below the strip leads to `/privacy`.
 
@@ -11,7 +11,7 @@ The landing page retains its three-column privacy and safety strip with shortene
 - `frontend/app/privacy/page.tsx` and `frontend/app/terms/page.tsx` own page metadata and section content.
 - `frontend/components/legal/legal-page.tsx` provides the shared server-rendered structure: header, keyboard skip link, main/article landmarks, labeled contents navigation, semantic sections, contact, update date, and legal footer with current-page state.
 - `frontend/components/legal/legal-page.module.css` uses existing semantic color variables. The reading column is capped at `70ch`, with `1rem` body text and `1.8` line height. Desktop contents use a sticky 220px column; below 768px they become a two-column inline list. Contents and footer navigation have minimum 44px targets. Print styles hide surrounding navigation; print output was not separately verified.
-- Small additions to `frontend/app/page.tsx`, `frontend/app/landing.module.css`, and `frontend/app/signup/page.tsx` expose the links. `frontend/middleware.ts` adds both paths to public routes. The legal pages add no client component or interactive dependency.
+- Links live in `frontend/app/page.tsx`, `frontend/app/landing.module.css`, `frontend/app/signup/page.tsx`, `frontend/components/shared/portal-footer.tsx`, `frontend/components/teacher-sidebar.tsx`, and `frontend/components/shared/assistive-notice.tsx`. `frontend/middleware.ts` registers both paths as public routes. The legal pages add no client component or interactive dependency.
 
 The existing palette is reused through `--background` (`#f7f8f7`), `--foreground` (`#1e2422`), `--muted-foreground` (`#5b6663`), `--primary` (`#1b6b63`), `--secondary` (`#e4f1ef`), `--secondary-foreground` (`#145049`), and `--border` (`#e3e6e4`). The summary uses the established 12px panel radius. Larger reading text and 44px navigation targets are local adaptations, not changes to global tokens.
 
@@ -28,6 +28,8 @@ Keep the privacy copy aligned with those security sections when operations chang
 - EXIF removal does not remove identifiers visible in a photo. The academic project description does not claim institutional operation, endorsement, or certification.
 
 This implementation note records product behavior and source alignment; it does not certify legal compliance or deployment.
+
+> **Post-Defense Copy Alignment Note (December 2026):** Now that the final defense is complete and calibrated scoring is live, review the live prose in `frontend/app/privacy/page.tsx` and `frontend/app/terms/page.tsx` if retiring pre-defense phrasing (*"being developed and evaluated as a capstone project"*, *"while scoring is being calibrated"*).
 
 ## Validation recorded for this addition
 

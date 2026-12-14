@@ -4,8 +4,8 @@
 
 - **Document type:** Internal engineering operational reference (companion to PRD.md, ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
 - **Team:** Ryan Christopher B. Estoque, John Lawrence V. Monleon, James David B. Asoy, Saara Eliana G. Ibag
-- **Status:** Draft v1
-- **Scope:** the concrete, operational half of "what runs this system" — exact version pins, package managers, linting/formatting tools, dependency management, environment-variable conventions, and a literal getting-started setup. This document answers **"what exact command do I run."** For **"why is it structured this way,"** see ARCHITECTURE.md — repo layout, CI/CD philosophy, data-access patterns, and testing strategy are not repeated here.
+- **Status:** Production (Post-Defense, December 2026)
+- **Scope:** the concrete, operational half of "what runs this system" — exact version pins, package managers, linting/formatting tools, dependency management, environment-variable conventions, and a literal getting-started setup. This document answers **"what exact command do I run."** For **"why is it structured this way,"** see `ARCHITECTURE.md` — repo layout, CI/CD philosophy, data-access patterns, and testing strategy are not repeated here.
 
 ---
 
@@ -15,25 +15,27 @@
 |---|---|---|
 | Node.js | — | **24 (Active LTS)** |
 | Frontend package manager | — | **npm** |
-| Python | — | **3.13** |
+| Python | — | **3.13** (`.python-version`) |
 | Backend dependency manager | — | **uv** (also manages the Python interpreter itself — no pyenv) |
-| Frontend framework | Next.js | **16** |
-| UI library | React | **19** |
+| Frontend framework | Next.js | **16** (`16.2.12`) |
+| UI library | React | **19** (`19.2.4`) |
 | CSS framework | Tailwind CSS | **v4** |
-| Component library | shadcn/ui | latest (Tailwind v4 / React 19 compatible) |
-| Backend framework | FastAPI | latest 0.136.x |
-| Validation | Pydantic | **v2** (+ `pydantic-settings` for typed env config) |
-| Computer Vision | OpenCV | `opencv-python-headless` |
-| Machine Learning | TensorFlow/Keras | latest stable compatible with Python 3.13 |
-| Database/Auth/Storage | Supabase | — |
+| Component library | shadcn/ui (`base-luma`) | `shadcn@^4.16.1` + `@base-ui/react@^1.6.0` |
+| Backend framework | FastAPI | **`0.141.1`** (`>=0.141.1`) |
+| Validation | Pydantic | **v2** (`2.13.4`) + `pydantic-settings` (`2.15.0`) |
+| Computer Vision | OpenCV | `opencv-python-headless` (`5.0.0.93`) |
+| Machine Learning | TensorFlow/Keras | `tensorflow` (`2.21.0`) |
+| Database/Auth/Storage | Supabase | Postgres 17 (CLI `2.115.0` in CI) |
+| Auth abuse protection | Cloudflare Turnstile | `@marsidev/react-turnstile` (`^1.6.3`) |
+| Optional transactional email | Resend | via `httpx` + `ops/email-dispatch` (Node 24) |
 | Frontend lint/format | ESLint (flat config) + Prettier | — |
-| Backend lint/format | ruff | — |
-| Frontend type-safety (API) | `openapi-typescript` (generated from FastAPI's OpenAPI schema) | — |
+| Backend lint/format | ruff | `0.16.2` |
+| Frontend type-safety (API) | `openapi-typescript` (invoked via `npx`) | `7.13.0` in CI |
 | Frontend type-safety (DB) | `supabase gen types typescript` | — |
 | IDE | Antigravity (VS Code-based) | — |
-| Deployment | Vercel (frontend) / Railway (backend) | — |
+| Deployment | Vercel (frontend) / Railway (backend + optional email timer) | — |
 
-**Why these pins matter:** TensorFlow does not yet officially support Python 3.14, and Next.js 15 exits Maintenance LTS in October 2026 — right around the technical defense. Every version above was chosen to still be actively supported through defense season, not just "whatever's newest today."
+**Why these pins matter:** TensorFlow 2.21 supports Python 3.13 (not yet 3.14), and Next.js 16 + Node 24 keep the production stack on active LTS support lines.
 
 ---
 
@@ -42,7 +44,7 @@
 ### 2.1 Core
 
 - **Next.js 16**, App Router, **React 19**. Next.js 16 requires React 19 — these are not independent choices.
-- Ships the stable **React Compiler** (auto-memoization) — one less manual performance concern for the team.
+- `frontend/next.config.ts` enables `experimental: { viewTransition: true }`, remote image patterns (`**.supabase.co`, `127.0.0.1`, `localhost`), and `/api/:path*` rewrites to the FastAPI backend. (React Compiler is **not** enabled.)
 - **Note:** Next.js 16 **removed `next lint` entirely**. Linting is no longer bundled or run automatically during `next build` — see §4.1.
 
 ### 2.2 Package Manager — npm
@@ -57,24 +59,7 @@ npm run dev
 
 ### 2.3 Node.js Version — 24 (LTS)
 
-Pinned via a committed `.nvmrc`:
-
-```
-# frontend/.nvmrc
-24
-```
-
-And mirrored in `package.json` so npm itself warns on a mismatch:
-
-```json
-{
-  "engines": {
-    "node": ">=24.0.0"
-  }
-}
-```
-
-Anyone using `nvm`, `fnm`, or Antigravity's own Node management picks this up automatically with `nvm use`.
+Standardized on **Node.js 24 (Active LTS)** across local dev, `.github/workflows/ci.yml`, Vercel, and `ops/email-dispatch` (no `.nvmrc` or `package.json#engines` pin is currently committed). Verify with `node -v`.
 
 ### 2.4 TypeScript — strict mode
 
@@ -93,12 +78,17 @@ npx shadcn@latest init
 
 | Package | Purpose |
 |---|---|
-| `@tanstack/react-query` | Unified data-fetching layer for both direct Supabase reads and FastAPI calls (ARCHITECTURE §11) |
-| `@supabase/supabase-js` | Direct RLS-gated reads, Auth |
+| `@base-ui/react`, `shadcn`, `@shadcn/react` | Base UI (`base-luma`) accessible component primitives, including app-wide Base UI Toast (`components/ui/toast.tsx`; `sonner` is not used) |
+| `@tanstack/react-query` | Unified data-fetching layer for direct Supabase reads, caller-RLS RPCs, and FastAPI calls (`ARCHITECTURE.md` §11) |
+| `@supabase/supabase-js`, `@supabase/ssr` | Direct RLS-gated reads, cookie-backed SSR/middleware Auth |
+| `@marsidev/react-turnstile` | Cloudflare Turnstile bot protection on `/login`, `/signup`, and `/reset-password` |
+| `react-hook-form`, `@hookform/resolvers`, `zod` | Schema-validated forms across portals and auth |
 | `recharts` | Trend charts, dashboard visualizations |
-| `framer-motion` | Scoped motion (loading sequence, overlay drill-in, band badge reveal — DESIGN.md) |
+| `date-fns` | Date formatting and deadline helpers |
 | `lucide-react` | Icon set (matches shadcn/ui default pairing) |
-| `openapi-typescript` (dev dependency) | Generates TS types from FastAPI's OpenAPI schema — see §5.1 |
+| `tw-animate-css` | CSS keyframe utilities (`framer-motion` is **not** installed or used) |
+
+*(Note: `openapi-typescript` is not installed in `devDependencies`; it is invoked ad hoc via `npx --yes openapi-typescript@7.13.0` as in CI.)*
 
 ---
 
@@ -106,9 +96,9 @@ npx shadcn@latest init
 
 ### 3.1 Core
 
-- **Python 3.13** — the newest version TensorFlow (2.21, current stable) officially supports. Python 3.14 is not yet TensorFlow-compatible; do not upgrade past 3.13 until TensorFlow ships official 3.14 wheels.
-- **FastAPI** (latest 0.136.x) on **Pydantic v2**. Pydantic v1 support was dropped upstream — this isn't a style choice.
-- **`pydantic-settings`** for typed environment-variable configuration (avoids raw, untyped `os.environ.get()` calls scattered through the codebase).
+- **Python 3.13** — the newest version TensorFlow (2.21) officially supports. Python 3.14 is not yet TensorFlow-compatible; do not upgrade past 3.13 until TensorFlow ships official 3.14 wheels.
+- **FastAPI** (`0.141.1`, `>=0.141.1`) on **Pydantic v2** (`2.13.4`).
+- **`pydantic-settings`** (`2.15.0`) for typed environment-variable configuration.
 
 ### 3.2 Dependency & Python Version Manager — uv
 
@@ -138,22 +128,22 @@ Install the latest TensorFlow release compatible with Python 3.13 (check `pip in
 ### 3.5 Backend Server Process — single Uvicorn worker
 
 ```bash
-# production (Railway start command)
-uvicorn app.main:app --host 0.0.0.0 --port $PORT
+# production (Railway start command — nixpacks.toml / Procfile)
+uv run uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
 
-**No Gunicorn, no multi-worker setup.** ML_PIPELINE.md keeps the fine-tuned CNN model resident in memory per process (loaded once at container startup). Multiple workers would mean multiple full copies of that model loaded into RAM simultaneously — real memory cost for negligible benefit at this pilot's scale (small cohort, size TBD, synchronous one-submission-at-a-time processing). Revisit only if Railway's structured logs (ARCHITECTURE §15) show single-worker is an actual concurrency bottleneck — not preemptively.
+**No Gunicorn, no multi-worker setup.** `ML_PIPELINE.md` keeps the fine-tuned CNN and HTR models resident in memory per process (loaded once at container startup). Multiple workers would duplicate those models in RAM.
 
 ### 3.6 Key Backend Dependencies
 
 | Package | Purpose |
 |---|---|
-| `fastapi`, `pydantic`, `pydantic-settings` | Core framework + config |
-| `uvicorn` | ASGI server |
-| `opencv-python-headless` | CV pipeline |
-| `tensorflow` | CNN inference (Stage 1 + Stage 2 models, ML_PIPELINE.md) |
-| `asyncpg` or `sqlalchemy` (Core only, no ORM-owned migrations) | Direct Postgres queries against Supabase (ARCHITECTURE §6) |
-| `supabase` (Python client) | Storage access (submission images, model artifact download) |
+| `fastapi`, `pydantic`, `pydantic-settings`, `python-multipart` | Core framework, typed config, multipart image uploads |
+| `uvicorn` | Single-worker ASGI server |
+| `opencv-python-headless`, `pillow` | CV pipeline, magic-byte/pixel-cap upload hardening, unconditional EXIF stripping |
+| `tensorflow` | MobileNetV2 CNN & SimpleHTR inference (`ML_PIPELINE.md`) |
+| `supabase`, `httpx` | Supabase Storage, Auth JWT verification, PostgREST & caller-JWT RPC calls, Resend HTTP API |
+| `asyncpg`, `sqlalchemy`, `pyjwt` | Declared in `pyproject.toml`; `asyncpg` is used in `backend/tests/` for direct Postgres assertions (runtime `backend/app/` uses `supabase` + `httpx`) |
 
 ---
 
@@ -188,68 +178,41 @@ Config lives in `pyproject.toml` under `[tool.ruff]`.
 
 ### 4.4 Dependency Updates — manual only
 
-No Dependabot/Renovate. Automated dependency-bump PRs are useful for long-lived production apps, but on a ~9-10 week runway, an unattended "bump React 19.x → 19.y" merge is exactly the kind of thing that could introduce a regression days before the October defense for very little benefit at this project's lifespan. Bump specific dependencies deliberately, when there's a reason to.
+No Dependabot/Renovate. Dependency bumps are manual and deliberate so regressions are caught intentionally with full CI verification.
 
 ---
 
 ## 5. Type Safety Across the Stack
 
-Two independent generation pipelines keep the frontend from ever hand-maintaining types that could drift from reality:
+Two independent generation pipelines keep the frontend from ever hand-maintaining types that could drift from reality, and **both are enforced in CI** (`.github/workflows/ci.yml` compares freshly generated types against committed files via `git diff --exit-code`):
 
 ### 5.1 Frontend ↔ FastAPI — `openapi-typescript`
 
 FastAPI auto-generates an OpenAPI schema at `/openapi.json`. `openapi-typescript` turns that into TypeScript types:
 
 ```bash
-npx openapi-typescript http://localhost:8000/openapi.json -o frontend/src/types/api.ts
+npx --yes openapi-typescript@7.13.0 http://localhost:8000/openapi.json -o frontend/types/api.ts
 ```
 
-No hand-maintained parallel type files. Regenerate after any backend request/response shape change and commit the updated types file alongside that backend PR.
+No hand-maintained parallel type files. Regenerate after any backend request/response shape change and commit `frontend/types/api.ts` alongside that backend PR.
 
 ### 5.2 Frontend ↔ Supabase — `supabase gen types`
 
-Per DATABASE.md/ARCHITECTURE §6, Postgres enums and table shapes flow straight to TypeScript via the Supabase CLI:
+Per `DATABASE.md` / `ARCHITECTURE.md` §6, Postgres enums, views, RPCs, and table shapes flow straight to TypeScript via the Supabase CLI:
 
 ```bash
-supabase gen types typescript --project-id <dev-project-id> > frontend/src/types/database.ts
+supabase gen types typescript --project-id <dev-project-id> > frontend/types/database.ts
 ```
 
-**Workflow:** manual — whoever writes a migration runs this against the dev project and commits the regenerated types file **in the same PR** as the migration. Schema change and its generated types land together in one reviewable diff. (No CI-enforced freshness check — that would need a Supabase access token in GitHub Secrets and an extra CI step neither justified at this team size.)
+**Workflow:** whoever writes a migration regenerates `frontend/types/database.ts` and commits it **in the same PR**. CI verifies zero drift against the ephemeral local Supabase stack.
 
 ---
 
 ## 6. Editor Setup — Antigravity (VS Code-based)
 
-The team's primary IDE is **Antigravity**, Google's agentic IDE — built on the VS Code codebase, so it's fully compatible with standard `.vscode/` workspace settings and the VS Code extension ecosystem. (This supersedes PRD §10's plain "VS Code" listing — nothing about the stack choices above changes because of it.)
+The team's primary IDE is **Antigravity** (VS Code-based), compatible with standard `.vscode/` workspace settings and extensions (recommended: `dbaeumer.vscode-eslint`, `esbenp.prettier-vscode`, `charliermarsh.ruff`, `ms-python.python`, `bradlc.vscode-tailwindcss`).
 
-A committed `.vscode/settings.json` + `.vscode/extensions.json` at the repo root:
-
-```json
-// .vscode/extensions.json
-{
-  "recommendations": [
-    "dbaeumer.vscode-eslint",
-    "esbenp.prettier-vscode",
-    "charliermarsh.ruff",
-    "ms-python.python",
-    "bradlc.vscode-tailwindcss"
-  ]
-}
-```
-
-```json
-// .vscode/settings.json
-{
-  "editor.formatOnSave": true,
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
-  "[python]": {
-    "editor.defaultFormatter": "charliermarsh.ruff"
-  },
-  "eslint.useFlatConfig": true
-}
-```
-
-This is zero-friction — just editor settings, nothing that can block a commit or fail to install (unlike §4.3's deliberately-skipped local git hooks). It's what actually makes "consistent formatting across 4 machines" true day-to-day, since CI only catches problems after the fact.
+The committed `.vscode/settings.json` configures the backend Python interpreter and analysis paths (`backend/.venv`). Individual editor formatting preferences (e.g., format-on-save with Prettier/Ruff) are left to developer profiles while CI enforces lint and type cleanliness.
 
 ---
 
@@ -274,33 +237,43 @@ FastAPI auto-generates interactive docs at **`/docs`** (Swagger UI) from the sam
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL (dev or prod) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key — safe for client exposure, RLS enforces access |
 | `NEXT_PUBLIC_API_BASE_URL` | FastAPI backend base URL (local: `http://localhost:8000`; prod: Railway URL) |
-| `NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile public site key for the `/signup` bot check. Optional locally (widget is hidden and no token is sent when unset); required in Vercel Production/Preview once Supabase CAPTCHA protection is enabled. The matching **secret key** goes only in the Supabase dashboard, never in this file. |
+| `NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile public site key for `/login`, `/signup`, and `/reset-password` bot checks. Optional locally (widget is hidden and no token is sent when unset); required in Vercel Production/Preview once Supabase CAPTCHA protection is enabled. The matching **secret key** goes only in the Supabase dashboard, never in this file. |
 
 ### 8.3 Backend (`.env`)
+
+All 16 settings declared in `backend/app/core/config.py` and `backend/.env.example`:
 
 | Variable | Purpose |
 |---|---|
 | `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Bypasses RLS for writes/business logic (ARCHITECTURE §4) — **never** exposed to the frontend |
-| `SUPABASE_DB_URL` | Direct Postgres connection string for raw SQL/asyncpg queries |
-| `MODEL_STORAGE_BUCKET` / `MODEL_ARTIFACT_PATH` | Supabase Storage location of the CNN model artifact, downloaded at container startup (ARCHITECTURE §9) |
-| `SCORING_ENGINE` | `manual` \| `calibrated` — the Phase 1→2 scoring-provider swap flag (ARCHITECTURE §10) |
-| `CORS_ALLOWED_ORIGINS` | Vercel frontend URL(s) — dev preview + prod |
-| `ENVIRONMENT` | `dev` \| `prod` \| `test` — tags structured logs (ARCHITECTURE §15). `test` is set in CI or a disposable local test process (never in the development `.env` file), and skips the real CNN model download/load in favor of TESTING.md §3.2's mocked inference function |
+| `SUPABASE_ANON_KEY` | Public anon key used with verified caller JWTs for caller-rights RLS RPCs (gradebook) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Bypasses RLS for writes/business logic (`ARCHITECTURE.md` §4) — **never** exposed to the frontend |
+| `SUPABASE_JWT_SECRET` | Supabase project JWT secret (required in `Settings`) |
+| `SUPABASE_DB_URL` | Direct Postgres connection string (used by integration tests and offline scripts) |
+| `MODEL_STORAGE_BUCKET` | Private Supabase Storage bucket for `.keras` model artifacts (default `model-artifacts`) |
+| `MODEL_ARTIFACT_PATH` | Path to the CNN `.keras` artifact (e.g., `writewise-model.keras`); empty activates stub mode |
+| `HTR_MODEL_ARTIFACT_PATH` | Path to the SimpleHTR `.keras` artifact (e.g., `simplehtr_iam.keras`); empty/failed load falls back to stub mode |
+| `SCORING_ENGINE` | `manual` \| `calibrated` — selects `ManualScoreProvider` vs `CalibratedScoreProvider` (`ARCHITECTURE.md` §10) |
+| `CORS_ALLOWED_ORIGINS` | Allowed frontend origin(s) (local + Vercel preview/prod + `writewise.tech`) |
+| `ENVIRONMENT` | `dev` \| `prod` \| `test` — `test` skips real model downloads in favor of `TESTING.md` §3.2 stub inference |
+| `EMAIL_DISPATCH_ENABLED` | `false` by default — master switch for `POST /api/internal/dispatch-emails` |
+| `EMAIL_DISPATCH_SECRET` | Shared secret verified via `X-Dispatch-Secret` from `ops/email-dispatch` |
+| `RESEND_API_KEY` | Resend API key for optional classroom email delivery |
+| `EMAIL_FROM` | Verified sender address (e.g., `WriteWise <noreply@writewise.tech>`) |
+| `APP_BASE_URL` | Canonical frontend origin used to build links inside classroom emails |
 
 ---
 
 ## 9. Local Development — Getting Started
 
-Everyday development connects directly to the hosted `writewise-dev` Supabase project (ARCHITECTURE §3) and needs no Docker. Running the backend integration suite locally requires a Docker-compatible runtime and the disposable Supabase stack described in TESTING.md §3.1.1.
+Everyday development connects directly to the hosted `writewise-dev` Supabase project (`ARCHITECTURE.md` §3) and needs no Docker. Running the backend integration suite locally requires a Docker-compatible runtime and the disposable Supabase stack described in `TESTING.md` §3.1.1.
 
 ```bash
 # 1. Clone
 git clone <repo-url> && cd writewise
 
-# 2. Frontend
+# 2. Frontend (Node 24)
 cd frontend
-nvm use                      # picks up .nvmrc (Node 24)
 npm install
 cp .env.local.example .env.local   # fill in dev-Supabase values
 npm run dev
@@ -313,8 +286,8 @@ cp .env.example .env         # fill in dev-Supabase values
 uv run uvicorn app.main:app --reload
 
 # 4. Generate types (after pulling new migrations or backend API changes)
-supabase gen types typescript --project-id <dev-project-id> > frontend/src/types/database.ts
-npx openapi-typescript http://localhost:8000/openapi.json -o frontend/src/types/api.ts
+supabase gen types typescript --project-id <dev-project-id> > frontend/types/database.ts
+npx --yes openapi-typescript@7.13.0 http://localhost:8000/openapi.json -o frontend/types/api.ts
 ```
 
 Frontend runs at `http://localhost:3000`, backend at `http://localhost:8000` (Swagger UI at `http://localhost:8000/docs`).
@@ -339,6 +312,6 @@ default switch. Setup and activation order are in DEPLOYMENT's Slice 4 section.
 
 ## 10. Open Items / Revisit List
 
-- **TensorFlow ↔ Python 3.14:** once TensorFlow ships official Python 3.14 wheels, revisit whether upgrading is worth it — no rush, 3.13 is fully supported through the pilot and defense.
-- **Uvicorn single-worker assumption (§3.5):** unvalidated against real concurrent load — the pilot's expected small scale is the basis for this call, not a benchmark. First candidate to revisit if Railway's logs ever show a real bottleneck.
-- **`openapi-typescript` regeneration is manual (§5.1)**, same trust model as `supabase gen types` (§5.2) — both rely on the PR author remembering to regenerate. If this proves unreliable in practice, a CI freshness check is the fallback, at the cost of the extra infrastructure noted in §5.2.
+- **TensorFlow ↔ Python 3.14:** once TensorFlow ships official Python 3.14 wheels, revisit whether upgrading from 3.13 is worth it.
+- **Uvicorn single-worker assumption (§3.5):** appropriate for current classroom scale; revisit only if Railway logs show concurrency bottlenecks under higher upload volume.
+- **CI contract freshness (§5):** *Resolved* — both `frontend/types/api.ts` and `frontend/types/database.ts` are drift-checked in `.github/workflows/ci.yml`.

@@ -1,20 +1,13 @@
 # WriteWise — Product Requirements Document
 
-## Phase 3 Slice 5 — approved coursework behavior
-
-Activities may have optional points. Coursework uses the recorded assessment composite directly: calibrated scores keep their actual values and manual bands keep their 12.5/37.5/62.5/87.5 midpoint values. Both portals use assessment cutoffs at 25, 50 and 75. Point conversion and overall percentages remain separate from the handwriting assessment and research dataset.
-
-Teachers can override points, assign a draft zero without an upload, excuse work, review a section gradebook and export a class record. Parents see released current grades and released-only totals grouped by teacher. Overrides persist across attempts until cleared, but changes redraft the grade. Excused work removes both earned and possible points and suppresses reminders; archived work retains its academic contribution. Missing work contributes only after an explicit grade is assigned and shared. Slice 5 can proceed while Slice 4 manual QA remains pending. Implementation, verification and deployment are separately tracked in `IMPLEMENTATION_STATUS.md`.
-
 **A Computer Vision and CNN-Based Diagnostic Cursive Handwriting Assessment and Progress Monitoring System**
 
-- **Document type:** Internal engineering PRD (build guide for the dev team, companion to ARCHITECTURE.md, DESIGN.md, CV_PIPELINE.md, ML_PIPELINE.md, DATABASE.md, API_SPEC.md, TECH_STACK.md, SECURITY.md, TESTING.md, DEPLOYMENT.md)
+- **Document type:** Internal engineering PRD (companion to `ARCHITECTURE.md`, `DESIGN.md`, `CV_PIPELINE.md`, `ML_PIPELINE.md`, `DATABASE.md`, `API_SPEC.md`, `TECH_STACK.md`, `SECURITY.md`, `TESTING.md`, `DEPLOYMENT.md`, `LEGAL_PAGES.md`)
 - **Team:** Ryan Christopher B. Estoque, John Lawrence V. Monleon, James David B. Asoy, Saara Eliana G. Ibag
 - **Institution:** Holy Cross of Davao College, BSIT
-- **Target setting:** School-agnostic — any basic-education classroom in the Philippines; no partner school at present (pilot site TBD)
-- **Target technical defense:** October 2026
-- **Target Phase 1 launch:** September 2026 (or earlier)
-- **Status:** Draft v1
+- **Target setting:** School-agnostic — any basic-education classroom in the Philippines (`writewise.tech`)
+- **Milestone:** **Final technical defense completed and defended (December 2026)** — system is production-ready with continuous polish
+- **Status:** Production (Phases 1–4 implemented; see `IMPLEMENTATION_STATUS.md`)
 
 ---
 
@@ -54,72 +47,50 @@ There is no separate admin role for the pilot — the teacher setting up the cla
 
 ## 4. Scope
 
-### 4.1 In scope (full proposal scope = MVP — no feature cuts)
-- Teacher-defined handwriting activities (freeform text: letters, words, or sentences — no fixed template library)
-- Photo upload of a full worksheet per activity (not per-letter)
-- Image preprocessing: grayscale conversion, noise removal, thresholding, segmentation, deskewing
-- CNN-based letter formation analysis (fine-tuned on the CCC/C-Cube cursive character dataset)
-- OpenCV-based feature extraction: spacing, slant uniformity, baseline alignment, size consistency
-- Diagnostic engine generating criterion scores and feedback
-- Progress monitoring dashboard (role-specific views, see §7)
-- Teacher portal and Parent portal (web-based, mobile-responsive — accessed via phone browser for photo capture/upload, not a native app)
+### 4.1 In scope (shipped across Phases 1–4)
+- Self-service Teacher & Parent signup (`/signup`, `/login`, `/reset-password` with Cloudflare Turnstile) plus teacher-invited parent onboarding, public landing page (`/`), and public legal pages (`/privacy`, `/terms`)
+- Class section management (`public.section`) and roster CRUD with bulk add/move, stationery student avatars, and 10 Growth badges
+- Teacher-defined targeted cursive handwriting activities (title, instructions, target text, take-home vs. in-class mode, section/student targeting, Asia/Manila deadlines, optional points, archive/duplicate/CSV export)
+- Multi-attempt worksheet photo upload per activity with 13-code image quality gate, Return & Release workflow, attempt history, and teacher pinning
+- OpenCV preprocessing, scale normalization, deskewing, target-aware word segmentation, feature extraction (size consistency, spacing, slant uniformity, baseline alignment), SimpleHTR transcription & CTC letter zoning, and vector stroke tracing
+- MobileNetV2 CNN letter-formation analysis (Stage 1 on CCC/C-Cube; Stage 2 calibrated on pilot word crops)
+- Diagnostic engine generating criterion scores (with N/A handling for single-word spacing and unsupported slant), qualitative bands (`25/50/75`), interactive SVG overlays (`Writing marks`), expert-validated 5×4 rubric descriptors, and deterministic dynamic writing tips
+- Classroom gradebook with optional points, overrides, Assign 0, Excuse, and formula-safe CSV export; in-app notifications (plus optional email dispatch infrastructure); private per-submission comments; interactive SVG Cursive Guide with custom `Word Preview`
+- Progress monitoring dashboards across Teacher Portal and 4-tab Parent Portal (`Recent`, `Practice`, `Progress`, `Grades`)
 
 ### 4.2 Out of scope
 - Freeform compositions, essays, journals, or classroom notes (only standardized, teacher-predefined activities are assessed)
-- Handwriting instruction, coaching, or real-time feedback while writing
-- Auto-generated handwriting practice worksheets
-- Automatic remediation-exercise recommendations
-- System assumes uploaded images are clear, properly oriented, and of sufficient quality
+- Real-time handwriting capture/feedback while the student is physically writing on a tablet/stylus (pedagogical reference guides and post-upload dynamic writing tips *are* in scope)
+- Auto-generated downloadable/printable handwriting worksheet PDFs
+- Dedicated multi-school admin portal
 
 ---
 
-## 5. Build Roadmap (Phased, Parallel-Track)
+## 5. Build Roadmap & Completed Phases
 
-The scoring system cannot be "designed" up front the normal way — the rubric thresholds (how many pixels/mm/degrees of deviation equal what percentage/rubric band) don't exist yet. They have to be *derived* from real paired data: raw CV measurements vs. a teacher's manual rubric score on the same worksheet. So the build is split into two functional phases that run on a shared, parallel timeline to fit the Aug–Oct runway.
+### Phase 1 — Instrumentation & Calibration Data Collection *(Completed)*
+- Teacher portal, class sections, roster CRUD, activity creation, worksheet upload, raw CV measurement display, and manual 4-band rubric entry (`SCORING_ENGINE=manual`).
 
-### Phase 1 — Instrumentation & Calibration Data Collection (target: live by September)
-**Goal:** collect paired data (raw CV measurements ↔ teacher manual scores) to derive scoring thresholds.
+### Between Phases — Calibration & Model Training *(Completed)*
+- Collected paired pilot dataset (`N = 52` worksheets across `13` students × `4` activities, `611` word crops).
+- Completed Stage 1 MobileNetV2 fine-tuning on CCC (`34,344` train / `3,816` val / `19,133` test; `79.96%` test accuracy), Stage 2 regression calibration (`writewise-model.keras`), SimpleHTR (`simplehtr_iam.keras`), and Spearman's Rho analysis (`docs/CALIBRATION_SCORING_GUIDE.md` §7).
 
-- Teacher portal only (no parent portal needed yet)
-- Activity creation (freeform target text)
-- Worksheet photo upload
-- CV pipeline runs and displays **raw measurements only** — pixel/mm distances, angles, ratios — no rubric grade or percentage shown
-- Manual rubric-score entry field: teacher independently grades the same worksheet using the adapted rubric, entered against the same submission record
-- No CNN-based auto-scoring yet, no diagnostic feedback UI yet
+### Phase 2 — Calibrated Scoring & Full System *(Completed)*
+- Activated `CalibratedScoreProvider` (`SCORING_ENGINE=calibrated`) alongside retained `ManualScoreProvider` / `manual_score` history (manual rubric UI entry is gated off in calibrated mode, not deleted from the schema).
+- Shipped Parent Portal, progress dashboards, interactive SVG diagnostic overlay, and dynamic writing tips.
 
-### Between Phases — Calibration Analysis (offline)
-- Analyze the paired raw-measurement / teacher-score dataset
-- Derive threshold ranges per criterion (what raw-unit range maps to what percentage/rubric band)
-- Validate via Spearman's Rho correlation
-- Fine-tune and evaluate the CNN model (Accuracy, Precision, Recall, F1-Score) on the CCC/C-Cube dataset in parallel with this step
+### Phase 3 — Classroom-Style Activities *(Slices 1–3, 5, 6 Verified; Slice 4 Code Merged, Dispatch OFF)*
+- **Slice 1 (Targeting & deadlines):** Activity titles, instructions, owned section/student targeting, Asia/Manila deadlines, and parent upload closure.
+- **Slice 2 (Return & release):** Multi-attempt history, Return (reason, note, optional resubmit deadline), per-student deadline overrides, attempt pinning, draft-by-default results, and single/bulk release.
+- **Slice 3 (In-app notifications):** Header bell with 60s polling, 15-minute pg_cron deadline sweep, and deep links across 9 event types.
+- **Slice 4 (Optional classroom email):** Privacy-safe generic Resend emails for `submission_returned` and `due_soon`, owner opt-out preferences, and external Node 24 Railway timer (`ops/email-dispatch/`). Code and retirement migration merged; hosted timer activation intentionally OFF (`EMAIL_DISPATCH_ENABLED=false`) pending operational smoke.
+- **Slice 5 (Points & gradebook):** Optional activity points (`points_possible`), recorded composite conversion (`25/50/75` bands, manual `12.5/37.5/62.5/87.5` midpoints), overrides, Assign 0, Excuse, section gradebook grid, formula-safe CSV export, and parent released-only `Grades` tab.
+- **Slice 6 (Private submission comments):** Separate per-upload Teacher ↔ Parent text-only threads (`1–1,000` chars), author deletion scrubbing, per-upload teacher locking, and version-checked coalesced unread alerts.
 
-### Phase 2 — Calibrated Scoring & Full System (built in parallel with Phase 1, integrated after calibration)
-**Built concurrently while Phase 1 is live**, using placeholder/manual scores as stand-in data so the UI doesn't block on calibration finishing:
-- Parent portal (view child's progress, upload for assigned activities)
-- Progress monitoring dashboard (role-specific views)
-- Diagnostic feedback UI (visual overlay annotations + criterion breakdown)
+### Phase 4 — Student Avatars, Growth Badges & Production Polish *(Completed)*
+- 16 stationery student avatars (+ `"auto"`), 10 Growth badges with 5 avatar border tiers and `badge_earned` alerts, nullable single-word spacing & 3-core-criteria dynamic composite, `lsd_stems_shear_v5` slant uniformity, expert-validated 5×4 rubric descriptors, interactive Cursive Guide with custom `Word Preview`, strict Base UI shadcn migration, and public `/privacy` & `/terms` pages.
 
-**Once calibration is done:** swap the manual-entry step for the calibrated auto-scoring engine (a backend integration, not a UI rebuild) — the manual teacher-score field is then **removed** from the live product.
-
-### Phase 3 — Classroom activities, Slice 1
-
-Implementation authorized after the defense milestone on 2026-11-01. Slice 1 adds activity titles/instructions, owned section and individual-student targeting, optional Manila-time deadlines, and parent upload closure. Teachers retain deadline override through their upload role. Parents see both assigned modes for their selected child; in-class work is read-only. Slice 1's limited status display is superseded by the shared student-work state in Slice 2 below. Implementation/verification/deployment state belongs in IMPLEMENTATION_STATUS.md.
-
-### Phase 3 — Classroom activities, Slice 2
-
-Approved on 2026-11-02: teachers can Return a completed attempt with a reason and optional parent-visible note, set a student's deadline, pin a completed attempt, and release single/bulk graded results. Return leaves work Returned/Missing until a newer completed upload or explicit pin; it never automatically resurrects an older score. Raw measurements and independent rubrics remain available as research evidence. New results are drafts; parents receive scores and diagnostics after release. Existing results are backfilled as released, and previously released returned results remain inspectable in history. Dashboards/trends count the shared active attempt per activity; parent trends require release. Notifications, email, points/gradebook, and comments remain later slices.
-
-### Suggested Timeline (Aug–Oct)
-| Window | Focus |
-|---|---|
-| Now – early Sept | Build Phase 1 (teacher tooling + raw CV pipeline); in parallel, build Phase 2 UI (parent portal, dashboard, diagnostic feedback layout) against placeholder data |
-| September | Phase 1 live — teachers/students (cohort size TBD) generating paired calibration data; Phase 2 UI work continues in parallel |
-| Late Sept | Threshold/correlation analysis; CNN evaluation; calibrate scoring engine |
-| Late Sept – early Oct | Integrate calibrated engine into Phase 2 UI; remove manual-entry field; full system complete |
-| Early–mid Oct | Full user evaluation: teachers and parents (respondent count TBD), IT experts (ISO/IEC 25010 questionnaire) + diagnostic accuracy validation |
-| October | Technical defense |
-
-⚠️ **Risk flag:** this is a compressed runway (~9-10 weeks) for a system with a real statistical validation study embedded in it. The parallel-track approach exists specifically to protect the October defense date — if Phase 1 data collection slips past mid-September, the calibration → integration → evaluation chain has very little slack left. Track this weekly.
+*Live verification records and remaining optional ops items are tracked in `IMPLEMENTATION_STATUS.md`.*
 
 ---
 
@@ -146,49 +117,41 @@ Approved on 2026-11-02: teachers can Return a completed attempt with a reason an
 ## 7. Functional Requirements by Module
 
 ### 7.1 Teacher Portal
-- Class roster management (add/edit students: real name + section; remove a student from own roster — e.g. a mid-pilot transfer — without deleting their historical submission/measurement records)
-- Activity creation (freeform target text entry)
-- Submission upload (single photo per activity per student)
-- Submission & attempt management (delete erroneous, illegible, or duplicate submission attempts for enrolled students, cascading to raw measurements and manual scores while cleaning up uploaded worksheet storage)
-- **Phase 1:** raw CV measurement display + manual rubric score entry
-- **Phase 2:** calibrated score, qualitative band, diagnostic feedback (overlay + text)
-- Class-wide dashboard: roster table sortable by weakest criterion, class-average trend
-- Per-student drill-down: individual score trend per criterion
+- Class sections (`public.section` CRUD) and roster management (add/edit/bulk-add/batch-move students, parent invites & resend, stationery avatars, Growth badge inspection, unenroll without deleting historical records)
+- Targeted activity management (title, instructions, target text, take-home vs. in-class mode, section/student targeting, Asia/Manila deadlines, optional points, archive/unarchive, duplicate, CSV export, delete guard)
+- Multi-attempt submission upload, Return (reason/note/resubmit deadline), single/bulk Release, attempt history & pinning, and single/batch hard deletion
+- Calibrated assessment breakdown, interactive `Writing marks` SVG overlay, raw CV metrics inspection, and retained manual rubric fallback when `SCORING_ENGINE=manual`
+- Section Gradebook (`/gradebook`) with overrides, Assign 0, Excuse, and formula-safe CSV export; in-app notifications; per-submission private comments; email preferences
+- Class-wide dashboard (sortable by weakest criterion, class-average trend) and per-student drill-down drawer with dynamic writing tips
+- Reference tools: `CursiveGuideDialog` (SVG Alphabet + custom `Word Preview`) and `RubricReferenceDialog` (with expert-validated 5×4 analytic descriptors)
 
-### 7.2 Parent Portal (Phase 2)
-- View own child's record only
-- Per-criterion trend chart + composite trend
-- Latest diagnostic feedback view
-- Upload submission for a teacher-assigned activity
-- Manage take-home submissions (delete un-graded uploads so the child can retake the activity prior to teacher evaluation)
+### 7.2 Parent Portal
+- Own linked child(ren) only, with multi-child switcher (centered dropdown on desktop, bottom drawer on phones)
+- 4-tab `/progress` workspace (`Recent`, `Practice`, `Progress`, `Grades`) with always-visible numeric scores alongside band badges and urgent practice banner
+- Growth badge collection (`BadgeSection`), stationery avatar picker (`Change avatar`), per-criterion & composite trend charts, and past worksheet archive
+- Take-home submission upload, retry/delete for ungraded uploads, private submission comments, in-app notifications, and `/parent-settings`
 
-### 7.3 Computer Vision & CV/CNN Module
-- Image preprocessing: grayscale conversion, noise removal, thresholding, deskewing
-- Segmentation: isolate individual letters/words from the full worksheet image
-- CNN letter-formation analysis (fine-tuned on the CCC/C-Cube cursive character dataset, using CCC's own predefined train/val/test split — see ML_PIPELINE.md §2.1 for the exact numbers)
-- OpenCV feature extraction: slant angle, spacing distance, baseline deviation, size consistency ratio
-- Phase 1 output: raw measurement values only
-- Phase 2 output: calibrated numeric score (0–100) per criterion + composite score
+### 7.3 Computer Vision, HTR & CNN Module
+- Upload hardening (magic bytes, pixel-dimension cap, unconditional EXIF strip) and 13-code image quality gate (resolution, brightness, contrast, blur, 3-line guidelines, off-guideline, word-count reconciliation, cursive connectivity)
+- Preprocessing, background illumination normalization, scale normalization, deskewing, and target-aware word segmentation
+- OpenCV feature extraction: **size consistency**, **spacing** (nullable on single-word), **slant uniformity** (`lsd_stems_shear_v5`, nullable when unsupported), **baseline alignment** (ligature-preserving), and vector stroke tracing
+- SimpleHTR (`simplehtr_iam.keras`) non-rejecting transcription, casing notes, optional Pass C tie-breaking, and CTC forced-alignment letter zoning
+- MobileNetV2 CNN Stage 2 letter-formation regression (`writewise-model.keras`) + `ScoreProvider` (`CalibratedScoreProvider` active, with C1 hyperbolic tail floor `5.0` and dynamic 3/4/5-criterion composite)
 
-### 7.4 Diagnostic Engine (Phase 2)
-- Converts calibrated numeric scores into qualitative bands (e.g., Needs Improvement / Developing / Satisfactory / Excellent)
-- Generates visual overlay annotations on the submitted image (e.g., baseline drift line, spacing/size highlight boxes)
-- Generates a criterion-by-criterion text explanation (score, band, one-line diagnostic note)
+### 7.4 Diagnostic Engine
+- Converts numeric scores into four qualitative bands (`Needs Improvement` `< 25`, `Developing` `25–49`, `Satisfactory` `50–74`, `Excellent` `75–100`), with N/A support for single-word spacing / unsupported slant
+- Generates interactive SVG visual overlay annotations (`Writing marks`) using vector stroke tracing and CTC letter zones
+- Generates criterion-by-criterion text notes and deterministic audience-adapted dynamic writing tips (`Writing tip:` / `Keep it up:`)
 
-### 7.5 Progress Monitoring Dashboard (Phase 2)
-- Teacher view: per-student trend + class-wide roster sortable by weakest criterion + class-average trend
-- Parent view: own child's per-criterion trend + composite trend
+### 7.5 Progress Monitoring Dashboard
+- Teacher view: per-student trend + class-wide roster sortable by weakest criterion + class-average trend + Growth badges
+- Parent view: own child's per-criterion trend + composite trend + Growth badges + released coursework grades
 
 ---
 
-## 8. Data Model (key entities)
+## 8. Data Model (key entities — 18 public tables, see `DATABASE.md`)
 
-- **User** — teacher or parent account, role, linked auth (Supabase Auth)
-- **Student** — name, section, linked teacher(s) and linked parent account
-- **Activity** — target text, creator (teacher), created date
-- **Submission** — activity reference, student reference, uploaded image, timestamp, uploader (teacher or parent)
-- **Measurement** — per-submission raw CV values per criterion (Phase 1) / calibrated scores per criterion (Phase 2)
-- **ManualScore** (Phase 1 only, removed after calibration) — teacher's independent rubric rating per criterion, per submission
+`teacher`, `parent`, `section`, `student` (with `avatar_id`), `teacher_student`, `student_parent`, `activity`, `activity_assignment`, `submission`, `measurement`, `manual_score` (retained history), `student_work`, `student_work_grade`, `notification`, `email_outbox`, `submission_comment_thread`, `private_comment`, and `student_badge` (plus views `active_submission` & `activity_work_state`).
 
 ---
 
@@ -205,53 +168,33 @@ Approved on 2026-11-02: teachers can Return a completed attempt with a reason an
 
 | Layer | Choice |
 |---|---|
-| Frontend | Next.js, React, TypeScript |
-| UI | Tailwind CSS, shadcn/ui |
-| Backend | Python, FastAPI |
-| Computer Vision | OpenCV |
-| Machine Learning | TensorFlow/Keras (transfer learning on pretrained CNN) |
-| Database | Supabase (PostgreSQL) |
-| File Storage | Supabase Storage |
-| Auth | Supabase Authentication |
+| Frontend | Next.js 16, React 19, TypeScript, TanStack React Query |
+| UI | Tailwind CSS v4, shadcn/ui (`base-luma` / `@base-ui/react`, Base UI Toast) |
+| Backend | Python 3.13, FastAPI (`0.141+`), Pydantic v2 |
+| Computer Vision | OpenCV (`opencv-python-headless`), Pillow |
+| Machine Learning | TensorFlow/Keras (MobileNetV2 CNN + SimpleHTR) |
+| Database / Storage / Auth | Supabase (PostgreSQL 17 + RLS + pg_cron, Storage, Auth) + Cloudflare Turnstile |
+| Optional Email | Resend + `ops/email-dispatch` (Node 24 Railway timer, off by default) |
 | Data Visualization | Recharts |
-| Dev Tools | VS Code, Git, GitHub, Postman |
-| Deployment | Vercel (frontend), Railway (backend) |
+| API & Dev Tools | Antigravity / VS Code, Git, GitHub Actions CI, FastAPI Swagger UI (`/docs`) |
+| Deployment | Vercel (`writewise.tech`), Railway (backend + optional email timer) |
 
 ---
 
-## 11. Success Metrics (proposed — literature-grounded, pending adviser sign-off)
+## 11. Research Benchmarks & Defense Outcomes *(Completed December 2026)*
 
-The program has not issued specific required thresholds, so the following are proposed targets based on standard practice and related literature (e.g., comparable rubric-based studies landing in the 86–87% "satisfactory" range):
+Original capstone benchmark targets vs. verified outcomes (full details in `docs/ML_PIPELINE.md` §5, `docs/CALIBRATION_SCORING_GUIDE.md` §7, and `docs/research/results-and-discussion-flow/`):
 
-- **CNN letter-formation model:** ≥ 90% accuracy on the held-out test split
-- **Diagnostic correlation:** Spearman's Rho ≥ 0.70 between system scores and teacher scores, per criterion ("strong" correlation)
-- **ISO/IEC 25010 evaluation:** mean rating ≥ 4.0 / 5.0 ("Very Satisfactory") across all five quality characteristics
-
----
-
-## 12. Risks & Assumptions
-
-- **Timeline risk:** ~9-10 weeks from Phase 1 launch to defense is tight for a system with an embedded validation study; parallel-track development is the mitigation, but slippage in Phase 1 data collection directly threatens the October defense date.
-- **Calibration risk:** if the correlation between raw CV measurements and teacher scores comes out weak, the rubric-to-threshold mapping may need rework, which would cascade into Phase 2 timing.
-- **Image quality assumption:** the system assumes clear, well-oriented photos; poor lighting, skew, or low resolution will degrade both segmentation and CNN accuracy.
-- **Generalization risk:** the CNN's Stage 1 classifier is fine-tuned on CCC/C-Cube, a public dataset of individual cursive characters, not on the actual handwriting samples — real student handwriting may behave differently than the training distribution, which is exactly why Phase 1's calibration step exists.
+- **CNN Stage 1 letter-formation backbone (target ≥ 90%):** Achieved **`86.11%`** clean validation accuracy (Epoch 48) and **`79.96%`** untouched 52-class CCC test accuracy (`70.34%` macro F1, `79.78%` weighted F1).
+- **Diagnostic correlation (target $\rho \ge 0.70$, $N = 52$ pilot):** End-to-end statistically significant positive agreement on **Spacing** ($\rho = +0.4136, p = 0.0023$; `84.6%` within one band) and **Letter Formation** ($\rho = +0.2931, p = 0.0349$; `88.5%` within one band; in-sample static crop $\rho = 0.8595$), with documented limitations on Baseline Alignment and earlier-cohort Slant Uniformity that motivated post-pilot `lsd_stems_shear_v5`, ligature preservation, and scale normalization upgrades.
+- **ISO/IEC 25010 evaluation (target ≥ 4.0 / 5.0):** Completed for final defense (`docs/research/results-and-discussion-flow/section-5.md`).
 
 ---
 
-## 13. Deferred / Future Enhancements (explicitly not in MVP)
+## 12. Remaining Operational & Future Enhancements
 
-- Dedicated Admin role (needed only if expanding beyond a single school)
-- Curriculum-aligned template library for activity creation (DepEd word/sentence sets)
-- Background/async processing (revisit if per-submission processing time becomes a bottleneck)
-- Hosted activation of optional classroom email (Slice 4 implementation/verification tracked separately)
-- Permanent manual-score override for teachers post-calibration
-
-### Phase 3 — Classroom activities, Slice 3
-
-Teachers and parents receive private in-app coursework notifications through a header bell. Events cover new assignments, due-soon/missing work, returned/rejected attempts, released results, and successful parent resubmissions after Return. Parents see updates for every linked child; teachers receive the successful-resubmission event. Opening a notice leads to the exact permitted activity/attempt. Read actions, deadline deduplication/re-arming, and current result-release privacy are included. Email, points/gradebook, excused work, and comments remain later slices. Implementation verification and deployment are tracked separately in `IMPLEMENTATION_STATUS.md`.
-
-### Phase 3 Slice 4 — Optional classroom email
-
-Parents may receive generic email when work needs another attempt or an activity is due soon. No other coursework event sends email. Fixed messages contain login/settings links without child names, activity titles, scores, images, notes or account tokens. Each parent/teacher has a default-on email preference; current classroom emails target parents only. In-app notifications always stay on. Opt-out suppresses queued eligible messages; re-enabling never replays skipped/historical email.
-
-Email is an optional channel. Provider outages, quota/billing failures and bounded retries do not prevent coursework or the bell from working. The app promises neither delivery nor exactly-once sending and implements no spending cap. Configuration and an authorized synthetic live smoke test are operational prerequisites, separate from repository implementation/verification.
+- Dedicated multi-school Admin role
+- Curriculum-aligned activity template library
+- Background/async CV processing queue (if concurrency exceeds single-worker synchronous limits)
+- Hosted activation of optional classroom email (`ops/email-dispatch/`, `EMAIL_DISPATCH_ENABLED=false` pending hosted timer/inbox smoke)
+- Post-defense field calibration of `lsd_stems_shear_v5` and student-grouped Stage 2 retraining (`INTER_AREA` parity)
