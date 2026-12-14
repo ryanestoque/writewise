@@ -318,12 +318,12 @@ function resolveBaselineTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Letters sit steadily along the baseline — ready to maintain this control across longer multi-line sentences.",
-            "Strong baseline grounding throughout — encourage keeping the same anchor as writing speed increases.",
+            "Letters sit steadily along the baseline. Ready to maintain this control across longer multi-line sentences.",
+            "Strong baseline grounding throughout. Encourage keeping the same anchor as writing speed increases.",
           ]
         : [
             "Great job keeping letters neatly parked on the bottom line! Celebrate this steady control on longer words.",
-            "Letters rested smoothly along the line — keep encouraging this relaxed, steady pace on new sheets.",
+            "Letters rested smoothly along the line. Keep encouraging this relaxed, steady pace on new sheets.",
           ],
       seed,
       "baseline_excellent"
@@ -373,7 +373,7 @@ function resolveBaselineTip(
           ]
         : [
             "A few words floated slightly above the bottom line. Try tracing the baseline with a bright highlighter so your child can 'park' every letter right on it.",
-            "Some letters hovered above the line — encourage bringing each letter's bottom all the way down to touch the solid line before moving on.",
+            "Some letters hovered above the line. Encourage bringing each letter's bottom all the way down to touch the solid line before moving on.",
           ],
       seed,
       "baseline_drifting_above"
@@ -394,7 +394,7 @@ function resolveBaselineTip(
           ]
         : [
             "A few letters dipped beneath the bottom line. Practice resting letter bottoms right on the line so only 'tail' letters (like g, y, and p) drop under.",
-            "Some words sagged below the line — try placing a straight bookmark just under the line during warm-up so your child can feel where letters stop.",
+            "Some words sagged below the line. Try placing a straight bookmark just under the line during warm-up so your child can feel where letters stop.",
           ],
       seed,
       "baseline_drifting_below"
@@ -415,7 +415,7 @@ function resolveBaselineTip(
           ]
         : [
             "Words moved a bit above and below the line. Slow down together and trace along the bottom line with a finger before writing each word.",
-            "Letters wandered off the line in a few spots — pause at the start of each word to place the very first letter right on the bottom line.",
+            "Letters wandered off the line in a few spots. Pause at the start of each word to place the very first letter right on the bottom line.",
           ],
       seed,
       "baseline_drifting_mixed"
@@ -458,7 +458,7 @@ function resolveBaselineTip(
     },
     developing: {
       teacher: [
-        "Watch for words that drift at the ends of strokes — cue a quick check on the baseline before each new word.",
+        "Watch for words that drift at the ends of strokes. Cue a quick check on the baseline before each new word.",
         "Have the student slide their non-writing hand across the page to keep the baseline anchored as words get longer.",
       ],
       parent: [
@@ -468,12 +468,12 @@ function resolveBaselineTip(
     },
     satisfactory: {
       teacher: [
-        "Baseline control is mostly steady — polish small drifts on final exit strokes and multi-syllable words.",
+        "Baseline control is mostly steady. Polish small drifts on final exit strokes and multi-syllable words.",
         "Prompt a quick scan at the end of each line to spot any single letter that floated or dipped.",
       ],
       parent: [
         "Letters stay on the line most of the time! A gentle reminder to land the last letter of each word will make it even neater.",
-        "Nice steady line control — keep practicing keeping longer words just as grounded as short ones.",
+        "Nice steady line control. Keep practicing keeping longer words just as grounded as short ones.",
       ],
     },
   };
@@ -516,12 +516,12 @@ function resolveSpacingTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Word and letter spacing is balanced and easy to read — ready to maintain this rhythm across full paragraphs.",
-            "Consistent inter-word pacing throughout — encourage sustaining this flow during independent writing.",
+            "Word and letter spacing is balanced and easy to read. Ready to maintain this rhythm across full paragraphs.",
+            "Consistent inter-word pacing throughout. Encourage sustaining this flow during independent writing.",
           ]
         : [
             "Spaces between words are neat and easy to read! Keep celebrating this comfortable writing rhythm.",
-            "Wonderful, even spacing — your child is ready to keep this same flow on longer sentences.",
+            "Wonderful, even spacing. Your child is ready to keep this same flow on longer sentences.",
           ],
       seed,
       "spacing_excellent"
@@ -562,7 +562,7 @@ function resolveSpacingTip(
           ]
         : [
             "Spaces between words were small in some places and wide in others. Practice placing one fingertip right after each finished word for a steady rhythm.",
-            "Word gaps varied across the line — using a small popsicle stick or fingertip spacer between every word helps even them out.",
+            "Word gaps varied across the line. Using a small popsicle stick or fingertip spacer between every word helps even them out.",
           ],
       seed,
       "spacing_word_gaps_uneven"
@@ -604,7 +604,7 @@ function resolveSpacingTip(
           ]
         : [
             "Spaces between words were a bit wide this time. Place just one fingertip right after a finished word to show where the next word begins.",
-            "Words drifted far apart — a quick one-finger check right next to the last letter helps keep sentences cozy and easy to read.",
+            "Words drifted far apart. A quick one-finger check right next to the last letter helps keep sentences cozy and easy to read.",
           ],
       seed,
       "spacing_word_gaps_wide"
@@ -672,12 +672,12 @@ function resolveSpacingTip(
     },
     satisfactory: {
       teacher: [
-        "Spacing is mostly even — refine minor rhythm changes near the right margin of the page.",
+        "Spacing is mostly even. Refine minor rhythm changes near the right margin of the page.",
         "Encourage keeping the same inter-word gap on the last two words of a line without squeezing.",
       ],
       parent: [
         "Spacing looks mostly even! Remind your child not to squish words when getting close to the edge of the page.",
-        "Nice readable rhythm — keeping the same steady space on longer sentences will make it shine.",
+        "Nice readable rhythm. Keeping the same steady space on longer sentences will make it shine.",
       ],
     },
   };
@@ -713,12 +713,12 @@ function resolveSizeTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Letter x-height stays uniform across the 3-line ruling — ready to keep these proportions steady at natural writing speed.",
-            "Strong size distinction between short and tall letters — encourage carrying this consistency onto narrower-ruled paper.",
+            "Letter x-height stays uniform across the 3-line ruling. Ready to keep these proportions steady at natural writing speed.",
+            "Strong size distinction between short and tall letters. Encourage carrying this consistency onto narrower-ruled paper.",
           ]
         : [
             "Letter sizes are neat and consistent across the guidelines! Celebrate how clearly short and tall letters stand apart.",
-            "Wonderful control of letter height — your child is ready to keep this steady proportion on new words.",
+            "Wonderful control of letter height. Your child is ready to keep this steady proportion on new words.",
           ],
       seed,
       "size_excellent"
@@ -759,7 +759,7 @@ function resolveSizeTip(
           ]
         : [
             "Some letters grew tall while others stayed small. Do a quick warm-up keeping short letters (like a, c, e, o) right up to the dotted middle line.",
-            "Letter sizes shifted across the page — remind your child that short letters stop at the dashed middle line while tall letters reach the top.",
+            "Letter sizes shifted across the page. Remind your child that short letters stop at the dashed middle line while tall letters reach the top.",
           ],
       seed,
       "size_mixed"
@@ -823,7 +823,7 @@ function resolveSizeTip(
     },
     developing: {
       teacher: [
-        "Remind the student that lowercase bodies (a, c, e, o) should touch — not cross — the dotted midline consistently.",
+        "Remind the student that lowercase bodies (a, c, e, o) should touch, not cross, the dotted midline consistently.",
         "Compare tall stems (b, d, h, l) against short bodies side-by-side to sharpen height contrast.",
       ],
       parent: [
@@ -833,12 +833,12 @@ function resolveSizeTip(
     },
     satisfactory: {
       teacher: [
-        "Proportions are mostly steady — refine height matching on mid-word vowels (a, e, o, u) so they stay uniform.",
+        "Proportions are mostly steady. Refine height matching on mid-word vowels (a, e, o, u) so they stay uniform.",
         "Prompt a quick glance at tall ascenders (l, h, k) to ensure they reach full headline height consistently.",
       ],
       parent: [
         "Letter sizes are mostly even! A quick reminder to stretch tall letters like 'l' and 'h' up to the top line will polish it further.",
-        "Great progress on even heights — keep practicing keeping short letters the same size inside longer words.",
+        "Great progress on even heights. Keep practicing keeping short letters the same size inside longer words.",
       ],
     },
   };
@@ -874,12 +874,12 @@ function resolveSlantTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Letter stems lean parallel at a smooth forward angle — ready to keep this slant steady when shifting wrist position across wider lines.",
-            "Consistent forward slant throughout — reinforce keeping the same paper angle during independent writing.",
+            "Letter stems lean parallel at a smooth forward angle. Ready to keep this slant steady when shifting wrist position across wider lines.",
+            "Consistent forward slant throughout. Reinforce keeping the same paper angle during independent writing.",
           ]
         : [
             "Wonderful, steady cursive slant! Keep using that same comfortable paper tilt on future worksheets.",
-            "Letters lean smoothly in the same direction — great pen control to celebrate!",
+            "Letters lean smoothly in the same direction. Great pen control to celebrate!",
           ],
       seed,
       "slant_excellent"
@@ -918,7 +918,7 @@ function resolveSlantTip(
       audience === "teacher"
         ? [
             "Rotate the worksheet slightly on the desk (counterclockwise for right-handers, clockwise for left-handers) and cue pulling downstrokes straight toward the body.",
-            "Check desk posture and paper tilt — angling the page slightly forward helps eliminate backhand pull without forcing the wrist.",
+            "Check desk posture and paper tilt. Angling the page slightly forward helps eliminate backhand pull without forcing the wrist.",
           ]
         : [
             "Letters are leaning slightly backward. Gently angling the practice paper on the table helps your child's wrist glide into a natural forward lean.",
@@ -943,7 +943,7 @@ function resolveSlantTip(
           ]
         : [
             "Letters leaned quite far forward this time. Straighten the paper angle just a little and try slightly slower, taller downstrokes.",
-            "Encourage a relaxed pace — reducing the paper tilt a bit helps letters stand taller and easier to read.",
+            "Encourage a relaxed pace. Reducing the paper tilt a bit helps letters stand taller and easier to read.",
           ],
       seed,
       "slant_steep_forward"
@@ -977,7 +977,7 @@ function resolveSlantTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Stems are nearly vertical — introduce a gentle paper tilt to unlock a comfortable, flowing forward cursive slant.",
+            "Stems are nearly vertical. Introduce a gentle paper tilt to unlock a comfortable, flowing forward cursive slant.",
             "Model pulling downstrokes at a light forward angle to make continuous letter joins feel smoother.",
           ]
         : [
@@ -1014,12 +1014,12 @@ function resolveSlantTip(
     },
     satisfactory: {
       teacher: [
-        "Slant is mostly uniform — watch for slight angle drift at the end of longer words as the wrist extends.",
+        "Slant is mostly uniform. Watch for slight angle drift at the end of longer words as the wrist extends.",
         "Cue a brief paper slide halfway across the line to preserve the same forward lean to the right margin.",
       ],
       parent: [
         "Slant looks mostly steady! Sliding the paper slightly halfway across the line keeps the end of the row just as neat.",
-        "Nice forward flow — keeping that same comfortable hand angle on longer words will polish it even more.",
+        "Nice forward flow. Keeping that same comfortable hand angle on longer words will polish it even more.",
       ],
     },
   };
@@ -1096,12 +1096,12 @@ function resolveFormationTip(
     const tip = pickVariant(
       audience === "teacher"
         ? [
-            "Letter loops and cursive joins are clear and consistent — ready to build fluency across longer connected words.",
-            "Strong stroke closure and letter clarity — encourage maintaining this form as sentence length grows.",
+            "Letter loops and cursive joins are clear and consistent. Ready to build fluency across longer connected words.",
+            "Strong stroke closure and letter clarity. Encourage maintaining this form as sentence length grows.",
           ]
         : [
             "Clear, well-formed cursive letters across the page! Celebrate this great work and enjoy practicing longer words next.",
-            "Lovely letter shapes and smooth connections — your child is building strong cursive confidence!",
+            "Lovely letter shapes and smooth connections. Your child is building strong cursive confidence!",
           ],
       seed,
       "formation_excellent"
@@ -1124,10 +1124,10 @@ function resolveFormationTip(
     const tip =
       audience === "teacher"
         ? primaryCue
-          ? `Focus guided practice on ${list} — ${primaryCue}`
+          ? `Focus guided practice on ${list}: ${primaryCue}`
           : `Focus guided stroke practice on ${list} before writing full connected words.`
         : primaryCue
-          ? `Try a quick warm-up on ${list} from this worksheet — ${primaryCue}`
+          ? `Try a quick warm-up on ${list} from this worksheet: ${primaryCue}`
           : `Try a quick, fun warm-up tracing ${list} together before writing the full word.`;
     return {
       tip,
@@ -1164,10 +1164,10 @@ function resolveFormationTip(
       const tip =
         audience === "teacher"
           ? primaryCue
-            ? `Warm up on tricky cursive letters in this prompt (${list}) — ${primaryCue}`
+            ? `Warm up on tricky cursive letters in this prompt (${list}): ${primaryCue}`
             : `Warm up on tricky cursive letters in this prompt (${list}) using continuous strokes.`
           : primaryCue
-            ? `Warm up with a few tricky letters from this worksheet (${list}) — ${primaryCue}`
+            ? `Warm up with a few tricky letters from this worksheet (${list}): ${primaryCue}`
             : `Practice tracing ${list} from this worksheet slowly with smooth, continuous strokes.`;
       return {
         tip,
@@ -1186,7 +1186,7 @@ function resolveFormationTip(
       ],
       parent: [
         "Spend a couple of calm minutes tracing individual cursive letters together before trying full words.",
-        "Encourage slow, smooth strokes without rushing — muscle memory builds one letter at a time!",
+        "Encourage slow, smooth strokes without rushing. Muscle memory builds one letter at a time!",
       ],
     },
     developing: {
@@ -1201,12 +1201,12 @@ function resolveFormationTip(
     },
     satisfactory: {
       teacher: [
-        "Most letters are clearly formed — sharpen loop openings on 'e' and 'l' and crisp closures on 'a' and 'd'.",
+        "Most letters are clearly formed. Sharpen loop openings on 'e' and 'l' and crisp closures on 'a' and 'd'.",
         "Refine high-join exit strokes (b, o, v, w) so neighboring letters keep their distinct shapes.",
       ],
       parent: [
         "Most letters are clear and readable! Practicing tidy loops on 'e' and tall 'l' will make them look even sharper.",
-        "Great foundation — taking an extra moment on tricky letter joins will make the writing shine.",
+        "Great foundation. Taking an extra moment on tricky letter joins will make the writing shine.",
       ],
     },
   };

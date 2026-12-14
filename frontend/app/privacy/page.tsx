@@ -80,9 +80,9 @@ const sections: LegalSection[] = [
         <p>
           Where automated assessment is enabled, image processing measures handwriting features and
           a trained model supports letter-formation analysis. Results cover letter formation, size
-          consistency, spacing, slant uniformity, and baseline alignment. Teacher-entered scores may also be
-          used while scoring is being calibrated. Results support teacher judgment and can be
-          inaccurate; they are not a medical or learning-disability diagnosis.
+          consistency, spacing, slant uniformity, and baseline alignment. Historical teacher-entered
+          rubric scores may also be retained where applicable. Results support teacher judgment and
+          can be inaccurate; they are not a medical or learning-disability diagnosis.
         </p>
         <p>
           Participation consent for children and research is handled through paper forms outside the
@@ -166,9 +166,9 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          The project’s retention schedule keeps identified student records and worksheet images
-          through the thesis defense and for six months afterward to support evaluation follow-up,
-          then calls for deletion of those records, images, and identified backup copies. Anonymized
+          The project’s retention schedule keeps identified student records and worksheet images for
+          six months following the completed thesis defense to support evaluation follow-up, then
+          calls for deletion of those records, images, and identified backup copies. Anonymized
           research datasets have a separate retention period described above.
         </p>
         <p>

@@ -81,9 +81,9 @@ const sections: LegalSection[] = [
       <>
         <p>
           WriteWise supports review of letter formation, size consistency, spacing, slant uniformity, and
-          baseline alignment. Some results may use teacher-entered scores while automated scoring is
-          being calibrated. Photo quality, handwriting style, and model limitations can affect
-          results.
+          baseline alignment. Historical results may include teacher-entered rubric scores alongside
+          calibrated automated scores. Photo quality, handwriting style, and model limitations can
+          affect results.
         </p>
         <p>
           Teachers should review results and apply professional judgment before using them in
@@ -126,9 +126,9 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          WriteWise is being developed and evaluated as a capstone project. Features may change, and
-          maintenance, technical faults, or the end of the project can affect availability. Do not
-          rely on the service as your only copy of required school records.
+          WriteWise was developed and defended as an academic capstone project. Features may change,
+          and maintenance, technical faults, or the end of the project can affect availability. Do
+          not rely on the service as your only copy of required school records.
         </p>
         <p>
           Access may be restricted where necessary to investigate misuse or protect participants. If
