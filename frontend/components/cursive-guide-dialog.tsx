@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SearchInput } from "@/components/shared/search-input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   ArrowLeftIcon,
@@ -41,6 +42,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CursiveStrokeCanvas } from "@/components/cursive-stroke-canvas";
+import { CursiveTextPreview } from "@/components/cursive-text-preview";
 import { getLetterStrokes } from "@/components/cursive-strokes-data";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -53,6 +55,7 @@ import {
 export { CURSIVE_ALPHABET };
 export type { LetterGuideItem, LetterZone };
 
+type GuideTab = "alphabet" | "preview";
 type CaseFilter = "upper" | "lower";
 type ZoneFilter = "all" | "ascender" | "midline" | "descender" | "highJoiner";
 
@@ -87,6 +90,7 @@ export function CursiveGuideDialog({
   initialLetterId,
   initialQuery,
 }: CursiveGuideDialogProps) {
+  const [activeTab, setActiveTab] = useState<GuideTab>("alphabet");
   const [searchQuery, setSearchQuery] = useState(() =>
     typeof initialQuery === "string" ? initialQuery : ""
   );
@@ -128,6 +132,7 @@ export function CursiveGuideDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setMobileView("grid");
+      setActiveTab("alphabet");
     }
     onOpenChange(nextOpen);
   };
@@ -155,7 +160,7 @@ export function CursiveGuideDialog({
 
   // Mobile Escape key navigates back to grid instead of dismissing dialog immediately
   useEffect(() => {
-    if (!open || !isMobile || mobileView !== "detail") return;
+    if (!open || !isMobile || activeTab !== "alphabet" || mobileView !== "detail") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -165,11 +170,11 @@ export function CursiveGuideDialog({
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [open, isMobile, mobileView, handleBackToGrid]);
+  }, [open, isMobile, activeTab, mobileView, handleBackToGrid]);
 
   // Global hotkey '/' inside modal to focus search (guarded per WCAG 2.1.4)
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeTab !== "alphabet") return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       const target = e.target as HTMLElement | null;
@@ -186,7 +191,7 @@ export function CursiveGuideDialog({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  }, [open, activeTab]);
 
   // Filtered letters computation
   const filteredLetters = useMemo(() => {
@@ -417,9 +422,20 @@ export function CursiveGuideDialog({
         overlayClassName="bg-foreground/25 supports-backdrop-filter:backdrop-blur-xs"
         className="p-0 overflow-hidden flex flex-col gap-0 shadow-warm w-[calc(100%-1rem)] sm:max-w-4xl max-h-[min(92dvh,calc(100dvh-1.5rem))] rounded-2xl print:max-w-none print:w-full print:max-h-none print:shadow-none print:rounded-none print:border-none print:p-0"
       >
-        {/* Streamlined Header: Title + Stepper (Mobile) / Search (Desktop) */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => {
+            const nextTab = val as GuideTab;
+            setActiveTab(nextTab);
+            if (nextTab === "preview") {
+              setMobileView("grid");
+            }
+          }}
+          className="flex min-h-0 flex-1 flex-col gap-0"
+        >
+        {/* Streamlined Header: Title + Tabs + Stepper (Mobile) / Search (Desktop) */}
         <ResponsiveRichOverlayHeader className="shrink-0 gap-3 border-b border-border/70 bg-card/95 p-3.5 pb-3 backdrop-blur-xs sm:p-5 sm:pb-3.5 print:hidden">
-          {isMobile && mobileView === "detail" ? (
+          {isMobile && activeTab === "alphabet" && mobileView === "detail" ? (
             <div className="-mt-1.5 flex min-w-0 items-center justify-between gap-2 pr-12 sm:pr-8">
               {/* Back to Grid Button */}
               <div className="flex min-w-0 items-center gap-2">
@@ -469,19 +485,27 @@ export function CursiveGuideDialog({
               </div>
             </div>
           ) : (
-            <div className="flex min-w-0 items-center justify-between gap-3 pr-12 sm:pr-8">
+            <div className="flex min-w-0 flex-col gap-2.5 pr-12 sm:flex-row sm:items-center sm:justify-between sm:pr-10">
               <ResponsiveRichOverlayTitle className="truncate font-heading text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                Cursive Alphabet Guide
+                Cursive Guide
               </ResponsiveRichOverlayTitle>
+              <TabsList className="w-full shrink-0 sm:w-auto">
+                <TabsTrigger value="alphabet" className="min-h-8 px-3 text-xs">
+                  Alphabet
+                </TabsTrigger>
+                <TabsTrigger value="preview" className="min-h-8 px-3 text-xs">
+                  Word Preview
+                </TabsTrigger>
+              </TabsList>
             </div>
           )}
 
           <ResponsiveRichOverlayDescription className="sr-only">
-            Zaner-Bloser cursive letter forms with animated strokes and written steps for uppercase and lowercase.
+            Zaner-Bloser cursive letter forms with animated strokes, written steps, and custom word preview.
           </ResponsiveRichOverlayDescription>
 
-          {/* Search & Case / Zone Filters Bar (Hidden on Mobile Detail View to Maximize Screen Room) */}
-          {!(isMobile && mobileView === "detail") && (
+          {/* Search & Case / Zone Filters Bar (Alphabet Tab Only; Hidden on Mobile Detail View) */}
+          {activeTab === "alphabet" && !(isMobile && mobileView === "detail") && (
             <div className="flex flex-col gap-2.5">
               {/* Top Bar: Search Input + Case Mode Selector */}
               <div className="flex items-center gap-2.5">
@@ -722,8 +746,11 @@ export function CursiveGuideDialog({
           </div>
         </ResponsiveRichOverlayHeader>
 
-        {/* Split Body */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+        {/* Alphabet Split Body */}
+        <TabsContent
+          value="alphabet"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
+        >
           {/* Left: Grid View */}
           <div
             className={cn(
@@ -732,15 +759,7 @@ export function CursiveGuideDialog({
             )}
           >
             {/* Letter Cards Grid */}
-            <section aria-labelledby="alphabet-grid-heading" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h3
-                  id="alphabet-grid-heading"
-                  className="text-xs font-semibold tracking-wider text-muted-foreground uppercase print:text-black"
-                >
-                  Cursive Letterforms ({filteredLetters.length})
-                </h3>
-              </div>
+            <section aria-label="Cursive letterforms" className="flex flex-col gap-3">
 
               {filteredLetters.length === 0 ? (
                 <Empty className="border border-border/80 bg-muted/20 p-8">
@@ -836,7 +855,16 @@ export function CursiveGuideDialog({
           >
             {(!isMobile || mobileView === "detail") && renderSpotlightContent(isMobile)}
           </div>
-        </div>
+        </TabsContent>
+
+        {/* Word Preview Tab Body */}
+        <TabsContent
+          value="preview"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/15 p-4 sm:p-6"
+        >
+          <CursiveTextPreview />
+        </TabsContent>
+        </Tabs>
       </ResponsiveRichOverlayContent>
     </ResponsiveRichOverlay>
   );
