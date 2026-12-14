@@ -94,18 +94,6 @@ const RULING_GUIDES = (
       strokeDasharray="2 2"
       strokeOpacity="0.5"
     />
-
-    {/* ~68° Slant Guideline (dx = 28, dy = 70 => arctan(70/28) ≈ 68.2°) */}
-    <line
-      x1="176"
-      y1="85"
-      x2="204"
-      y2="15"
-      stroke="currentColor"
-      className="text-primary/30"
-      strokeWidth="1"
-      strokeDasharray="3 3"
-    />
   </>
 );
 

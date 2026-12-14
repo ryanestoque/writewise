@@ -53,11 +53,10 @@ import {
 export { CURSIVE_ALPHABET };
 export type { LetterGuideItem, LetterZone };
 
-type CaseFilter = "pairs" | "upper" | "lower";
+type CaseFilter = "upper" | "lower";
 type ZoneFilter = "all" | "ascender" | "midline" | "descender" | "highJoiner";
 
 const CASE_OPTIONS: { value: CaseFilter; label: string }[] = [
-  { value: "pairs", label: "Pairs (Aa)" },
   { value: "upper", label: "Upper (A–Z)" },
   { value: "lower", label: "Lower (a–z)" },
 ];
@@ -91,7 +90,7 @@ export function CursiveGuideDialog({
   const [searchQuery, setSearchQuery] = useState(() =>
     typeof initialQuery === "string" ? initialQuery : ""
   );
-  const [caseFilter, setCaseFilter] = useState<CaseFilter>("pairs");
+  const [caseFilter, setCaseFilter] = useState<CaseFilter>("lower");
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
   const [selectedLetterId, setSelectedLetterId] = useState<string | null>(() => {
     if (typeof initialLetterId === "string" && initialLetterId.trim().length > 0) {
@@ -116,7 +115,7 @@ export function CursiveGuideDialog({
     setActiveDemoStep(index === null ? null : { mode, index });
   }, []);
 
-  const activeFilterCount = (caseFilter !== "pairs" ? 1 : 0) + (zoneFilter !== "all" ? 1 : 0);
+  const activeFilterCount = (caseFilter !== "lower" ? 1 : 0) + (zoneFilter !== "all" ? 1 : 0);
   const activeCaseLabel = CASE_OPTIONS.find((opt) => opt.value === caseFilter)?.label;
   const activeZoneLabel = ZONE_OPTIONS.find((chip) => chip.id === zoneFilter)?.label;
 
@@ -279,7 +278,7 @@ export function CursiveGuideDialog({
 
   const handleResetFilters = () => {
     setSearchQuery("");
-    setCaseFilter("pairs");
+    setCaseFilter("lower");
     setZoneFilter("all");
     searchInputRef.current?.focus();
   };
@@ -317,9 +316,7 @@ export function CursiveGuideDialog({
 
   const renderSpotlightContent = (isMobileDetail = false) => {
     if (!activeLetter) return null;
-    const canvasCaseMode = caseFilter === "pairs" ? "both" : caseFilter;
-    const stepModes: ("upper" | "lower")[] =
-      caseFilter === "pairs" ? ["upper", "lower"] : [caseFilter];
+    const stepModes: ("upper" | "lower")[] = [caseFilter];
 
     return (
       <section
@@ -343,9 +340,9 @@ export function CursiveGuideDialog({
 
         {/* Realistic Animated Penmanship Stroke Display */}
         <CursiveStrokeCanvas
-          key={`${activeLetter.id}-${canvasCaseMode}`}
+          key={`${activeLetter.id}-${caseFilter}`}
           letterId={activeLetter.id}
-          caseMode={canvasCaseMode}
+          caseMode={caseFilter}
           onActiveStepChange={handleActiveDemoStep}
         />
 
@@ -628,7 +625,7 @@ export function CursiveGuideDialog({
                           variant="outline"
                           className="min-h-11"
                           onClick={() => {
-                            setCaseFilter("pairs");
+                            setCaseFilter("lower");
                             setZoneFilter("all");
                           }}
                           disabled={activeFilterCount === 0}
@@ -652,14 +649,14 @@ export function CursiveGuideDialog({
               {activeFilterCount > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs sm:hidden">
                   <span className="text-muted-foreground">Active filters:</span>
-                  {caseFilter !== "pairs" && activeCaseLabel && (
+                  {caseFilter !== "lower" && activeCaseLabel && (
                     <Badge variant="secondary" className="gap-1 pr-1">
                       <span>{activeCaseLabel}</span>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
-                        onClick={() => setCaseFilter("pairs")}
+                        onClick={() => setCaseFilter("lower")}
                         aria-label={`Clear ${activeCaseLabel} filter`}
                         className="relative after:absolute after:-inset-2.5"
                       >
@@ -785,11 +782,7 @@ export function CursiveGuideDialog({
                   {filteredLetters.map((item) => {
                     const isSelected = activeLetter.id === item.id;
                     const letterDisplayText =
-                      caseFilter === "pairs"
-                        ? `${item.upper}${item.lower}`
-                        : caseFilter === "upper"
-                          ? item.upper
-                          : item.lower;
+                      caseFilter === "upper" ? item.upper : item.lower;
 
                     return (
                       <div key={item.id} className="min-w-0 print:break-inside-avoid">
@@ -813,7 +806,7 @@ export function CursiveGuideDialog({
                             <span
                               className="font-cursive text-foreground print:text-black leading-none"
                               style={{
-                                fontSize: caseFilter === "pairs" ? "36px" : "42px",
+                                fontSize: "42px",
                                 fontWeight: 500,
                               }}
                             >
