@@ -122,19 +122,11 @@ export function CursiveTextPreview() {
                 : "Cursive preview is empty"
             }
             className={cn(
-              "cursive-preview-rules min-h-[3em] w-full break-words px-5 py-0 text-[52px] leading-[1.5] text-foreground select-text sm:px-6 sm:text-[68px]",
-              trimmedText ? "font-cursive" : "relative"
+              "cursive-preview-rules min-h-[1.5em] w-full break-words px-5 py-0 text-[52px] leading-[1.5] text-foreground select-text sm:px-6 sm:text-[68px]",
+              trimmedText && "font-cursive"
             )}
           >
-            {trimmedText ? (
-              text
-            ) : (
-              <div className="pointer-events-none flex min-h-[3em] items-center justify-center px-3 text-center">
-                <span className="rounded-full bg-surface/90 px-3 py-1 font-sans text-xs text-muted-foreground sm:text-sm">
-                  Type a word or pick a sample above to preview in cursive.
-                </span>
-              </div>
-            )}
+            {trimmedText ? text : null}
           </div>
         </CardContent>
       </Card>
