@@ -52,7 +52,7 @@ export function DeleteActivityDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
-        <AlertDialogHeader className="text-left">
+        <AlertDialogHeader className="place-items-start text-left">
           <AlertDialogTitle>
             {hasSubmissions ? "Cannot Delete Activity" : "Delete Activity"}
           </AlertDialogTitle>

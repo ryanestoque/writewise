@@ -45,7 +45,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content bg-popover text-popover-foreground border border-border data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-sm sm:max-w-md max-h-[min(92dvh,calc(100dvh-2rem))] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-6 rounded-2xl p-6 shadow-warm duration-100 outline-none",
+          "group/alert-dialog-content bg-popover text-popover-foreground border border-border data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none motion-reduce:transition-none fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-1.5rem)] max-w-sm sm:max-w-md max-h-[min(92dvh,calc(100dvh-2rem))] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-5 sm:gap-6 rounded-2xl p-4 sm:p-6 shadow-warm duration-100 outline-none",
           className
         )}
         {...props}
@@ -117,7 +117,7 @@ function AlertDialogDescription({
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
       className={cn(
-        "text-muted-foreground *:[a]:hover:text-foreground text-sm text-balance md:text-pretty *:[a]:underline *:[a]:underline-offset-3",
+        "text-muted-foreground *:[a]:hover:text-foreground text-sm text-pretty *:[a]:underline *:[a]:underline-offset-3",
         className
       )}
       {...props}

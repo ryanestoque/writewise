@@ -232,7 +232,7 @@ export function GradebookBulkDialog({
         }}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader className="place-items-start text-left">
             <AlertDialogTitle>
               {operation === "zero"
                 ? "Mark uncollected work with draft zeros?"

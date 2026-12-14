@@ -83,7 +83,7 @@ export const AttemptDeletionDialogs = memo(function AttemptDeletionDialogs({
       {/* Batch Delete Confirmation Alert Dialog */}
       <AlertDialog open={isBatchDeleteDialogOpen} onOpenChange={onBatchDialogOpenChange}>
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader className="place-items-start text-left">
             <AlertDialogTitle>
               Delete {selectedCount} {selectedCount === 1 ? "attempt" : "attempts"}?
             </AlertDialogTitle>
