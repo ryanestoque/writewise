@@ -74,6 +74,9 @@ export function BadgeCelebration({
   const { student, student_id } = awards[0];
   const tier = getBorderTier((student?.awards ?? awards).map(({ badge_type }) => badge_type));
   const heading = awards.length === 1 ? "Growth badge earned" : "Growth badges earned";
+  const maxPreviewBadges = 3;
+  const previewAwards = awards.slice(0, maxPreviewBadges);
+  const overflowCount = awards.length - previewAwards.length;
 
   return (
     <section className="@container" aria-label={heading}>
@@ -85,7 +88,7 @@ export function BadgeCelebration({
       >
         <AccordionItem value="badges" className="border-0 data-open:bg-transparent">
           <AccordionTrigger className="items-center gap-3 px-4 py-3 cursor-pointer hover:no-underline hover:bg-secondary/70 transition-colors focus-visible:ring-primary/40">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex min-w-0 flex-1 items-center gap-3">
               <StudentAvatar
                 size="lg"
                 studentId={student_id}
@@ -93,8 +96,8 @@ export function BadgeCelebration({
                 avatarId={student?.avatar_id}
                 borderTier={tier}
               />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+              <span className="block min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
                   <span className="font-heading text-sm font-semibold leading-snug text-foreground">
                     {heading}
                   </span>
@@ -104,24 +107,29 @@ export function BadgeCelebration({
                   >
                     {awards.length}
                   </Badge>
-                </div>
-                <p className="text-muted-foreground text-xs sm:text-sm font-normal">
+                </span>
+                <span className="block text-muted-foreground text-xs sm:text-sm font-normal">
                   {BORDER_NAMES[tier]} border
-                </p>
-              </div>
-            </div>
-            <div
+                </span>
+              </span>
+            </span>
+            <span
               aria-hidden="true"
-              className="hidden @min-[28rem]:flex items-center gap-1.5 shrink-0 group-aria-expanded/accordion-trigger:hidden"
+              className="hidden @min-[28rem]:inline-flex items-center gap-1.5 shrink-0 group-aria-expanded/accordion-trigger:hidden"
             >
-              {awards.map((award) => (
+              {previewAwards.map((award) => (
                 <BadgeIcon
                   key={award.id}
                   type={award.badge_type}
                   className="size-7"
                 />
               ))}
-            </div>
+              {overflowCount > 0 && (
+                <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                  +{overflowCount}
+                </span>
+              )}
+            </span>
           </AccordionTrigger>
           <AccordionContent className="border-t border-primary/15 pt-3.5 pb-4 [&_p:not(:last-child)]:mb-0">
             <ul className="grid gap-3 @min-[38rem]:grid-cols-2">

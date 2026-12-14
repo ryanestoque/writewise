@@ -97,7 +97,9 @@ export function BadgeCollection({ studentId }: { studentId: string }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="font-medium">{badge.label}</p>
                 {award ? (
-                  <Badge variant="secondary">Earned {awardDate.format(new Date(award.earned_at))}</Badge>
+                  <Badge variant="secondary" className="tabular-nums">
+                    Earned {awardDate.format(new Date(award.earned_at))}
+                  </Badge>
                 ) : (
                   <Badge variant="outline">Locked</Badge>
                 )}
@@ -155,7 +157,7 @@ export function BadgeSection({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="min-h-10 sm:min-h-8 gap-1 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="min-h-11 sm:min-h-9 gap-1 px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <span>{open ? "Hide details" : "View all"}</span>
                     <ChevronDown
@@ -220,13 +222,12 @@ export function BadgeSection({
                             <Button
                               type="button"
                               variant="ghost"
-                              title={badge.label}
                               aria-label={`${badge.label} (${statusLabel})`}
                               className={cn(
                                 "h-12 w-full rounded-lg p-1.5 transition-colors cursor-pointer",
                                 award
-                                  ? "bg-secondary/50 ring-1 ring-primary/15 hover:bg-secondary/80"
-                                  : "hover:bg-muted/70"
+                                  ? "border border-primary/25 bg-secondary/50 hover:bg-secondary/80"
+                                  : "border border-dashed border-border/80 hover:bg-muted/70"
                               )}
                             >
                               <BadgeIcon type={type} locked={!award} className="size-8 sm:size-9" />
@@ -246,7 +247,7 @@ export function BadgeSection({
                               </PopoverTitle>
                               <Badge
                                 variant={award ? "secondary" : "outline"}
-                                className="w-fit"
+                                className="w-fit tabular-nums"
                               >
                                 {statusLabel}
                               </Badge>

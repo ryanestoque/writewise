@@ -163,6 +163,8 @@ export default function RosterPage() {
     }
   };
 
+  const allStudentIds = useMemo(() => (students ?? []).map(({ id }) => id), [students]);
+
   // Section list & counts
   const { sections, sectionCounts } = useMemo(() => {
     if (!students) return { sections: [], sectionCounts: new Map<string, number>() };
@@ -368,7 +370,7 @@ export default function RosterPage() {
   }
 
   return (
-    <StudentBadgeScope studentIds={filteredStudents.map(({ id }) => id)}>
+    <StudentBadgeScope studentIds={allStudentIds}>
     <div className="w-full min-w-0 flex flex-col gap-5 sm:gap-6 pb-20 sm:pb-16">
       {/* Header section with title and actions */}
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">

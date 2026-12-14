@@ -531,7 +531,6 @@
   position: absolute;
   pointer-events: none;
   inset: -12%;
-  background: var(--avatar-frame) center / contain no-repeat;
 }
 
 .student-avatar-frame-mastery {
@@ -554,7 +553,7 @@
   background: linear-gradient(
     115deg,
     transparent 20%,
-    color-mix(in srgb, var(--color-band-2) 22%, white) 50%,
+    color-mix(in srgb, var(--color-band-2) 30%, var(--surface)) 50%,
     transparent 80%
   );
   opacity: 0.48;

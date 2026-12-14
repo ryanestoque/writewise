@@ -599,6 +599,14 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
     });
   }, [submissions, searchQuery, statusFilter, sortBy, workByStudent]);
 
+  const allBadgeStudentIds = useMemo(
+    () => [
+      ...assignedStudents.map(({ id }) => id),
+      ...(submissions ?? []).map(({ student_id }) => student_id),
+    ],
+    [assignedStudents, submissions]
+  );
+
   // Unified review entries for grouped student review list
   const studentReviewEntries = useMemo(() => {
     const entries = [
@@ -1501,9 +1509,7 @@ export default function ActivityDetailPage({ params }: { params: Promise<{ id: s
           />
         ) : (
           /* Submissions Cards Grid */
-          <StudentBadgeScope studentIds={viewMode === "grouped"
-            ? studentReviewEntries.map((entry) => entry.kind === "upload" ? entry.group.studentId : entry.student.id)
-            : filteredAndSortedSubmissions.map(({ student_id }) => student_id)}>
+          <StudentBadgeScope studentIds={allBadgeStudentIds}>
           <div
             role="region"
             aria-label="Student submissions list"
