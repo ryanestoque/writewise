@@ -37,7 +37,7 @@ function ScrollArea({
       {!hideScrollbar && (orientation === "horizontal" || orientation === "both") && (
         <ScrollBar orientation="horizontal" />
       )}
-      <ScrollAreaPrimitive.Corner />
+      <ScrollAreaPrimitive.Corner className="bg-transparent" />
     </ScrollAreaPrimitive.Root>
   );
 }
@@ -53,14 +53,14 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:flex-col data-[orientation=horizontal]:border-t data-[orientation=horizontal]:border-t-transparent data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2.5 data-[orientation=vertical]:border-l data-[orientation=vertical]:border-l-transparent",
+        "flex touch-none p-0.5 select-none opacity-0 transition-opacity duration-200 delay-300 hover:opacity-100 data-[hovering]:opacity-100 data-[hovering]:delay-0 data-[hovering]:duration-150 data-[scrolling]:opacity-100 data-[scrolling]:delay-0 data-[scrolling]:duration-100 motion-reduce:transition-none data-[orientation=horizontal]:h-2.5 data-[orientation=horizontal]:w-full data-[orientation=horizontal]:flex-col data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2.5",
         className
       )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="bg-border relative flex-1 rounded-full"
+        className="relative flex-1 rounded-full bg-[var(--scrollbar-thumb)] transition-colors duration-150 hover:bg-[var(--scrollbar-thumb-hover)] active:bg-[var(--scrollbar-thumb-active)] motion-reduce:transition-none forced-colors:bg-[ButtonText]"
       />
     </ScrollAreaPrimitive.Scrollbar>
   );

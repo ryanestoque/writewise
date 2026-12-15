@@ -432,8 +432,8 @@ export function StudentDrillDownDrawer({
             )}
           </SheetHeader>
 
-          {/* Scrollable Drawer Body with Custom Slim Scrollbar */}
-          <div className={cn("flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 flex flex-col [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-muted-foreground/30", hasSubmissions && "gap-6")}>
+          {/* Scrollable Drawer Body */}
+          <div className={cn("scrollbar-thin flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 min-w-0 flex flex-col", hasSubmissions && "gap-6")}>
             {(activeTab === "overview" || !hasSubmissions) && (
               <div className={cn(!hasSubmissions && "mb-6")}>
                 <BadgeSection studentId={student.studentId} />
