@@ -145,12 +145,7 @@ export function WorksheetPhotoDropzone({
             </Button>
           </div>
         ) : (
-          <div
-            className={cn(
-              "relative z-10 flex flex-col sm:flex-row items-center gap-2 w-full mt-4",
-              onStartCamera ? "max-w-xs sm:max-w-sm" : "max-w-xs"
-            )}
-          >
+          <div className="relative z-10 flex flex-col gap-2 w-full mt-4">
             <Button
               ref={primaryActionRef}
               type="button"
